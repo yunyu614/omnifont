@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<title>OmniFont</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="head">
+    <div class="brand">
+      <div class="logo">Aa</div>
+      <div>
+        <h1>OmniFont</h1>
+        <p class="sub">全局字体管家 · WebUI</p>
+      </div>
+    </div>
+    <button id="refresh" class="icon-btn" title="刷新">↻</button>
+  </header>
+
+  <section id="statusCard" class="card status">
+    <div class="status-row">
+      <span class="dot" id="dot"></span>
+      <span id="statusText">读取中…</span>
+    </div>
+    <div class="kv">
+      <div class="kv-item"><span>当前字体</span><b id="curFont">—</b></div>
+      <div class="kv-item"><span>挂载状态</span><b id="mountState">—</b></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>字体列表</h2>
+      <span class="count" id="count">0</span>
+    </div>
+    <ul id="fontList" class="list"></ul>
+    <div id="empty" class="empty" hidden>
+      <p>字体目录为空</p>
+      <p class="hint">用 OmniFont APK 导入字体文件（.ttf / .otf / .ttc）</p>
+    </div>
+  </section>
+
+  <div class="actions">
+    <button id="applyBtn" class="btn primary" disabled>应用并重启</button>
+    <button id="restoreBtn" class="btn ghost">还原系统字体</button>
+  </div>
+
+  <footer class="foot">
+    <span>OmniFont v1.0.0 · yunyu614</span>
+    <span id="logLine" class="log"></span>
+  </footer>
+
+</div>
+
+<div id="toast" class="toast"></div>
+<div id="confirm" class="modal" hidden>
+  <div class="modal-box">
+    <h3 id="mTitle">确认</h3>
+    <p id="mText"></p>
+    <div class="modal-actions">
+      <button id="mCancel" class="btn ghost">取消</button>
+      <button id="mOk" class="btn primary">确定</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

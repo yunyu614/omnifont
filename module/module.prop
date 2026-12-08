@@ -1,0 +1,6 @@
+id=omnifont
+name=OmniFont 字体管家
+version=v1.0.0
+versionCode=10000
+author=yunyu614
+description=全局字体替换 · 独立 APK 管理 · 模块 WebUI 面板。基于 HyperOS 官方 overlay 挂载点，不修改系统分区，与主题商店同机制。

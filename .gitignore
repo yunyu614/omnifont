@@ -1,0 +1,30 @@
+# 构建产物
+build/
+dist/
+
+# 工具链（体积大，自行从 Android SDK 获取）
+tools/*.jar
+
+# 签名
+keystore/
+
+# 生成的图标
+app/res/mipmap-*/
+
+# 运行时
+*.log
+*.log.old
+module/config/current
+module/config/current.new
+module/config/applied
+module/config/installed_at
+module/fonts/*
+module/backup/*
+!module/fonts/.gitkeep
+!module/backup/.gitkeep
+!module/config/.gitkeep
+
+# 系统
+.DS_Store
+Thumbs.db
+*.swp

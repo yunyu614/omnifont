@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# OmniFont 模块打包（KernelSU 模块 zip）
+set -euo pipefail
+cd "$(dirname "$0")"
+
+VER=$(sed -n 's/^version=//p' module/module.prop | head -1)
+OUT="dist/OmniFont-${VER}.zip"
+
+rm -f "$OUT"
+mkdir -p dist
+
+# 确保运行时目录存在
+mkdir -p module/fonts module/config module/backup
+
+# 权限
+chmod 0755 module/*.sh module/bin/*.sh
+chmod -R 0755 module/webroot
+
+# 打包（排除占位与临时）
+( cd module && zip -r -q "../$OUT" . \
+    -x ".gitkeep" -x "*/.gitkeep" -x "*.log" -x "*.log.old" -x "__MACOSX/*" )
+
+# 校验
+unzip -l "$OUT" | tail -3
+ls -lh "$OUT"
+echo "打包完成：$OUT"
