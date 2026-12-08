@@ -2,7 +2,7 @@
 # OmniFont - 状态查询（JSON 输出）
 # 供 APK 与 WebUI 调用：sh bin/status.sh
 
-MODDIR=$(cd "${0%/*}/.." && pwd)
+MODDIR=$(cd -- "$(dirname -- "$0")/.." && pwd)
 CONF="$MODDIR/config/current"
 TARGET=/data/system/theme/fonts/Roboto-Regular.ttf
 

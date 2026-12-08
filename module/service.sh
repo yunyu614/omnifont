@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # OmniFont - late_start 兜底（post-fs-data 时 /data 可能未完全就绪）
 
-MODDIR=${0%/*}
+MODDIR=$(cd "${0%/*}" 2>/dev/null && pwd || pwd)
 CONF="$MODDIR/config/current"
 LOG="$MODDIR/omnifont.log"
 

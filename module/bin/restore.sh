@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # OmniFont - 还原系统默认字体
 
-MODDIR=$(cd "${0%/*}/.." && pwd)
+MODDIR=$(cd -- "$(dirname -- "$0")/.." && pwd)
 TARGET=/data/system/theme/fonts/Roboto-Regular.ttf
 
 # 解除挂载
