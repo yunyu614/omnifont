@@ -5,7 +5,7 @@
 #     -> /data/system/theme/fonts/Roboto-Regular.ttf (真实文件，主题商店写入点)
 # 我们 bind mount 到链尾，不动 /system 分区。
 
-MODDIR=${0%/*}
+MODDIR=$(cd "${0%/*}" 2>/dev/null && pwd || pwd)
 CONF="$MODDIR/config/current"
 LOG="$MODDIR/omnifont.log"
 
