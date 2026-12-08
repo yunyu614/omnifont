@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # OmniFont - 卸载清理
 
-MODDIR=${0%/*}
+MODDIR=$(cd "$(dirname "$0")" && pwd)
 TARGET=/data/system/theme/fonts/Roboto-Regular.ttf
 
 # 解除挂载
