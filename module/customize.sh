@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # OmniFont - 安装初始化（KernelSU customize 钩子）
 
-MODDIR=${0%/*}
+MODDIR=$(cd "$(dirname "$0")" && pwd)
 
 mkdir -p "$MODDIR/config" "$MODDIR/fonts" "$MODDIR/backup" 2>/dev/null
 chmod -R 0755 "$MODDIR/bin" 2>/dev/null
