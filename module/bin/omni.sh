@@ -72,6 +72,29 @@ fonts)
 slots)
     sh "$MODDIR/bin/slots.sh"
     ;;
+scan)
+    sh "$MODDIR/engine/scanner.sh"
+    ;;
+classify)
+    sh "$MODDIR/engine/classifier.sh"
+    ;;
+plan)
+    sh "$MODDIR/engine/planner.sh"
+    ;;
+doctor)
+    echo "--- environment ---"
+    sh "$MODDIR/engine/detector.sh" json
+    echo "--- adapter ---"
+    sh "$MODDIR/engine/adapter.sh" json
+    echo "--- boot-guard ---"
+    [ -f "$MODDIR/config/boot-state" ] && cat "$MODDIR/config/boot-state" || echo "no boot-state"
+    echo "--- plan ---"
+    sh "$MODDIR/engine/planner.sh" 2>/dev/null | head -c 600
+    echo
+    ;;
+force-rollback)
+    sh "$MODDIR/engine/boot-guard.sh" force-rollback
+    ;;
 
 # ---------- 应用 / 还原 ----------
 # apply <字体> [global|cjk|latin]

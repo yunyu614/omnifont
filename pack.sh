@@ -17,7 +17,7 @@ mkdir -p module/fonts module/config module/backup
 
 # 权限：module.prop 必须 644，否则部分管理器读不到
 chmod 0644 module/module.prop
-chmod 0755 module/*.sh module/bin/*.sh
+chmod 0755 module/*.sh module/bin/*.sh module/engine/*.sh module/adapters/managers/*.sh module/adapters/roms/*.sh
 chmod -R 0755 module/webroot
 
 # 打包（排除占位与临时）

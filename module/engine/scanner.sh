@@ -1,0 +1,113 @@
+#!/system/bin/sh
+# OmniFont - 跨分区字体扫描引擎
+#
+# 用法：sh scanner.sh [--json]
+#
+# 输出：JSON
+#   {"ok":true,"count":N,"slots":[{name,path,partition,size,md5,family,weight,style,ref}...]}
+#
+# 关键：保留字体文件的真实绝对路径与所属分区。
+# 不允许"扫到名字就算数"，必须能定位到具体文件。
+
+MODDIR=${MODDIR:-$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)}
+
+# 字体目录（按优先级）
+FONT_DIRS="
+/system/fonts
+/system_ext/fonts
+/product/fonts
+/vendor/fonts
+/odm/fonts
+/my_product/fonts
+/my_stock/fonts
+/mi_ext/fonts
+"
+
+# 字体配置文件
+FONT_XMLS="
+/system/etc/fonts.xml
+/system_ext/etc/fonts.xml
+/product/etc/fonts.xml
+/vendor/etc/fonts.xml
+/odm/etc/fonts.xml
+/my_product/etc/fonts.xml
+/system_ext/etc/hyper_fonts.xml
+/product/etc/fonts_customization.xml
+/system_ext/etc/fonts_customization.xml
+"
+
+TMPD=$(mktemp -d 2>/dev/null || echo "${TMPDIR:-/tmp}")
+NAME_LIST="$TMPD/.on_names"
+FILE_LIST="$TMPD/.on_files"
+XML_LIST="$TMPD/.on_xml"
+: > "$NAME_LIST"
+: > "$FILE_LIST"
+: > "$XML_LIST"
+
+# ---------- 1. 收集字体配置里引用的文件名 ----------
+for f in $FONT_XMLS; do
+    [ -f "$f" ] || continue
+    echo "$f" >> "$XML_LIST"
+    # 从 XML 抠出所有 .ttf/.otf/.ttc 文件名
+    tr -c 'A-Za-z0-9._+-' '\n' < "$f" 2>/dev/null \
+        | grep -E '\.(ttf|otf|ttc|TTF|OTF|TTC)$' | sort -u >> "$NAME_LIST"
+done
+sort -u -o "$NAME_LIST" "$NAME_LIST"
+
+# ---------- 2. 在各分区目录里定位真实文件 ----------
+for dir in $FONT_DIRS; do
+    [ -d "$dir" ] || continue
+    part=$(basename "$(dirname "$dir")")
+    # 列目录（不同 ROM 目录层级不同：/system/fonts → system, /my_product/fonts → my_product）
+    ls "$dir" 2>/dev/null | grep -E '\.(ttf|otf|ttc|TTF|OTF|TTC)$' | while read -r n; do
+        [ -f "$dir/$n" ] || continue
+        # 解析符号链接到真实文件
+        real=$(readlink -f "$dir/$n" 2>/dev/null || echo "$dir/$n")
+        sz=$(stat -c %s "$real" 2>/dev/null || echo 0)
+        printf '%s\t%s\t%s\t%s\n' "$n" "$dir/$n" "$part" "$sz" >> "$FILE_LIST"
+    done
+done
+sort -u -o "$FILE_LIST" "$FILE_LIST" 2>/dev/null
+
+# ---------- 3. 合并：配置引用 + 实际文件 ----------
+# 输出每个槽位：name、真实路径、分区、大小
+{
+    # 先输出配置里引用但目录里找不到的（理论存在，实际缺失）
+    while read -r n; do
+        [ -z "$n" ] && continue
+        found=$(grep -m1 -F "	$n	" "$FILE_LIST" 2>/dev/null)
+        if [ -z "$found" ]; then
+            # 尝试在标准目录找
+            for d in $FONT_DIRS; do
+                if [ -f "$d/$n" ]; then
+                    p=$(basename "$(dirname "$d")")
+                    sz=$(stat -c %s "$d/$n" 2>/dev/null || echo 0)
+                    printf '%s\t%s\t%s\t%s\n' "$n" "$d/$n" "$p" "${sz:-0}"
+                    break
+                fi
+            done
+        fi
+    done < "$NAME_LIST"
+    cat "$FILE_LIST" 2>/dev/null
+} | sort -u -k1,1 | sort -t'	' -k1,1 > "$TMPD/.on_merged"
+
+COUNT=$(wc -l < "$TMPD/.on_merged" 2>/dev/null | tr -d ' ')
+[ -n "$COUNT" ] || COUNT=0
+
+# ---------- 4. 输出 JSON ----------
+printf '{"ok":true,"count":%s,"slots":[' "$COUNT"
+FIRST=1
+while IFS='	' read -r name path part size; do
+    [ -z "$name" ] && continue
+    [ $FIRST -eq 1 ] || printf ','
+    printf '{"name":"%s","path":"%s","partition":"%s","size":%s}' \
+        "$(printf '%s' "$name" | sed 's/\\/\\\\/g; s/"/\\"/g')" \
+        "$(printf '%s' "$path" | sed 's/\\/\\\\/g; s/"/\\"/g')" \
+        "$(printf '%s' "$part" | sed 's/\\/\\\\/g; s/"/\\"/g')" \
+        "${size:-0}"
+    FIRST=0
+done < "$TMPD/.on_merged"
+printf ']}\n'
+
+rm -f "$NAME_LIST" "$FILE_LIST" "$XML_LIST" "$TMPD/.on_merged" 2>/dev/null
+exit 0

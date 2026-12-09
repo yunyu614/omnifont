@@ -1,0 +1,106 @@
+#!/system/bin/sh
+# OmniFont - 字体槽位分类
+#
+# 输入：scanner.sh 的 slots（JSON 里取 name/partition/size），
+#       以及在 xml-parser.sh 里出现的 family/lang 关系。
+#
+# 输出：每个槽位的 role 与 risk。
+#   role: core-cjk | core-latin | emoji | mono | serif | symbol | icon | clock | display | fallback | unknown
+#   risk: safe | low | medium | high | protected
+#
+# 判定原则（任务书要求）：
+#   - 不能只看文件名含 CJK/SC/JP 就认定用途
+#   - 不能只看体积判断中英文
+#   - 结合 XML 里的 family/lang 引用 + standby 目录位置
+
+MODDIR=${MODDIR:-$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)}
+
+TMPD=$(mktemp -d 2>/dev/null || echo "${TMPDIR:-/tmp}")
+
+# 1) 槽位原始信息：name <TAB> partition <TAB> size
+sh "$MODDIR/engine/scanner.sh" 2>/dev/null \
+    | sed 's/},{/}\n{/g' \
+    | sed -n 's/.*"name":"\([^"]*\)".*"partition":"\([^"]*\)".*"size":\([0-9]*\).*/\1\t\2\t\3/p' \
+    > "$TMPD/.slots"
+
+# 2) XML 引用关系：file <TAB> family <TAB> lang
+sh "$MODDIR/engine/xml-parser.sh" 2>/dev/null > "$TMPD/.xml"
+awk -F'\t' '!seen[$5]++ { print $5"\t"$1"\t"$2 }' "$TMPD/.xml" > "$TMPD/.ref"
+# 主 family（sans-serif / DEFAULT）
+awk -F'\t' '$2=="sans-serif" || $2=="" { print $1 }' "$TMPD/.ref" | sort -u > "$TMPD/.core_files"
+
+printf '{"ok":true,"slots":['
+FIRST=1
+while IFS='	' read -r name part size; do
+    [ -z "$name" ] && continue
+    lname=$(printf '%s' "$name" | tr 'A-Z' 'a-z')
+
+    fam=""; lang=""
+    [ -f "$TMPD/.ref" ] && { fam=$(awk -F'\t' -v n="$name" '$1==n{print $2; exit}' "$TMPD/.ref"); lang=$(awk -F'\t' -v n="$name" '$1==n{print $3; exit}' "$TMPD/.ref"); }
+
+    role="unknown"; risk="medium"
+
+    # ---- 保护类（永不自动替换）----
+    case "$lname" in
+        *emoji*)                 role="emoji";  risk="protected" ;;
+        *symbol*|*material*)     role="symbol"; risk="protected" ;;
+        *icon*|*fontawesome*|*webdings*|*dingbat*) role="icon"; risk="protected" ;;
+        *clock*|*lockscreen*)    role="clock";  risk="protected" ;;
+    esac
+
+    if [ "$role" = "unknown" ]; then
+        # 注意：*serif* 会误中 sans-serif，必须先排除 sans
+        case "$fam" in
+            mono*|*monospace*) role="mono";  risk="low" ;;
+            sans-*) ;;
+            serif|*serif-*|*_serif*|*serif_*) role="serif"; risk="low" ;;
+        esac
+    fi
+
+    if [ "$role" = "unknown" ]; then
+        # SC/TC/HK 必须作为独立词标记（-SC. / _SC. / 结尾），
+        # 否则 CarroisGothicSC 会被误判成中文
+        case "$lname" in
+            *cjk*|*-sc.*|*_sc.*|*-tc.*|*_tc.*|*-hk.*|*chinese*|*han-sans*|*han-serif*) role="core-cjk"; risk="safe" ;;
+            *latin*|*roboto*|*helvetica*|*inter-*|*nunito*|*myriad*) role="core-latin"; risk="safe" ;;
+        esac
+    fi
+
+    # XML 的 lang 属性是更硬的证据
+    case "$lang" in
+        zh*|*-Hans*|*-Hant*) role="core-cjk";   risk="safe" ;;
+        ja*|ko*)             role="fallback";   risk="medium" ;;
+        "") ;;
+        *)                   [ "$role" = "unknown" ] && { role="core-latin"; risk="safe"; } ;;
+    esac
+
+    # 主 family 引用的文件 → 正文主字体
+    if grep -qxF "$name" "$TMPD/.core_files" 2>/dev/null; then
+        case "$role" in
+            unknown|fallback) role="core-latin"; risk="safe" ;;
+        esac
+    fi
+
+    # 体积兜底：>1MB 且未分类 → 主字体候选（仅 medium）
+    if [ "$role" = "unknown" ]; then
+        case "$size" in ''|*[!0-9]*) size=0 ;; esac
+        if [ "$size" -ge 1048576 ] 2>/dev/null; then
+            role="core-latin"; risk="medium"
+        else
+            role="fallback"; risk="medium"
+        fi
+    fi
+
+    [ $FIRST -eq 1 ] || printf ','
+    printf '{"name":"%s","partition":"%s","size":%s,"role":"%s","risk":"%s","family":"%s","lang":"%s"}' \
+        "$(printf '%s' "$name" | sed 's/"/\\"/g')" \
+        "$(printf '%s' "$part" | sed 's/"/\\"/g')" \
+        "${size:-0}" "$role" "$risk" \
+        "$(printf '%s' "$fam" | sed 's/"/\\"/g')" \
+        "$(printf '%s' "$lang" | sed 's/"/\\"/g')"
+    FIRST=0
+done < "$TMPD/.slots"
+printf ']}\n'
+
+rm -rf "$TMPD"/* "$TMPD" 2>/dev/null
+exit 0

@@ -1,6 +1,6 @@
 id=omnifont
 name=OmniFont 字体管家
-version=v2.0.0
-versionCode=20000
+version=v2.1.0
+versionCode=21000
 author=yunyu614
-description=全局字体替换 · 模块 WebUI 面板 · 跨管理器跨 ROM。标准 system/fonts 挂载，兼容 Magisk / KernelSU / APatch 与元模块接管。
+description=全局字体替换引擎 · 跨管理器跨 ROM · 模块 WebUI。支持 Magisk / KernelSU / KernelSU-Next / SukiSU / APatch，HyperOS / MIUI / AOSP / Pixel / OneUI / ColorOS 等分流适配，跨分区字体扫描、角色分类、原子挂载与开机保护。

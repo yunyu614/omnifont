@@ -1,0 +1,129 @@
+#!/system/bin/sh
+# OmniFont - 开机守卫
+#
+# 用法：sh boot-guard.sh start|verify|commit|check|force-rollback
+#
+# 生命周期：
+#   post-fs-data : start  记录 boot_id，写 phase=booting
+#   post-mount   : verify 校验挂载结果，写 phase=mounted
+#   service      : commit 等开机完成 + SystemUI 存活 → phase=committed
+#   下次 post-fs-data: check 发现 phase != committed → 回滚
+#
+# 回滚动作：
+#   清 $MODDIR/system/fonts
+#   恢复 theme_webview 原始指向
+#   current → current.disabled
+#   保留 fonts/ 用户字体库
+
+MODDIR=${MODDIR:-$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)}
+CONFDIR="$MODDIR/config"
+FONTS="$MODDIR/fonts"
+LOG="$MODDIR/omnifont.log"
+STATE="$CONFDIR/boot-state"
+log() { echo "[$(date '+%m-%d %H:%M')] $*" >> "$LOG" 2>/dev/null; }
+
+_boot_id() {
+    cat /proc/sys/kernel/random/boot_id 2>/dev/null || \
+    getprop ro.boottime.init 2>/dev/null || \
+    date '+%s'
+}
+
+_systemui_alive() {
+    # ps 输出里找 com.android.systemui 进程
+    ps -A 2>/dev/null | grep -q 'com.android.systemui' && return 0
+    ps 2>/dev/null | grep -q 'com.android.systemui' && return 0
+    return 1
+}
+
+_cfg_hash() {
+    { cat "$CONFDIR/current" "$CONFDIR/cjk" "$CONFDIR/latin" 2>/dev/null; } \
+        | md5sum 2>/dev/null | cut -d' ' -f1
+}
+
+_rollback() {
+    log "回滚：$1"
+    rm -rf "$MODDIR/system" 2>/dev/null
+    # theme 链恢复
+    if [ -f "$CONFDIR/webview-orig" ]; then
+        ORIG=$(cat "$CONFDIR/webview-orig" 2>/dev/null)
+        [ -n "$ORIG" ] && { rm -f /data/system/fonts/theme_webview/Roboto-Regular.ttf 2>/dev/null; \
+                            ln -sf "$ORIG" /data/system/fonts/theme_webview/Roboto-Regular.ttf 2>/dev/null; }
+    fi
+    rm -f /data/system/theme/fonts/Roboto-Regular.ttf 2>/dev/null
+    [ -f "$CONFDIR/current" ] && mv -f "$CONFDIR/current" "$CONFDIR/current.disabled" 2>/dev/null
+    rm -f "$CONFDIR/cjk" "$CONFDIR/latin" "$CONFDIR/booting" "$CONFDIR/applied" "$CONFDIR/font.md5" 2>/dev/null
+    rm -f "$STATE" 2>/dev/null
+}
+
+case "$1" in
+    start)
+        mkdir -p "$CONFDIR" 2>/dev/null
+        # 有配置才需要守卫
+        [ -f "$CONFDIR/current" ] || [ -f "$CONFDIR/cjk" ] || [ -f "$CONFDIR/latin" ] || exit 0
+        printf 'phase=booting\nboot_id=%s\nconfig_hash=%s\ntime=%s\n' \
+            "$(_boot_id)" "$(_cfg_hash)" "$(date '+%s')" > "$STATE" 2>/dev/null
+        log "guard start boot_id=$(_boot_id)"
+        ;;
+
+    verify)
+        [ -f "$STATE" ] || exit 0
+        # 校验挂载结果
+        ok=1
+        if [ -d "$MODDIR/system/fonts" ] && [ -n "$(ls -A "$MODDIR/system/fonts" 2>/dev/null)" ]; then
+            for f in "$MODDIR/system/fonts"/*; do
+                [ -L "$f" ] || { ok=0; break; }
+                t=$(readlink -f "$f" 2>/dev/null)
+                [ -n "$t" ] && [ -f "$t" ] || { ok=0; break; }
+            done
+        elif [ -f /data/system/theme/fonts/Roboto-Regular.ttf ]; then
+            [ -s /data/system/theme/fonts/Roboto-Regular.ttf ] || ok=0
+        fi
+        if [ "$ok" = "1" ]; then
+            sed -i 's/^phase=.*/phase=mounted/' "$STATE" 2>/dev/null
+            log "guard verify ok"
+        else
+            log "guard verify failed"
+            _rollback "verify 失败"
+        fi
+        ;;
+
+    commit)
+        [ -f "$STATE" ] || exit 0
+        i=0
+        while [ $i -lt 90 ]; do
+            [ "$(getprop sys.boot_completed 2>/dev/null)" = "1" ] && _systemui_alive && break
+            sleep 2
+            i=$((i + 1))
+        done
+        if [ "$(getprop sys.boot_completed 2>/dev/null)" = "1" ] && _systemui_alive; then
+            sed -i 's/^phase=.*/phase=committed/' "$STATE" 2>/dev/null
+            rm -f "$CONFDIR/booting" 2>/dev/null
+            echo "$(date '+%s')" > "$CONFDIR/boot-ok" 2>/dev/null
+            log "guard commit ok"
+        else
+            log "guard commit failed: bootanim/SystemUI 异常"
+        fi
+        ;;
+
+    check)
+        # 上次没提交 → 回滚
+        if [ -f "$STATE" ]; then
+            ph=$(sed -n 's/^phase=//p' "$STATE" 2>/dev/null)
+            if [ "$ph" != "committed" ]; then
+                _rollback "上次开机未提交 (phase=$ph)"
+            fi
+        fi
+        # 老版本 booting 兼容
+        if [ -f "$CONFDIR/booting" ]; then
+            _rollback "旧 booting 标记残留"
+        fi
+        ;;
+
+    force-rollback)
+        _rollback "手动触发"
+        ;;
+
+    *)
+        echo "用法: boot-guard.sh start|verify|commit|check|force-rollback"
+        ;;
+esac

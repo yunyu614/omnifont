@@ -1,0 +1,26 @@
+#!/system/bin/sh
+# OmniFont - post-mount
+#
+# 管理器完成模块 system/ 映射之后执行。
+# 职责：等目标路径就绪 → 校验挂载 → 通知 boot-guard。
+#
+# 注意：并非所有管理器都会执行 post-mount。
+# 脚本必须幂等，且不依赖"一定被调用"。
+
+MODDIR=${0%/*}
+[ -d "$MODDIR" ] || MODDIR=$(pwd)
+LOG="$MODDIR/omnifont.log"
+log() { echo "[$(date '+%m-%d %H:%M')] $*" >> "$LOG" 2>/dev/null; }
+
+# 等 /data 与 /system 就绪（最多 60 秒）
+i=0
+while [ $i -lt 30 ]; do
+    [ -d /data/system ] && [ -d /system/fonts ] && break
+    sleep 2
+    i=$((i + 1))
+done
+
+# 校验挂载结果
+MODDIR="$MODDIR" sh "$MODDIR/engine/boot-guard.sh" verify 2>/dev/null
+log "post-mount 完成"
+exit 0

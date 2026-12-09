@@ -1,30 +1,39 @@
 #!/system/bin/sh
 # OmniFont - 卸载清理
 #
-# 同样不允许失败：卸载时脚本报错会让管理器认为卸载不完整。
-# 只清模块内的生成物，字体保留（vault 里还有一份）。
+# 必须做：恢复系统字体、清理本模块的挂载痕迹。
+# 不得做：删除非本模块拥有的文件。
 
-MODDIR=""
-case "$0" in
-    /*) MODDIR=$(dirname "$0" 2>/dev/null) ;;
-esac
+MODDIR=${0%/*}
 [ -d "$MODDIR" ] || MODDIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
-[ -d "$MODDIR" ] || MODDIR=$(pwd 2>/dev/null)
-[ -d "$MODDIR" ] || exit 0
+[ -d "$MODDIR" ] || MODDIR=$(pwd)
 
 CONFDIR="$MODDIR/config"
 
-# 生成目录与临时产物
-rm -rf "$MODDIR/system" 2>/dev/null
-rm -rf "$MODDIR/tools-out" 2>/dev/null
-rm -f "$MODDIR/webroot/preview"/* 2>/dev/null
-rm -f "$MODDIR/omnifont.log" 2>/dev/null
+# 1. 恢复 theme_webview 原始指向
+if [ -f "$CONFDIR/webview-orig" ]; then
+    ORIG=$(cat "$CONFDIR/webview-orig" 2>/dev/null)
+    [ -n "$ORIG" ] && {
+        rm -f /data/system/fonts/theme_webview/Roboto-Regular.ttf 2>/dev/null
+        ln -sf "$ORIG" /data/system/fonts/theme_webview/Roboto-Regular.ttf 2>/dev/null
+    }
+else
+    rm -f /data/system/fonts/theme_webview/Roboto-Regular.ttf 2>/dev/null
+    ln -sf /system/fonts/MiSansVF.ttf /data/system/fonts/theme_webview/Roboto-Regular.ttf 2>/dev/null
+fi
 
-# 运行状态（字体与 vault 备份保留）
+# 2. 清理本模块写入主题字体目录的文件
+rm -f /data/system/theme/fonts/Roboto-Regular.ttf /data/system/theme/fonts/Roboto-Regular.ttf.tmp 2>/dev/null
+
+# 3. 清理生成目录与临时产物
+rm -rf "$MODDIR/system" "$MODDIR/tools-out" 2>/dev/null
+rm -f "$MODDIR/webroot/preview"/* 2>/dev/null
+rm -f "$MODDIR/omnifont.log" "$MODDIR/omnifont.log.old" 2>/dev/null
+
+# 4. 清理运行状态（fonts/ 用户字体库保留）
 rm -f "$CONFDIR/current" "$CONFDIR/current.new" "$CONFDIR/current.disabled" \
       "$CONFDIR/cjk" "$CONFDIR/latin" "$CONFDIR/level" \
-      "$CONFDIR/applied" "$CONFDIR/applied_cjk" "$CONFDIR/applied_latin" \
-      "$CONFDIR/slot_count" "$CONFDIR/bind_count" "$CONFDIR/booting" \
-      "$CONFDIR/from-ttc.ttf" 2>/dev/null
+      "$CONFDIR/applied" "$CONFDIR/booting" "$CONFDIR/boot-state" \
+      "$CONFDIR/boot-ok" "$CONFDIR/font.md5" 2>/dev/null
 
 exit 0
