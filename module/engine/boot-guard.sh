@@ -126,23 +126,36 @@ case "$1" in
 
     verify)
         [ -f "$STATE" ] || exit 0
-        # 校验挂载结果
-        ok=1
-        if [ -d "$MODDIR/system/fonts" ] && [ -n "$(ls -A "$MODDIR/system/fonts" 2>/dev/null)" ]; then
-            for f in "$MODDIR/system/fonts"/*; do
-                [ -L "$f" ] || { ok=0; break; }
-                t=$(readlink -f "$f" 2>/dev/null)
-                [ -n "$t" ] && [ -f "$t" ] || { ok=0; break; }
-            done
-        elif [ -f /data/system/theme/fonts/Roboto-Regular.ttf ]; then
-            [ -s /data/system/theme/fonts/Roboto-Regular.ttf ] || ok=0
+
+        # 【关键】初始必须是失败。旧实现 ok=1，空挂载也会通过。
+        ok=0
+        detail=""
+
+        # 1) 有 magic mount 事务记录 → 交给后端做真实校验
+        if [ -f "$CONFDIR/mount-txn" ]; then
+            R=$(sh "$MODDIR/mount/backend/magic_mount.sh" verify 2>/dev/null)
+            case "$R" in
+                *'"ok":true'*) ok=1; detail="magic_mount:$R" ;;
+                *) detail="magic_mount:$R" ;;
+            esac
         fi
+
+        # 2) theme_copy：检查真实目标文件 + webview 链 + 内容一致性
+        if [ "$ok" = "0" ] && [ -f /data/system/theme/fonts/Roboto-Regular.ttf ]; then
+            R=$(sh "$MODDIR/mount/backend/theme_copy.sh" verify 2>/dev/null)
+            case "$R" in
+                *'"ok":true'*) ok=1; detail="theme_copy:$R" ;;
+                *) detail="theme_copy:$R" ;;
+            esac
+        fi
+
+        # 3) 两种都没成功 → 明确失败，不伪造 mounted
         if [ "$ok" = "1" ]; then
             _set_phase mounted
-            log "guard verify ok"
+            log "guard verify ok $detail"
         else
-            log "guard verify failed"
-            _rollback "verify 失败"
+            log "guard verify failed $detail"
+            _rollback "verify 失败：无有效挂载"
         fi
         ;;
 
