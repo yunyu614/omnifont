@@ -185,3 +185,54 @@ dist/OmniFont-v3.0.0.zip   87 KB   md5 9b270e7c88d42488c9ee6e5f8e7838eb
 手机 /sdcard/Download/DSH-Go/omnifont/OmniFont-v3.0.0-r2.zip
 commit 91e3ab7
 ```
+
+---
+
+## 第六批修复（v3.0.0-r3）
+
+### 交付物
+
+```text
+dist/OmniFont-v3.0.0-r3.zip   78 文件 / 91954 B
+MD5    090c18905077224c0ef901a4cd429f96
+SHA256 ee2d15c94f89527e6ef3623028cf565e4e64a9128c583bf6426f82923faeba4d
+commit 34065f1
+```
+
+### P0 修复
+
+| 文件 | 原始缺陷 | 修改 |
+|---|---|---|
+| `mount/backend/magic_mount.sh` | 清理用 `grep "\t$b\t"`，槽位在第一列前面无 Tab，**刚生成的软链被立刻删掉**；verify/rollback 只处理 `$MODDIR/system/fonts` | 重写为暂存式：生成到 `.staging_<txn>/` → 逐槽位验证 → 全部成功才替换；清理用 awk 精确匹配第一列；verify 读事务记录遍历全部分区；rollback 只清登记过的槽位 |
+| `engine/boot-guard.sh` | `verify` 里 `ok=1` 初始为成功，空挂载直接进 `mounted` | `ok=0` 初始失败；有事务记录交 magic_mount verify，有主题文件交 theme_copy verify；都不通过则回滚，不伪造 mounted |
+| `mount/backend/theme_copy.sh` | 备份元数据不全；rollback 只有一处硬删 | 补 target_type/perm/uid/gid/context/sha256/link；rollback 按类型分支；context 还原失败写 problems |
+| `engine/boot-guard.sh` `bin/restore.sh` | 各自硬删主题字体，不用备份 | 统一调用 `theme_copy.sh rollback` |
+
+### P1 修复
+
+| 文件 | 修改 |
+|---|---|
+| `mount/backend/standalone_bind.sh` | 拆出 `probe`（只检测）与 `global`（明确暂不支持，给出 SELinux 原因） |
+| `bin/update.sh` | 无可信摘要时 fail-closed 拒绝自动安装（原为继续并标 unverified） |
+| `test/verify-zip.sh` | 默认自动取 dist/ 最新 zip，打印路径/大小/MD5/SHA256/包内版本 |
+| `bin/status.sh` | 五级状态 linkGenerated/mapped/visible/mounted/verified |
+
+### 测试结果
+
+| 测试 | 数量 | 结果 |
+|---|---|---|
+| selftest | 35 | 全通过 |
+| verify-zip | 31 | 全通过 |
+| 多分区回归（手工脚本） | 10 | 全通过 |
+| Boot Guard 状态机（手工脚本） | 7 | 全通过 |
+
+多分区回归覆盖：仅 system / system+product / 四分区 / 缩回单槽位 / 源文件不存在保留旧结构 / verify 缺失失败 / rollback。
+
+Boot Guard 覆盖：空挂载回滚 / 无事务记录回滚 / 有效事务 mounted / 缺失槽位回滚 / commit 拒绝 booting / commit 拒绝 failed / mounted 可提交。
+
+### 未解决
+
+1. **WebUI 白屏**：仍未定位根因。需要真机 WebView 日志（`chrome://inspect` 或 `logcat | grep chromium`）。本轮未改 WebUI。
+2. **真机零验证**：全部挂载路径未在设备上跑过。
+3. **容器无 /data**：主题备份恢复的真实路径行为未测，只做了备份状态与幂等性。
+4. **TTC 逐面 validate**：仍未实现。
