@@ -70,8 +70,9 @@ while IFS='	' read -r name part size; do
 
     # 系统主字体入口（含全字符，不能被单语言字体顶替）
     if [ "$role" = "unknown" ]; then
+        # 收窄：只认明确的系统主字体入口，避免 *overlay* 误伤普通字体
         case "$lname" in
-            *overlay*|*misansvf.ttf) role="core-main"; risk="safe" ;;
+            *misansvf_overlay.ttf|*_overlay.ttf|*misansvf.ttf) role="core-main"; risk="safe" ;;
         esac
     fi
 

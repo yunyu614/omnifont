@@ -6,11 +6,11 @@
 # 原则：缺失工具时降级而不是崩溃，但必须能说清「缺什么、影响什么」。
 
 # 必需（缺失则核心功能不可用）
-REQUIRED="sh awk sed grep cat cp mv rm mkdir ls stat readlink md5sum"
+REQUIRED="sh awk sed grep cat cp mv rm mkdir ls stat readlink md5sum xxd od dd iconv"
 # 推荐（缺失则部分功能降级）
 RECOMMENDED="sha256sum unzip zip mktemp dmesg getprop od tr cut head tail sort wc"
 # 可选（缺失只影响特定功能）
-OPTIONAL="xxd iconv python3"
+OPTIONAL="python3"
 
 _has() { command -v "$1" >/dev/null 2>&1; }
 

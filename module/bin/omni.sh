@@ -15,17 +15,9 @@ LOG="$LOG"
 . "$MODDIR/bin/lib-sfnt.sh"
 
 esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\t/\\t/g'; }
-# JSON 字符串：必须处理换行，否则多行输出会生成非法 JSON
+# JSON 字符串统一走 core/jstr.sh（唯一转义实现）
 jstr() {
-    printf '"'
-    printf '%s' "$1" | awk 'BEGIN{ORS=""} {
-        gsub(/\\/, "\\\\")
-        gsub(/"/, "\\\"")
-        gsub(/\t/, "\\t")
-        if (NR > 1) printf "\\n"
-        print
-    }'
-    printf '"'
+    sh "$MODDIR/core/jstr.sh" "$1"
 }
 
 CMD="$1"

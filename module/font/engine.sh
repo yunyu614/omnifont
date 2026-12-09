@@ -48,7 +48,9 @@ _face_offset() {
 }
 
 _name_field() {
-    name_field "$F" 2>/dev/null || echo ""
+    # nameID: 1 = family, 2 = subfamily, 4 = full name, 6 = PostScript
+    # 原来漏传 nameID，name_field 拿到空参数直接失败，family 永远读不到。
+    name_field "$F" 1 2>/dev/null || echo ""
 }
 
 _validate() {
@@ -74,6 +76,24 @@ _validate() {
     fi
 }
 
+# cmap 简化检查：确认存在 cmap 表且 format 4 子表结构合理
+_cmap_ok() {
+    r=$(find_table "$F" "cmap" 0 2>/dev/null) || { echo 0; return; }
+    set -- $r
+    off=$1
+    [ -n "$off" ] || { echo 0; return; }
+    n=$(u16 "$F" $((off + 2)) 2>/dev/null || echo 0)
+    [ "$n" -gt 0 ] 2>/dev/null || { echo 0; return; }
+    # 读第一个子表的 platform/encoding/offset
+    sub=$(u32 "$F" $((off + 4 + 4)) 2>/dev/null || echo 0)
+    [ "$sub" -gt 0 ] 2>/dev/null || { echo 0; return; }
+    fmt=$(u16 "$F" $((off + sub)) 2>/dev/null || echo 0)
+    case "$fmt" in
+        4|12) echo 1 ;;
+        *)    echo 0 ;;
+    esac
+}
+
 _coverage() {
     # 只用字形数量级判断（name 表扫描在 230 个槽位上太慢，实测拖到分钟级）。
     # CJK 字体字形通常 > 8000，纯拉丁常在 500~3000。
@@ -89,7 +109,7 @@ _coverage() {
 
 case "$1" in
     info)
-        printf '{"ok":true,"file":"%s","format":"%s","size":%s,"tables":%s,"weight":%s,"glyphs":%s,"variable":%s,"faces":%s,"name":"%s","coverage":"%s"}\n' \
+        printf '{"ok":true,"file":"%s","format":"%s","size":%s,"tables":%s,"weight":%s,"glyphs":%s,"variable":%s,"faces":%s,"name":"%s","coverage":"%s","cmapOk":%s}\n' \
             "$(printf '%s' "$F" | sed 's/\\/\\\\/g; s/"/\\"/g')" \
             "$(_fmt)" "$(_size)" "$(num_tables "$F" 0)" \
             "$(font_weight "$F" 2>/dev/null || echo 400)" \
@@ -97,7 +117,7 @@ case "$1" in
             "$(is_variable "$F" >/dev/null 2>&1 && echo 1 || echo 0)" \
             "$(_faces)" \
             "$(printf '%s' "$(_name_field)" | sed 's/\\/\\\\/g; s/"/\\"/g')" \
-            "$(_coverage)"
+            "$(_coverage)" "$(_cmap_ok)"
         ;;
     weight)    font_weight "$F" 2>/dev/null || echo 400 ;;
     glyphs)    glyph_count "$F" 2>/dev/null || echo 0 ;;
@@ -106,8 +126,9 @@ case "$1" in
     ttc-faces) _faces ;;
     validate)  _validate ;;
     coverage)  _coverage ;;
+    cmap)      _cmap_ok ;;
     format)    _fmt ;;
     *)
-        echo "用法: font/engine.sh info|weight|glyphs|variable|faces|validate|coverage|format <file>"
+        echo "用法: font/engine.sh info|weight|glyphs|variable|faces|validate|coverage|cmap|format <file>"
         ;;
 esac

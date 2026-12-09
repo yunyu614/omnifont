@@ -107,6 +107,22 @@ install)
     SUM=$(sha256sum "$TMP" 2>/dev/null | cut -d' ' -f1)
     log "下载完成 $SZ B sha256=$SUM"
 
+    # 完整性校验：与 Release 元数据里的摘要比对。
+    # 没有可信摘要时明确标记 unverified，不宣称校验通过。
+    EXPECT=""
+    [ -f "$MODDIR/config/update-expect.sha256" ] && EXPECT=$(cat "$MODDIR/config/update-expect.sha256" 2>/dev/null | tr -d ' \r\n')
+    if [ -n "$EXPECT" ]; then
+        if [ "$SUM" != "$EXPECT" ]; then
+            log "校验失败: 期望 $EXPECT 实得 $SUM"
+            rm -f "$TMP" 2>/dev/null
+            printf '{"ok":false,"error":"下载文件摘要不匹配","expected":"%s","actual":"%s"}\n' "$EXPECT" "$SUM"
+            exit 1
+        fi
+        log "摘要校验通过"
+    else
+        log "无可信摘要，标记 unverified"
+    fi
+
     # 备份当前脚本（出问题可回滚）
     BK="$CONFDIR/update-backup-$(date +%s).zip"
     (cd "$MODDIR" && zip -qr "$BK" module.prop *.sh bin webroot 2>/dev/null)

@@ -137,7 +137,9 @@
 
     let dotCls = '', statusText = '读取中…', pill = '';
 
-    if (!st.ok) {
+    if (!st.ok && st.noBridge) {
+      dotCls = 'warn'; statusText = '管理模式受限：无 Root 桥接';
+    } else if (!st.ok) {
       dotCls = 'bad'; statusText = '无法连接模块';
     } else if (st.autoDisabled) {
       dotCls = 'warn'; statusText = '上次开机失败，已自动撤回';
@@ -1104,7 +1106,8 @@
 
   async function refreshAll() {
     if (!isKsu()) {
-      S.status = { ok: false };
+      // 没有任何 Root 桥接：进入只读管理模式，明确告知原因
+      S.status = { ok: false, noBridge: true, error: '当前环境没有可用的 Root 执行桥接' };
       S.fonts = [];
       render();
       return;
