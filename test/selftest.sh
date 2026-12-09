@@ -132,7 +132,28 @@ fi
 rm -f "$MOD/config/current.disabled" "$MOD/config/late-failed" "$MOD/config/boot-state" 2>/dev/null
 ok "守卫测试数据已清理"
 
-# ---------- 7. Adapter ----------
+# ---------- 7. Core Engine ----------
+sect "Core Engine"
+# 依赖检测
+sh "$MOD/core/deps.sh" check >/dev/null 2>&1 && ok "deps.sh check" || bad "deps.sh check 失败"
+sh "$MOD/core/deps.sh" json 2>/dev/null | grep -q '"ok"' && ok "deps.sh json" || bad "deps.sh json 非法"
+
+# 错误码
+[ "$(sh "$MOD/core/error.sh" 4002 2>/dev/null)" = "4002: 挂载失败" ] && ok "error.sh 错误码" || bad "error.sh 错误码"
+
+# JSON 转义
+J=$(sh "$MOD/core/jstr.sh" '中文"测试'$'\t''x' 2>/dev/null)
+printf '%s' "$J" | grep -q '\\"' && ok "jstr.sh 转义引号" || bad "jstr.sh 转义失败"
+
+# 配置原子读写
+sh "$MOD/core/config.sh" set current "_selftest.ttf" >/dev/null 2>&1
+[ "$(sh "$MOD/core/config.sh" get current 2>/dev/null)" = "_selftest.ttf" ] && ok "config.sh 读写" || bad "config.sh 读写失败"
+sh "$MOD/core/config.sh" set "../../etc/passwd" x >/dev/null 2>&1
+[ "$(sh "$MOD/core/config.sh" get "../../etc/passwd" 2>/dev/null)" = "" ] && ok "config.sh 拒绝路径穿越" || bad "config.sh 路径穿越未拦"
+sh "$MOD/core/config.sh" del current >/dev/null 2>&1
+ok "core 测试数据已清理"
+
+# ---------- 8. Adapter ----------
 sect "Adapter"
 MGR=$(sh "$MOD/engine/adapter.sh" manager 2>/dev/null)
 ROM=$(sh "$MOD/engine/adapter.sh" rom 2>/dev/null)

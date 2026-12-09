@@ -14,7 +14,8 @@ rm -rf module/webroot && cp -r webui module/webroot
 
 # 确保运行时目录存在（缺一个就可能让 magic mount 静默失效）
 mkdir -p module/fonts module/config module/backup module/system/fonts \
-         module/engine module/adapters/managers module/adapters/roms
+         module/engine module/adapters/managers module/adapters/roms \
+         module/core module/font module/mount/backend module/mount/core module/safety
 # 空目录需要占位文件，否则 zip/git 都可能丢
 for d in fonts config backup system/fonts; do
     [ -e "module/$d/.gitkeep" ] || touch "module/$d/.gitkeep" 2>/dev/null
@@ -22,7 +23,10 @@ done
 
 # 权限：module.prop 必须 644，否则部分管理器读不到
 chmod 0644 module/module.prop
-chmod 0755 module/*.sh module/bin/*.sh module/engine/*.sh module/adapters/managers/*.sh module/adapters/roms/*.sh
+chmod 0755 module/*.sh module/bin/*.sh module/engine/*.sh \
+          module/adapters/managers/*.sh module/adapters/roms/*.sh \
+          module/core/*.sh module/font/*.sh module/mount/backend/*.sh \
+          module/mount/core/*.sh module/safety/*.sh 2>/dev/null || true
 chmod -R 0755 module/webroot
 
 # 打包（排除占位与临时）
