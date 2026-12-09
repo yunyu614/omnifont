@@ -1,7 +1,7 @@
 # OmniFont v2.1.0 测试报告
 
 构建时间：2026-12-09
-构建产物：`dist/OmniFont-v2.1.0.zip`（52 文件，59 KB，md5 `aa3d31af7b71c83274cebadb53454a62`）
+构建产物：`dist/OmniFont-v2.1.0.zip`（52 文件，59 KB，md5 `e0b27d06bfb82187f336f7c71c663b49`）
 
 ## 测试环境
 
@@ -28,6 +28,8 @@
 | ZIP 结构 | unzip 检查 | module.prop / 脚本在根，权限 755，无测试垃圾 |
 | WebUI 语法 | `node --check` | 通过 |
 | WebUI 字段对接 | status 输出 vs app.js 读取 | manager/rom/strategy/slots/slotTotal 一致 |
+| 中英文分离 | planner + cjk/latin 配置 | 拉丁槽位用英文字体、CJK 槽位用中文字体 |
+| core-main 角色 | MiSansVF_Overlay 分类 | 修正为 core-main，不再被英文字体顶替 |
 
 ## 未验证（真机必测）
 

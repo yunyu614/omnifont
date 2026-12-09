@@ -75,14 +75,19 @@ printf '%s' "$CLASS" | sed 's/},{/}\n{/g' | while IFS= read -r item; do
     # 选择源字体
     src=""
     case "$role" in
+        core-main)  src="$cur"; [ -n "$src" ] || src="$cjk"; [ -n "$src" ] || src="$latin" ;;
         core-cjk)   src="$cjk"; [ -n "$src" ] || src="$cur" ;;
         core-latin) src="$latin"; [ -n "$src" ] || src="$cur" ;;
         *)          src="$cur" ;;
     esac
     # level 过滤：core 只换核心，all 换所有 safe
-    [ "$level" = "core" ] && case "$role" in core-cjk|core-latin) ;; *) continue ;; esac
+    [ "$level" = "core" ] && case "$role" in core-main|core-cjk|core-latin) ;; *) continue ;; esac
     [ -n "$src" ] || continue
     [ -f "$FONTS/$src" ] || continue
+    # TTC 槽位与 TTF 源的兼容性：
+    # minikin 用 FreeType 按文件内容识别格式，不看扩展名，TTF 放入 .ttc 槽位可加载。
+    # 但 TTC 内的 <font index=N> 对 TTF 无意义，会退化为 index 0。
+    # 因此放行，由 status/mount 层标记为 medium 风险。
 
     echo "$name	$src	$part"
 done > "$MODDIR/config/.plan.tmp" 2>/dev/null

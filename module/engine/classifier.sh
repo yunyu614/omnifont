@@ -48,6 +48,13 @@ while IFS='	' read -r name part size; do
         *clock*|*lockscreen*)    role="clock";  risk="protected" ;;
     esac
 
+    # 系统主字体入口（含全字符，不能被单语言字体顶替）
+    if [ "$role" = "unknown" ]; then
+        case "$lname" in
+            *overlay*|*misansvf.ttf) role="core-main"; risk="safe" ;;
+        esac
+    fi
+
     if [ "$role" = "unknown" ]; then
         # 注意：*serif* 会误中 sans-serif，必须先排除 sans
         case "$fam" in
