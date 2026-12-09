@@ -1,7 +1,7 @@
 # OmniFont v2.1.0 测试报告
 
 构建时间：2026-12-09
-构建产物：`dist/OmniFont-v2.1.0.zip`（52 文件，59 KB，md5 `6b10083e822533badf0ea9b5a5f80922`）
+构建产物：`dist/OmniFont-v2.1.0.zip`（52 文件，59 KB，md5 `c0260c7958dd5d3baa5dfb72cfeb1a65`）
 
 ## 测试环境
 
@@ -26,6 +26,8 @@
 | 管理器探测 | detector（容器） | 返回 Generic/AOSP，无崩溃 |
 | Adapter 调度 | adapter.sh manager/rom/strategy | 正确分发 |
 | ZIP 结构 | unzip 检查 | module.prop / 脚本在根，权限 755，无测试垃圾 |
+| WebUI 语法 | `node --check` | 通过 |
+| WebUI 字段对接 | status 输出 vs app.js 读取 | manager/rom/strategy/slots/slotTotal 一致 |
 
 ## 未验证（真机必测）
 
