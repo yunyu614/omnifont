@@ -139,3 +139,49 @@ ZIP 结构      sh test/verify-zip.sh（31 项）
 保留  bin/        omni.sh + 工具
 保留  webroot/    WebUI
 ```
+
+---
+
+## 第二轮审查修复（v3.0.0-r2）
+
+### 第二批：独立挂载与多分区
+
+| 文件 | 原始问题 | 修改方式 |
+|---|---|---|
+| `mount/backend/standalone_bind.sh` | 把主题字体路径当通用系统路径；SELinux Enforcing 直接判死、其余默认放行；无条件 umount | 重写：区分 theme / system_fonts 两类目标；SELinux 未知 → fail-closed；Enforcing + system_fonts → 判不可用；挂载所有权记录 `config/mount-owners`，只撤自己的 |
+| `engine/planner.sh` | `dst` 一律 `/system/fonts/<slot>` | 改为 `$MODDIR/<partition>/fonts/<slot>` |
+| `mount/backend/magic_mount.sh` | 所有槽位写进 `$MODDIR/system/fonts` | 按原始分区落盘，并清理旧分区里失效软链 |
+| `engine/classifier.sh` | 全量 classify 12s，planner 每次重算 | tsv 模式加缓存（命中 0.02s）；coverage 去掉 name 表扫描 |
+
+### 第三批：Font Engine
+
+| 文件 | 原始问题 | 修改方式 |
+|---|---|---|
+| `font/engine.sh` | `_name_field` 漏传 nameID，family 恒为空 | 传 nameID=1，实测 `name:"Noto Serif"` |
+| `font/engine.sh` | 无 cmap 检查 | 新增 `cmap` 子命令，读 cmap 表 format 4/12，info 输出 `cmapOk` |
+| `core/deps.sh` | xxd/od/dd/iconv 被标可选 | 提到必需（font engine 依赖） |
+| `engine/classifier.sh` | `*overlay*` 规则过宽 | 收窄到 `*_overlay.ttf` / `*misansvf.ttf` |
+
+### 第四批：Core 统一与更新校验
+
+| 文件 | 原始问题 | 修改方式 |
+|---|---|---|
+| `bin/omni.sh` | 自带一套 JSON 转义 | 统一调用 `core/jstr.sh` |
+| `bin/update.sh` | sha256 只记录不比对 | 与 `config/update-expect.sha256` 比对；无摘要时明确标 `unverified`，不宣称通过 |
+| `webroot/app.js` | 无桥接时笼统报「无法连接」 | 新增 `noBridge` 状态，显示「管理模式受限：无 Root 桥接」 |
+
+### 仍未解决（如实记录）
+
+1. **WebUI 白屏**：真机现象，容器无法复现。已加多桥接、无桥接降级提示，但白屏根因未定位。
+2. **TTC 逐面 validate**：只做了面数读取（NotoSansCJK=5），未逐面校验表结构。
+3. **多语言分类**：Arabic/Thai/Cyrillic 等仍归入 `fallback`（不替换），未细分 role。
+4. **classifier 仍有大小门槛**：512KB 以下不解析字体内部，直接用 fallback。这是性能与准确性的折中，不是纯文件名分类。
+5. **真机零验证**：所有挂载路径仍未在设备上跑过。
+
+### 产物
+
+```text
+dist/OmniFont-v3.0.0.zip   87 KB   md5 9b270e7c88d42488c9ee6e5f8e7838eb
+手机 /sdcard/Download/DSH-Go/omnifont/OmniFont-v3.0.0-r2.zip
+commit 91e3ab7
+```
