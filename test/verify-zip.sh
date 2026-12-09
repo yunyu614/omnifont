@@ -51,7 +51,10 @@ printf '%s' "$PERM" | grep -qE "^-rw-r--r--.* module\.prop$" && ok "module.prop 
 
 sect "WebUI 声明"
 printf '%s' "$LIST" | grep -q " webroot/index.html$" && ok "webroot/index.html" || bad "缺 webroot/index.html"
-awk '/^webui=/{f=1} END{exit !f}' <(unzip -p "$ZIP" module.prop 2>/dev/null) && ok "module.prop 声明 webui=1" || bad "module.prop 缺 webui 声明"
+_mp=$(mktemp 2>/dev/null || echo /tmp/.on_mp.$$)
+unzip -p "$ZIP" module.prop 2>/dev/null > "$_mp"
+if grep -q '^webui=' "$_mp" 2>/dev/null; then ok "module.prop 声明 webui=1"; else bad "module.prop 缺 webui 声明"; fi
+rm -f "$_mp" 2>/dev/null
 
 sect "垃圾文件"
 JUNK=$(printf '%s' "$LIST" | grep -E "\.(log|log\.old|tmp|swp|DS_Store)$|__MACOSX|\.git/" | head -5)
