@@ -1,7 +1,7 @@
 # OmniFont v2.1.0 测试报告
 
 构建时间：2026-12-09
-构建产物：`dist/OmniFont-v2.1.0.zip`（52 文件，59 KB，md5 `399536095b16c578e97db6b9c421c1ca`）
+构建产物：`dist/OmniFont-v2.1.0.zip`（52 文件，59 KB，md5 `55f578c9195af99a5b7284eb7afdf0dc`）
 
 ## 测试环境
 
