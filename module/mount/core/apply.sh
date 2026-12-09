@@ -40,17 +40,8 @@ _gen_plan() {
     # 输出 tab：slot<TAB>src<TAB>partition
     plan="$TXNDIR/plan.tsv"
     : > "$plan"
-    # planner 内部已调 classifier，这里不再重复（省一轮 230 槽位扫描）
-    PLAN_J=$(sh "$MODDIR/engine/planner.sh" 2>/dev/null)
-
-    # 从 planner 的 JSON 里取 slot/src/partition
-    printf '%s' "$PLAN_J" | sed 's/},{/}\n{/g' | while IFS= read -r item; do
-        case "$item" in *'"slot"'*) ;; *) continue ;; esac
-        slot=$(printf '%s' "$item" | sed -n 's/.*"slot":"\([^"]*\)".*/\1/p')
-        src=$(printf '%s' "$item" | sed -n 's/.*"src":"\([^"]*\)".*/\1/p')
-        part=$(printf '%s' "$item" | sed -n 's/.*"partition":"\([^"]*\)".*/\1/p')
-        [ -n "$slot" ] && [ -n "$src" ] && printf '%s\t%s\t%s\n' "$slot" "$src" "${part:-system}"
-    done > "$plan"
+    # planner 直接出 tsv，省掉一次 JSON 解析
+    sh "$MODDIR/engine/planner.sh" tsv 2>/dev/null > "$plan"
     echo "$plan"
 }
 

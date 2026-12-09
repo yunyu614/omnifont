@@ -13,6 +13,9 @@ MODDIR=${MODDIR:-$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)}
 CONFDIR="$MODDIR/config"
 FONTS="$MODDIR/fonts"
 
+TSV_OUT=0
+case "$1" in tsv) TSV_OUT=1 ;; esac
+
 rom_type=$(sh "$MODDIR/engine/detector.sh" rom 2>/dev/null)
 level=""
 [ -f "$CONFDIR/level" ] && level=$(cat "$CONFDIR/level" 2>/dev/null | tr -d ' \r\n')
@@ -25,7 +28,7 @@ cur=""; cjk=""; latin=""
 
 # 无任何配置 → 空计划
 if [ -z "$cur$cjk$latin" ]; then
-    printf '{"ok":true,"strategy":"none","level":"%s","targets":[],"skipped":[]}\n' "$level"
+    [ "$TSV_OUT" = "1" ] || printf '{"ok":true,"strategy":"none","level":"%s","targets":[],"skipped":[]}\n' "$level"
     exit 0
 fi
 
@@ -36,7 +39,7 @@ for v in cur cjk latin; do
 done
 
 if [ -z "$cur$cjk$latin" ]; then
-    printf '{"ok":false,"error":"配置的字体文件都不存在","targets":[]}\n'
+    [ "$TSV_OUT" = "1" ] || printf '{"ok":false,"error":"配置的字体文件都不存在","targets":[]}\n'
     exit 1
 fi
 
@@ -60,7 +63,7 @@ fi
 # 槽位来源：classifier 的分类结果
 CLASS=$(sh "$MODDIR/engine/classifier.sh" tsv 2>/dev/null)
 
-printf '{"ok":true,"strategy":"module-mount","level":"%s","targets":[' "$level"
+[ "$TSV_OUT" = "1" ] || printf '{"ok":true,"strategy":"module-mount","level":"%s","targets":[' "$level"
 FIRST=1
 # 从 classifier 输出里逐个取 name/role/risk/partition
 printf '%s\n' "$CLASS" | while IFS='	' read -r name part size role risk fam lang; do
@@ -88,6 +91,15 @@ printf '%s\n' "$CLASS" | while IFS='	' read -r name part size role risk fam lang
 done > "$MODDIR/config/.plan.tmp" 2>/dev/null
 
 # 输出
+if [ "$TSV_OUT" = "1" ]; then
+    while IFS='	' read -r name src part; do
+        [ -n "$name" ] || continue
+        printf '%s\t%s\t%s\n' "$name" "$src" "$part"
+    done < "$MODDIR/config/.plan.tmp"
+    rm -f "$MODDIR/config/.plan.tmp"
+    exit 0
+fi
+
 FIRST=1
 while IFS='	' read -r name src part; do
     [ -n "$name" ] || continue
