@@ -96,6 +96,44 @@ force-rollback)
     sh "$MODDIR/engine/boot-guard.sh" force-rollback
     ;;
 
+# ---------- 槽位明细（分类 + 计划 + 生效状态）----------
+slots-detail)
+    CLASS_T=$(sh "$MODDIR/engine/classifier.sh" tsv 2>/dev/null)
+    PLAN_J=$(sh "$MODDIR/engine/planner.sh" 2>/dev/null)
+
+    # name -> 计划源字体（一次 awk 建表，不在循环里重复解析）
+    PLAN_MAP=$(printf '%s' "$PLAN_J" | sed 's/},{/}\n{/g' \
+        | sed -n 's/.*"slot":"\([^"]*\)".*"src":"\([^"]*\)".*/\1\t\2/p')
+    GEN="$MODDIR/system/fonts"
+
+    printf '{"ok":true,"slots":['
+    FIRST=1
+    printf '%s\n' "$CLASS_T" | while IFS='	' read -r name part size role risk fam lang; do
+        [ -n "$name" ] || continue
+
+        rep=$(printf '%s\n' "$PLAN_MAP" | awk -F'\t' -v n="$name" '$1==n{print $2; exit}')
+        st="untouched"
+        cur=""
+        if [ -L "$GEN/$name" ]; then
+            tgt=$(readlink -f "$GEN/$name" 2>/dev/null)
+            if [ -n "$tgt" ] && [ -f "$tgt" ]; then st="active"; cur=$(basename "$tgt"); else st="broken"; fi
+        elif [ -n "$rep" ]; then
+            st="pending"
+        fi
+
+        [ $FIRST -eq 1 ] || printf ','
+        printf '{"name":"%s","partition":"%s","role":"%s","risk":"%s","size":%s,"replace":"%s","state":"%s","current":"%s"}' \
+            "$(printf '%s' "$name" | sed 's/"/\\"/g')" \
+            "$(printf '%s' "$part" | sed 's/"/\\"/g')" \
+            "$role" "$risk" "${size:-0}" \
+            "$(printf '%s' "$rep" | sed 's/"/\\"/g')" \
+            "$st" \
+            "$(printf '%s' "$cur" | sed 's/"/\\"/g')"
+        FIRST=0
+    done
+    printf ']}\n'
+    ;;
+
 # ---------- 应用 / 还原 ----------
 # apply <字体> [global|cjk|latin]
 apply)

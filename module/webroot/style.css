@@ -393,3 +393,23 @@ body::before {
 .note b { color: var(--text-2); font-weight: 620; }
 .note ol, .note ul { margin: 6px 0 0 16px; }
 .note li { margin-top: 3px; }
+
+/* 槽位筛选 chip */
+.chip {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--dim);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 12px;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.chip:active { transform: scale(.97); }
+.chip.on {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}

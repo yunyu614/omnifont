@@ -1,7 +1,7 @@
 # OmniFont v2.1.0 测试报告
 
 构建时间：2026-12-09
-构建产物：`dist/OmniFont-v2.1.0.zip`（52 文件，59 KB，md5 `8b745c25b07a111947f1c47f3a9dbafe`）
+构建产物：`dist/OmniFont-v2.1.0.zip`（52 文件，59 KB，md5 `cbf75af0013ffa46266bfcbb76ae74b3`）
 
 ## 测试环境
 
@@ -33,6 +33,8 @@
 | JSON 合法性 | 三个输出用 python json.load 校验 | status/planner 合法（fonts 数组曾拼错，已修） |
 | 幂等性 | mount-engine 重复执行 | 10→10 槽位，不累积 |
 | 性能 | 扫描缓存 + tsv 通道 | mount-engine 60s+ → 4.5s |
+| 槽位明细 | `omni.sh slots-detail` | 230 槽位，含 role/risk/replace/state，JSON 合法 |
+| WebUI 槽位页 | 分区/用途/状态三组筛选 | JS 语法通过，数据链路对齐 |
 
 ## 未验证（真机必测）
 

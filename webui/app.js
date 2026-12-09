@@ -270,6 +270,73 @@
     el.textContent = css;
   }
 
+  /* ================= 页面：槽位 ================= */
+
+  const ROLE_CN = {
+    'core-main': '系统主字体', 'core-cjk': '中文主字体', 'core-latin': '拉丁主字体',
+    'emoji': 'Emoji', 'mono': '等宽', 'serif': '衬线', 'symbol': '符号',
+    'icon': '图标', 'clock': '时钟', 'fallback': '备用', 'unknown': '未分类',
+  };
+  const STATE_CN = { active: '已生效', pending: '待重启', broken: '链接损坏', untouched: '不替换' };
+
+  function pageSlots() {
+    const list = S.slots || [];
+    const f = S.slotFilter || {};
+    const shown = list.filter((x) =>
+      (!f.part || x.partition === f.part) &&
+      (!f.role || x.role === f.role) &&
+      (!f.state || x.state === f.state));
+
+    const parts = [...new Set(list.map((x) => x.partition))].filter(Boolean);
+    const roles = [...new Set(list.map((x) => x.role))].filter(Boolean);
+    const states = ['active', 'pending', 'broken', 'untouched'];
+
+    const chip = (k, v, label, cur) =>
+      `<button class="chip${cur === v ? ' on' : ''}" data-fk="${k}" data-fv="${v}">${esc(label)}</button>`;
+
+    const rows = shown.slice(0, 400).map((x) => `
+      <li class="item" style="align-items:flex-start">
+        <div class="item-body" style="min-width:0">
+          <div class="item-name">
+            <span class="nm" style="font-size:13px;word-break:break-all">${esc(x.name)}</span>
+            <span class="nm-meta">${esc(x.partition || '')} · ${esc(ROLE_CN[x.role] || x.role || '-')} · ${fmtSize(x.size)}</span>
+          </div>
+          <div class="item-name" style="margin-top:2px">
+            <span class="nm-meta">${x.replace ? '→ ' + esc(x.replace) : '—'}</span>
+            <span class="pill ${x.state === 'active' ? 'ok' : x.state === 'broken' ? 'bad' : x.state === 'pending' ? 'warn' : ''}"
+                  style="font-size:11px;padding:1px 6px">${STATE_CN[x.state] || x.state}</span>
+          </div>
+        </div>
+      </li>`).join('');
+
+    return `
+    <div class="page">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">字体槽位</div>
+            <div class="card-sub">共 ${list.length} 个，显示 ${shown.length}${shown.length > 400 ? '（前 400）' : ''}</div>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
+          ${chip('part', '', '全部分区', f.part || '')}
+          ${parts.map((p) => chip('part', p, p, f.part || '')).join('')}
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
+          ${chip('role', '', '全部用途', f.role || '')}
+          ${roles.map((r) => chip('role', r, ROLE_CN[r] || r, f.role || '')).join('')}
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          ${chip('state', '', '全部状态', f.state || '')}
+          ${states.map((x) => chip('state', x, STATE_CN[x], f.state || '')).join('')}
+        </div>
+      </div>
+      <div class="card">
+        ${shown.length ? `<ul class="list">${rows}</ul>` : '<div class="empty"><p>没有匹配的槽位</p></div>'}
+      </div>
+    </div>`;
+  }
+
   /* ================= 页面：工具 ================= */
 
   function pageTools() {
@@ -574,7 +641,7 @@
       </div>`;
   }
 
-  const PAGES = { fonts: pageFonts, tools: pageTools, settings: pageSettings };
+  const PAGES = { fonts: pageFonts, slots: pageSlots, tools: pageTools, settings: pageSettings };
 
   function render() {
     const view = $('#view');
@@ -1030,7 +1097,7 @@
       // 优先合并调用；KSU 的 exec 对分号命令个别版本不认，失败就退回分开调
       let st = null, sl = null;
       try {
-        const raw = await sh(`sh ${OMNI} status; echo '@@@'; sh ${OMNI} slots`);
+        const raw = await sh(`sh ${OMNI} status; echo '@@@'; sh ${OMNI} slots-detail`);
         const parts = String(raw).split('@@@');
         if (parts.length >= 2) {
           st = JSON.parse((parts[0] || '').trim() || '{}');
@@ -1041,7 +1108,7 @@
       }
       if (!st || !st.ok) {
         st = await omni('status');
-        sl = await omni('slots');
+        sl = await omni('slots-detail');
       }
       if (!sl || !sl.slots) sl = { slots: [], skipped: 0 };
 
@@ -1060,6 +1127,15 @@
   }
 
   /* ================= 启动 ================= */
+
+  document.addEventListener('click', (e) => {
+    const c = e.target.closest && e.target.closest('.chip[data-fk]');
+    if (!c) return;
+    const k = c.dataset.fk, v = c.dataset.fv || '';
+    S.slotFilter = S.slotFilter || {};
+    S.slotFilter[k] = (S.slotFilter[k] === v) ? '' : v;
+    render();
+  });
 
   function switchTab(tab) {
     S.tab = tab;
