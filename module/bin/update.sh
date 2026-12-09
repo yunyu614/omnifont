@@ -120,7 +120,11 @@ install)
         fi
         log "摘要校验通过"
     else
-        log "无可信摘要，标记 unverified"
+        # fail-closed：没有可信摘要就不自动安装
+        log "无可信摘要，拒绝自动安装"
+        rm -f "$TMP" 2>/dev/null
+        printf '{"ok":false,"error":"没有可信 SHA256 摘要，拒绝自动安装","hint":"如需强制安装请手动放置 config/update-expect.sha256 或使用 webui 的强制选项"}\n'
+        exit 1
     fi
 
     # 备份当前脚本（出问题可回滚）

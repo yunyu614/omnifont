@@ -178,7 +178,28 @@ _rollback() {
     printf '{"ok":true,"backend":"standalone_bind","unmounted":%d}\n' "$n"
 }
 
+# ---- 模式拆分 ----
+# probe  只检测能力，不碰任何字体槽位
+# global 批量替换系统字体槽位（当前架构下不提供，明确说明原因）
+
+_probe() {
+    r=$(_detect)
+    printf '%s\n' "$r" | sed 's/"ok":true,"backend":"standalone_bind"/"ok":true,"backend":"standalone_probe"/'
+}
+
+_global() {
+    # 全局替换需要同时满足：
+    #   1. 目标槽位在 /system/fonts 等系统分区，bind 源在 adb_data_file 域
+    #   2. SystemUI/system_server 必须以自身域读到源文件
+    #   3. 当前架构没有能力在 bind 后修正目标文件的 SELinux 标签
+    # 因此这里明确返回"暂不支持"，而不是用一个探测文件伪装成全局替换。
+    se=$(_se)
+    printf '{"ok":false,"backend":"standalone_global","supported":false,"selinux":"%s","reason":"bind 源位于 adb_data_file 域，当前架构无法保证目标文件 SELinux 标签与 SystemUI 可读性；为避免 SystemUI 卡死与开机循环，独立全局挂载暂不支持，请使用 magic_mount 或 theme_copy 后端"}\n' "${se:-unknown}"
+}
+
 case "$1" in
+    probe)    _probe ;;
+    global)   _global ;;
     detect)   _detect ;;
     apply)    _apply "$2" ;;
     verify)   _verify ;;
@@ -187,5 +208,5 @@ case "$1" in
         [ -f "$OWNERS" ] && cat "$OWNERS" || echo "(无记录)"
         ;;
     target)   _target_path ;;
-    *)        echo "用法: standalone_bind.sh detect|apply <font>|verify|rollback|owners|target" ;;
+    *)        echo "用法: standalone_bind.sh probe|global|detect|apply <font>|verify|rollback|owners|target" ;;
 esac

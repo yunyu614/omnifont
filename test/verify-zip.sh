@@ -10,9 +10,22 @@
 
 ROOT=$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)
 ZIP="$1"
-[ -n "$ZIP" ] || ZIP="$ROOT/dist/OmniFont-v2.1.0.zip"
+if [ -z "$ZIP" ]; then
+    # 默认取 dist/ 里最新的 zip，不再写死旧版本
+    ZIP=$(ls -t "$ROOT"/dist/*.zip 2>/dev/null | head -1)
+fi
+[ -n "$ZIP" ] || { echo "dist/ 下没有 zip，先执行 pack.sh"; exit 1; }
 
 [ -f "$ZIP" ] || { echo "找不到 $ZIP"; exit 1; }
+
+printf '被测包: %s\n' "$ZIP"
+printf '大小  : %s 字节\n' "$(stat -c %s "$ZIP" 2>/dev/null || echo '?')"
+printf 'MD5   : %s\n' "$(md5sum "$ZIP" 2>/dev/null | cut -d' ' -f1)"
+if command -v sha256sum >/dev/null 2>&1; then
+    printf 'SHA256: %s\n' "$(sha256sum "$ZIP" 2>/dev/null | cut -d' ' -f1)"
+fi
+PV=$(unzip -p "$ZIP" module.prop 2>/dev/null | sed -n 's/^version=//p' | head -1)
+printf '包内版本: %s\n\n' "${PV:-未知}"
 
 PASS=0; FAIL=0
 ok()  { PASS=$((PASS+1)); printf '  \033[32m✓\033[0m %s\n' "$1"; }

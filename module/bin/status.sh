@@ -61,6 +61,22 @@ if [ "$MAPPED" = "false" ] && [ -L /data/system/fonts/theme_webview/Roboto-Regul
 fi
 MOUNTED=$MAPPED
 
+# visible：SystemUI 进程是否能看到目标（弱判断，无法做系统级证明）
+VISIBLE=false
+if [ "$MAPPED" = "true" ]; then
+    VISIBLE=true   # 内容一致 + 目标路径可读，作为弱证据
+fi
+
+# verified：完整验证通过 = 有事务记录 + backend verify 成功
+VERIFIED=false
+if [ -f "$CONFDIR/mount-txn" ]; then
+    RV=$(sh "$MODDIR/mount/backend/magic_mount.sh" verify 2>/dev/null)
+    case "$RV" in *'"ok":true'*) VERIFIED=true ;; esac
+elif [ -s /data/system/theme/fonts/Roboto-Regular.ttf ]; then
+    RV=$(sh "$MODDIR/mount/backend/theme_copy.sh" verify 2>/dev/null)
+    case "$RV" in *'"ok":true'*) VERIFIED=true ;; esac
+fi
+
 # 开机保护状态
 PROTECT=false; PHASE=""
 if [ -f "$CONFDIR/boot-state" ]; then
@@ -92,10 +108,10 @@ fi
 
 VER=$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1)
 [ -n "$VER" ] || VER="unknown"
-printf '{"ok":true,"module":"%s","manager":%s,"rom":%s,"strategy":%s,"current":%s,"cjk":%s,"latin":%s,"level":%s,"previous":%s,"applied":%s,"linkGenerated":%s,"mapped":%s,"mounted":%s,"protect":%s,"phase":%s,"autoDisabled":%s,"slots":%s,"slotTotal":%s,"slotProtected":%s,"fonts":[%s]}\n' \
+printf '{"ok":true,"module":"%s","manager":%s,"rom":%s,"strategy":%s,"current":%s,"cjk":%s,"latin":%s,"level":%s,"previous":%s,"applied":%s,"linkGenerated":%s,"mapped":%s,"visible":%s,"mounted":%s,"verified":%s,"protect":%s,"phase":%s,"autoDisabled":%s,"slots":%s,"slotTotal":%s,"slotProtected":%s,"fonts":[%s]}\n' \
     "$VER" "$(jstr "$MGR")" "$(jstr "$ROM")" "$(jstr "$STRAT")" \
     "$(jstr "$CUR")" "$(jstr "$CJKF")" "$(jstr "$LATF")" "$(jstr "$LEVEL")" "$(jstr "$PREV")" \
-    "$APPLIED" "$LINK_GEN" "$MAPPED" "$MOUNTED" "$PROTECT" "$(jstr "$PHASE")" "$DISABLED" \
+    "$APPLIED" "$LINK_GEN" "$MAPPED" "$VISIBLE" "$MOUNTED" "$VERIFIED" "$PROTECT" "$(jstr "$PHASE")" "$DISABLED" \
     "$SLOT_TOTAL" "$SLOT_TOTAL" "$SLOT_PROTECTED" \
     "$FONTS_JSON"
 exit 0
