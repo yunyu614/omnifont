@@ -17,31 +17,47 @@ log() { printf '[%s] [UNINSTALL] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" >> "$
 
 WEBVIEW=/data/system/fonts/theme_webview/Roboto-Regular.ttf
 THEME_FONT=/data/system/theme/fonts/Roboto-Regular.ttf
-ORIG=/system/fonts/MiSansVF.ttf
+BACKUP="$MODDIR/backup/theme-orig"
 
-# ---- 1. 恢复 theme_webview 原始指向 ----
-ORIG_TARGET=""
-[ -f "$CONFDIR/webview-orig" ] && ORIG_TARGET=$(cat "$CONFDIR/webview-orig" 2>/dev/null)
-[ -n "$ORIG_TARGET" ] || ORIG_TARGET="$ORIG"
-
-rm -f "$WEBVIEW" 2>/dev/null
-ln -sf "$ORIG_TARGET" "$WEBVIEW" 2>/dev/null
-
-# ---- 2. 验证恢复结果 ----
-CUR=$(readlink "$WEBVIEW" 2>/dev/null)
-if [ "$CUR" = "$ORIG_TARGET" ]; then
-    log "theme 链已恢复: $ORIG_TARGET"
+# ---- 1. 优先用备份恢复原始主题字体（不猜路径）----
+if [ -f "$BACKUP/Roboto-Regular.ttf" ]; then
+    cp -f "$BACKUP/Roboto-Regular.ttf" "$THEME_FONT" 2>/dev/null &&         log "已从备份恢复原始主题字体" || log "警告: 备份恢复失败"
+    rm -f "$THEME_FONT.tmp" 2>/dev/null
 else
-    log "警告: theme 链恢复后指向 $CUR（期望 $ORIG_TARGET）"
+    # 没有备份 = 原始状态本来就没有这个文件，删掉我们自己创建的那份
+    if [ -f "$THEME_FONT" ]; then
+        rm -f "$THEME_FONT" "$THEME_FONT.tmp" 2>/dev/null
+        log "无原始备份，已移除本模块创建的主题字体"
+    fi
 fi
 
-# 验证目标可读
-if [ ! -e "$ORIG_TARGET" ]; then
-    log "警告: 恢复目标不存在: $ORIG_TARGET"
+# ---- 2. 恢复 theme_webview ----
+if [ -f "$BACKUP/webview-file.bak" ]; then
+    rm -f "$WEBVIEW" 2>/dev/null
+    cp -f "$BACKUP/webview-file.bak" "$WEBVIEW" 2>/dev/null && log "已恢复 webview 原始文件"
+else
+    ORIG_TARGET=""
+    [ -f "$BACKUP/webview-link.txt" ] && ORIG_TARGET=$(cat "$BACKUP/webview-link.txt" 2>/dev/null)
+    [ -n "$ORIG_TARGET" ] || [ -f "$CONFDIR/webview-orig" ] && ORIG_TARGET=$(cat "$CONFDIR/webview-orig" 2>/dev/null)
+    if [ -n "$ORIG_TARGET" ]; then
+        rm -f "$WEBVIEW" 2>/dev/null
+        ln -sf "$ORIG_TARGET" "$WEBVIEW" 2>/dev/null
+        log "theme 链已恢复: $ORIG_TARGET"
+    else
+        # 无任何原始记录：只移除我们创建的链接，不猜系统路径
+        if [ -L "$WEBVIEW" ]; then
+            rm -f "$WEBVIEW" 2>/dev/null
+            log "无原始记录，已移除本模块创建的 webview 链接"
+        fi
+    fi
 fi
 
-# ---- 3. 清理本模块写入的主题字体 ----
-rm -f "$THEME_FONT" "$THEME_FONT.tmp" 2>/dev/null
+# ---- 3. 验证 ----
+if [ -e "$WEBVIEW" ] || [ -L "$WEBVIEW" ]; then
+    log "webview 当前: $(readlink "$WEBVIEW" 2>/dev/null || echo '[普通文件]')"
+else
+    log "webview 已移除（无原始记录）"
+fi
 
 # ---- 4. 清理生成目录与临时产物 ----
 rm -rf "$MODDIR/system" "$MODDIR/tools-out" 2>/dev/null

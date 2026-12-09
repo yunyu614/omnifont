@@ -83,9 +83,12 @@ _late_check() {
         bad=1; reason="SystemUI 不在运行"
     fi
 
-    # AVC：只在能读到 dmesg 时判断，读不到不算证据（不误杀）
+    # AVC：只看本次 commit 之后新增的日志，避免历史记录误触发
     if [ "$bad" = "0" ] && command -v dmesg >/dev/null 2>&1; then
-        AVC=$(dmesg 2>/dev/null | grep -i 'avc:.*denied' \
+        MARK=0
+        [ -f "$CONFDIR/dmesg-mark" ] && MARK=$(cat "$CONFDIR/dmesg-mark" 2>/dev/null || echo 0)
+        AVC=$(dmesg 2>/dev/null | tail -n +$((MARK + 1)) \
+              | grep -i 'avc:.*denied' \
               | grep -iE 'font|theme_webview|system_theme' | tail -5)
         if [ -n "$AVC" ]; then
             bad=1; reason="SELinux 拒绝字体访问"
@@ -145,6 +148,23 @@ case "$1" in
 
     commit)
         [ -f "$STATE" ] || exit 0
+        # 强制门禁：没经过 verify 的事务不允许提交
+        ph=$(sed -n 's/^phase=//p' "$STATE" 2>/dev/null)
+        case "$ph" in
+            committed) exit 0 ;;
+            mounted) ;;
+            *)
+                log "commit 拒绝：phase=$ph（未通过 verify，或后端无 post-mount）"
+                printf '{"ok":false,"phase":"%s","error":"未通过 verify，不可提交"}\n' "$ph"
+                exit 0
+                ;;
+        esac
+        # 测试环境可跳过等待（容器里没有 boot_completed 和 SystemUI）
+        if [ "$OMNI_SKIP_WAIT" = "1" ]; then
+            _set_phase committed
+            log "guard commit（跳过等待，测试模式）"
+            exit 0
+        fi
         i=0
         while [ $i -lt 90 ]; do
             [ "$(getprop sys.boot_completed 2>/dev/null)" = "1" ] && _systemui_alive && break
@@ -155,6 +175,7 @@ case "$1" in
             _set_phase committed
             rm -f "$CONFDIR/booting" 2>/dev/null
             echo "$(date '+%s')" > "$CONFDIR/boot-ok" 2>/dev/null
+            dmesg 2>/dev/null | wc -l > "$CONFDIR/dmesg-mark" 2>/dev/null
             log "guard commit ok"
             # 延迟确认：60 秒后再验一次（独立进程，避免父 shell 退出后被杀）
             ( sleep 60; sh "$MODDIR/engine/boot-guard.sh" late-check ) >/dev/null 2>&1 &

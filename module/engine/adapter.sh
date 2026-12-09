@@ -15,8 +15,13 @@
 MODDIR=${MODDIR:-$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)}
 
 _load_manager() {
+    # 【关键】generic.sh 的 adapter_detect 永远成功。
+    # 它按字典序排在 kernelsu/magisk 之前（a-g-k-m-s），如果不跳过，
+    # 除 APatch 外的所有管理器都会被它截走。
+    # 因此：先遍历全部具体适配器，generic 只作最后兜底。
     for f in "$MODDIR/adapters/managers/"*.sh; do
         [ -f "$f" ] || continue
+        case "$(basename "$f")" in generic.sh) continue ;; esac
         unset ADAPTER_ID
         . "$f" 2>/dev/null
         if [ -n "$ADAPTER_ID" ] && adapter_detect 2>/dev/null; then

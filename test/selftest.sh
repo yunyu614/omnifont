@@ -21,7 +21,7 @@ sect() { printf '\n\033[1m%s\033[0m\n' "$1"; }
 # ---------- 1. 语法 ----------
 sect "语法检查"
 _syn_bad=0
-for f in "$MOD"/*.sh "$MOD"/bin/*.sh "$MOD"/engine/*.sh "$MOD"/adapters/managers/*.sh "$MOD"/adapters/roms/*.sh; do
+for f in $(find "$MOD" -name '*.sh' 2>/dev/null | sort); do
     [ -f "$f" ] || continue
     sh -n "$f" 2>/dev/null || { bad "语法错误: ${f#$ROOT/}"; _syn_bad=1; }
 done
@@ -49,6 +49,9 @@ _json_ok() {
 }
 
 _json_ok "status"     sh "$MOD/bin/status.sh"
+_pv=$(sed -n 's/^version=//p' "$MOD/module.prop" 2>/dev/null | head -1)
+_sv=$(sh "$MOD/bin/status.sh" 2>/dev/null | sed -n 's/.*"module":"\([^"]*\)".*/\1/p')
+[ "$_pv" = "$_sv" ] && ok "status 版本号与 module.prop 一致（$_pv）" || bad "版本号不一致: prop=$_pv status=$_sv"
 _json_ok "scanner"    sh "$MOD/engine/scanner.sh"
 _json_ok "detector"   sh "$MOD/engine/detector.sh" json
 _json_ok "adapter"    sh "$MOD/engine/adapter.sh" json
@@ -133,7 +136,20 @@ if [ -f "$MOD/config/current.disabled" ] && [ ! -f "$MOD/config/boot-state" ]; t
 else
     bad "late-check 回滚未生效"
 fi
-rm -f "$MOD/config/current.disabled" "$MOD/config/late-failed" "$MOD/config/boot-state" 2>/dev/null
+# commit 门禁：booting 状态必须被拒绝
+printf 'phase=booting\n' > "$MOD/config/boot-state" 2>/dev/null
+OUT=$(OMNI_SKIP_WAIT=1 sh "$MOD/engine/boot-guard.sh" commit 2>/dev/null)
+case "$OUT" in
+    *'"ok":false'*) ok "commit 拒绝未 verify 的事务" ;;
+    *) bad "commit 未拦截 booting: $OUT" ;;
+esac
+# mounted 状态应能提交（测试模式跳过等待）
+printf 'phase=mounted\n' > "$MOD/config/boot-state" 2>/dev/null
+OMNI_SKIP_WAIT=1 sh "$MOD/engine/boot-guard.sh" commit >/dev/null 2>&1
+grep -q 'phase=committed' "$MOD/config/boot-state" 2>/dev/null \
+    && ok "mounted 事务可提交" || bad "mounted 事务未提交"
+
+rm -f "$MOD/config/current.disabled" "$MOD/config/late-failed" "$MOD/config/boot-state" "$MOD/config/dmesg-mark" 2>/dev/null
 ok "守卫测试数据已清理"
 
 # ---------- 7. Core Engine ----------
@@ -185,7 +201,17 @@ sect "Adapter"
 MGR=$(sh "$MOD/engine/adapter.sh" manager 2>/dev/null)
 ROM=$(sh "$MOD/engine/adapter.sh" rom 2>/dev/null)
 STR=$(sh "$MOD/engine/adapter.sh" strategy 2>/dev/null)
-[ -n "$MGR" ] && ok "manager = $MGR" || bad "manager 为空"
+case "$MGR" in
+    Magisk|KernelSU|KernelSU-Next|SukiSU|APatch) ok "manager = $MGR（已识别）" ;;
+    Generic) ok "manager = Generic（容器无管理器，兜底正确）" ;;
+    *) bad "manager 异常: $MGR" ;;
+esac
+# 关键：如果存在具体管理器目录却返回 Generic，说明被兜底截走
+if [ "$MGR" = "Generic" ]; then
+    for d in /data/adb/magisk /data/adb/ksu /data/adb/ap; do
+        [ -d "$d" ] && bad "存在 $d 但返回 Generic（兜底抢占）"
+    done
+fi
 [ -n "$ROM" ] && ok "rom = $ROM" || bad "rom 为空"
 case "$STR" in theme-copy|module-mount|none) ok "strategy = $STR" ;; *) bad "strategy 非法: $STR" ;; esac
 

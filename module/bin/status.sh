@@ -28,15 +28,38 @@ MGR=$(printf '%s' "$ENVJSON" | sed -n 's/.*"manager":"\([^"]*\)".*/\1/p')
 ROM=$(printf '%s' "$ADAPTJSON" | sed -n 's/.*"rom":"\([^"]*\)".*/\1/p')
 STRAT=$(printf '%s' "$ADAPTJSON" | sed -n 's/.*"strategy":"\([^"]*\)".*/\1/p')
 
-# 生效判定
-MOUNTED=false
+# ---- 挂载状态分级（不能把"软链存在"当成"已生效"）----
+# linkGenerated  模块内已生成挂载结构
+# mapped         系统路径确实有对应映射（magic mount / 主题链指向我们）
+# visible        系统进程能看到（此处只做弱判断，无法可靠验证）
 NGEN=$(ls "$MODDIR/system/fonts" 2>/dev/null | grep -cE '\.(ttf|otf|ttc)$')
-if [ "${NGEN:-0}" -gt 0 ]; then
-    MOUNTED=true
-elif [ -f /data/system/theme/fonts/Roboto-Regular.ttf ] && [ -L /data/system/fonts/theme_webview/Roboto-Regular.ttf ]; then
-    T=$(readlink /data/system/fonts/theme_webview/Roboto-Regular.ttf 2>/dev/null)
-    [ "$T" = "/data/system/theme/fonts/Roboto-Regular.ttf" ] && MOUNTED=true
+LINK_GEN=false
+[ "${NGEN:-0}" -gt 0 ] && LINK_GEN=true
+
+MAPPED=false
+# 关键：不能只看 /proc/mounts 有没有 /system/fonts —— 每台 Android 都有这个挂载点。
+# 必须证明"系统路径下的文件确实是我们放进去的那一份"，用大小比对。
+if [ "$LINK_GEN" = "true" ]; then
+    for f in "$MODDIR/system/fonts"/*.ttf "$MODDIR/system/fonts"/*.otf "$MODDIR/system/fonts"/*.ttc; do
+        [ -L "$f" ] || continue
+        base=$(basename "$f" 2>/dev/null)
+        [ -n "$base" ] || continue
+        sys="/system/fonts/$base"
+        [ -f "$sys" ] || continue
+        s1=$(stat -Lc %s "$f" 2>/dev/null || echo -1)
+        s2=$(stat -c %s "$sys" 2>/dev/null || echo -2)
+        [ "$s1" != "-1" ] && [ "$s1" = "$s2" ] && { MAPPED=true; break; }
+    done
 fi
+
+# HyperOS 主题链：必须是 theme/fonts 下真实存在的文件
+if [ "$MAPPED" = "false" ] && [ -L /data/system/fonts/theme_webview/Roboto-Regular.ttf ]; then
+    T=$(readlink /data/system/fonts/theme_webview/Roboto-Regular.ttf 2>/dev/null)
+    case "$T" in
+        /data/system/theme/fonts/*) [ -s "$T" ] && MAPPED=true ;;
+    esac
+fi
+MOUNTED=$MAPPED
 
 # 开机保护状态
 PROTECT=false; PHASE=""
@@ -67,10 +90,12 @@ if [ "${_n:-0}" -gt 0 ]; then
     done)
 fi
 
-printf '{"ok":true,"module":"v2.1.0","manager":%s,"rom":%s,"strategy":%s,"current":%s,"cjk":%s,"latin":%s,"level":%s,"previous":%s,"applied":%s,"mounted":%s,"protect":%s,"phase":%s,"autoDisabled":%s,"slots":%s,"slotTotal":%s,"slotProtected":%s,"fonts":[%s]}\n' \
-    "$(jstr "$MGR")" "$(jstr "$ROM")" "$(jstr "$STRAT")" \
+VER=$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1)
+[ -n "$VER" ] || VER="unknown"
+printf '{"ok":true,"module":"%s","manager":%s,"rom":%s,"strategy":%s,"current":%s,"cjk":%s,"latin":%s,"level":%s,"previous":%s,"applied":%s,"linkGenerated":%s,"mapped":%s,"mounted":%s,"protect":%s,"phase":%s,"autoDisabled":%s,"slots":%s,"slotTotal":%s,"slotProtected":%s,"fonts":[%s]}\n' \
+    "$VER" "$(jstr "$MGR")" "$(jstr "$ROM")" "$(jstr "$STRAT")" \
     "$(jstr "$CUR")" "$(jstr "$CJKF")" "$(jstr "$LATF")" "$(jstr "$LEVEL")" "$(jstr "$PREV")" \
-    "$APPLIED" "$MOUNTED" "$PROTECT" "$(jstr "$PHASE")" "$DISABLED" \
+    "$APPLIED" "$LINK_GEN" "$MAPPED" "$MOUNTED" "$PROTECT" "$(jstr "$PHASE")" "$DISABLED" \
     "$SLOT_TOTAL" "$SLOT_TOTAL" "$SLOT_PROTECTED" \
     "$FONTS_JSON"
 exit 0
