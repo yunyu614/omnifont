@@ -50,10 +50,12 @@ APPLIED=false
 DISABLED=false
 [ -f "$CONFDIR/current.disabled" ] && DISABLED=true
 
-# 槽位统计（从 classifier 快速计数）
-CLASS=$(sh "$MODDIR/engine/classifier.sh" 2>/dev/null)
-SLOT_TOTAL=$(printf '%s' "$CLASS" | grep -o '"name"' | wc -l | tr -d ' ')
-SLOT_PROTECTED=$(printf '%s' "$CLASS" | grep -o '"risk":"protected"' | wc -l | tr -d ' ')
+# 槽位统计：用 scanner（带缓存，0.01s）；保护数从 config 缓存读，避免每次全量 classify
+SCAN=$(sh "$MODDIR/engine/scanner.sh" 2>/dev/null)
+SLOT_TOTAL=$(printf '%s' "$SCAN" | grep -o '"name"' | wc -l | tr -d ' ')
+SLOT_PROTECTED=""
+[ -f "$CONFDIR/slot-protected" ] && SLOT_PROTECTED=$(cat "$CONFDIR/slot-protected" 2>/dev/null)
+[ -n "$SLOT_PROTECTED" ] || SLOT_PROTECTED=0
 
 # 字体库（JSON 数组）
 FONTS_JSON=""

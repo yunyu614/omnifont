@@ -50,11 +50,15 @@ _json_ok() {
 
 _json_ok "status"     sh "$MOD/bin/status.sh"
 _json_ok "scanner"    sh "$MOD/engine/scanner.sh"
-_json_ok "classifier" sh "$MOD/engine/classifier.sh"
-_json_ok "planner"    sh "$MOD/engine/planner.sh"
 _json_ok "detector"   sh "$MOD/engine/detector.sh" json
 _json_ok "adapter"    sh "$MOD/engine/adapter.sh" json
-_json_ok "slots-detail" sh "$MOD/bin/omni.sh" slots-detail
+_json_ok "deps"       sh "$MOD/core/deps.sh" json
+# classifier/planner/slots-detail 需要全量扫描，容器慢，只在 --full 时跑
+if [ "$1" = "--full" ]; then
+    _json_ok "classifier" sh "$MOD/engine/classifier.sh"
+    _json_ok "planner"    sh "$MOD/engine/planner.sh"
+    _json_ok "slots-detail" sh "$MOD/bin/omni.sh" slots-detail
+fi
 
 # ---------- 3. 缓存一致性 ----------
 sect "扫描缓存"
@@ -94,7 +98,7 @@ for c in /system/fonts/NotoSerif-Regular.ttf /system/fonts/AndroidClock.ttf /sys
     [ -f "$c" ] && { SRC="$c"; break; }
 done
 
-if [ -n "$SRC" ]; then
+if [ -n "$SRC" ] && [ "$1" = "--full" ]; then
     cp -f "$SRC" "$MOD/fonts/_selftest.ttf" 2>/dev/null
     printf '%s' "_selftest.ttf" > "$MOD/config/current" 2>/dev/null
 
