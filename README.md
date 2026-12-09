@@ -29,7 +29,10 @@ OmniFont 直接利用 **HyperOS 自带的字体 overlay 链**：
 
 | 能力 | 说明 |
 |------|------|
-| 单文件挂载 | 一份字体文件 bind 到 overlay 目标，零冗余 |
+| 真实槽位 | 扫描本机字体分级：core / extra / skip，不套固定清单 |
+| 多槽位挂载 | overlay 链尾 + `/system/fonts` 直读槽位，覆盖硬编码路径 |
+| 开机保护 | 连续启动失败自动撤回字体并禁用，不会变砖 |
+| 原子切换 | 配置先写临时文件再 mv，失败保留原状态 |
 | 独立 APK | 图形化管理：导入、预览、应用、还原 |
 | 真字体预览 | 用 `Typeface.createFromFile` 渲染列表项，所见即所得 |
 | 模块 WebUI | 在 KernelSU 管理器内直接管理，无需 APK |
@@ -42,7 +45,7 @@ OmniFont 直接利用 **HyperOS 自带的字体 overlay 链**：
 
 ### 1. 安装模块
 
-KernelSU / APatch 管理器 → 模块 → 从本地安装 → 选择 `OmniFont-v1.0.0.zip` → 重启。
+KernelSU / APatch 管理器 → 模块 → 从本地安装 → 选择 `OmniFont-v1.1.0.zip` → 重启。
 
 ### 2. 安装 APK（可选）
 
@@ -64,6 +67,22 @@ APK → 导入字体 → 选择 `.ttf` / `.otf` / `.ttc` 文件 → 选中 → �
 
 也可以手动 `adb push` 到该目录。
 
+## 槽位机制
+
+不是所有字体文件都能换。`bin/slots.sh` 按本机实际情况分级：
+
+```text
+core   MiSansVF_Overlay.ttf        overlay 链首，中英文主路径
+       Roboto-Regular.ttf          部分应用硬编码的拉丁槽位
+extra  NotoSerifCJK-Regular.ttc    衬线体
+       DroidSansMono.ttf           等宽体
+skip   *Emoji* *Symbol* *Icon*     emoji 与图标字体，换了会变方块
+       MiSans{Arabic,Thai,Korean…} 各语言专属 VF，换成中文字体该语言会崩
+       Bebas* Coca* FZFW* …        装饰字体，系统字体样式选择器依赖
+```
+
+扩展名也参与匹配：TTF 字体不会挂到 `.ttc` 槽位（格式不同，系统会解析失败）。
+
 ## 目录结构
 
 ```
@@ -74,6 +93,8 @@ APK → 导入字体 → 选择 `.ttf` / `.otf` / `.ttc` 文件 → 选中 → �
 ├── uninstall.sh             # 卸载清理 + 还原
 ├── customize.sh             # 安装初始化
 ├── bin/
+│   ├── slots.sh             # 槽位扫描（分级）
+│   ├── mount.sh             # 挂载执行层（开机与手动共用）
 │   ├── status.sh            # 状态查询（JSON）
 │   ├── apply.sh             # 应用字体
 │   └── restore.sh           # 还原字体
@@ -86,6 +107,9 @@ APK → 导入字体 → 选择 `.ttf` / `.otf` / `.ttc` 文件 → 选中 → �
 ## 命令行
 
 ```bash
+# 查看可替换槽位
+sh /data/adb/modules/omnifont/bin/slots.sh
+
 # 查看状态
 sh /data/adb/modules/omnifont/bin/status.sh
 
