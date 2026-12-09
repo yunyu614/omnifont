@@ -28,8 +28,10 @@ _load_manager() {
 }
 
 _load_rom() {
+    # 先跑具体 adapter（跳过 generic 兜底）
     for f in "$MODDIR/adapters/roms/"*.sh; do
         [ -f "$f" ] || continue
+        case "$(basename "$f")" in generic.sh) continue ;; esac
         unset ROM_ID
         . "$f" 2>/dev/null
         if [ -n "$ROM_ID" ] && rom_detect 2>/dev/null; then

@@ -6,7 +6,18 @@
 
 ROM_ID="AOSP"
 
-rom_detect() { return 0; }   # 兜底匹配
+rom_detect() {
+    # 有厂商特征就不算 AOSP（否则 adapter 字典序会抢先匹配）
+    [ -n "$(getprop ro.mi.os.version.name 2>/dev/null)" ] && return 1
+    [ -n "$(getprop ro.miui.ui.version.name 2>/dev/null)" ] && return 1
+    [ -n "$(getprop ro.build.version.oneui 2>/dev/null)" ] && return 1
+    [ -n "$(getprop ro.build.version.oplusrom 2>/dev/null)" ] && return 1
+    b=$(getprop ro.product.brand 2>/dev/null | tr 'A-Z' 'a-z')
+    case "$b" in google|oneplus|vivo|iqoo|meizu) return 1 ;; esac
+    d=$(getprop ro.build.display.id 2>/dev/null)
+    case "$d" in *[Ff]lyme*) return 1 ;; esac
+    return 0
+}
 
 rom_font_dirs() {
     echo "/system/fonts /system_ext/fonts /product/fonts"

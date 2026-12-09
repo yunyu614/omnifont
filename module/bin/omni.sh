@@ -324,8 +324,10 @@ diag)
     R1="OmniFont 诊断报告"
     R2="时间: $(date '+%Y-%m-%d %H:%M:%S')"
     R3="版本: $(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1)"
-    ENV=$(sh "$MODDIR/bin/env.sh" json 2>/dev/null)
+    ENV=$(sh "$MODDIR/engine/detector.sh" json 2>/dev/null)
+    ADP=$(sh "$MODDIR/engine/adapter.sh" json 2>/dev/null)
     R4="环境: $(printf '%s' "$ENV" | sed 's/[{}"]//g; s/,/  /g')"
+    R4b="适配: $(printf '%s' "$ADP" | sed 's/[{}"]//g')"
 
     R5="配置: current=$(cat "$CONFDIR/current" 2>/dev/null || echo -) cjk=$(cat "$CONFDIR/cjk" 2>/dev/null || echo -) latin=$(cat "$CONFDIR/latin" 2>/dev/null || echo -) level=$(cat "$CONFDIR/level" 2>/dev/null || echo core)"
 
@@ -356,6 +358,7 @@ diag)
 $R2
 $R3
 $R4
+$R4b
 
 $R5
 $R6

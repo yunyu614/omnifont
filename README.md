@@ -31,7 +31,7 @@ engine/
 
 adapters/
   managers/        magisk / kernelsu / ksunext / sukisu / apatch / generic
-  roms/            hyperos / miui / aosp / pixel / oneui / coloros / generic
+  roms/            hyperos / miui / aosp / pixel / oneui / coloros / oxygenos / originos / flyme / generic
 ```
 
 ### 开机流程
@@ -76,7 +76,7 @@ service.sh
 | AOSP + KernelSU | **B** | module-mount 路径容器内验证，软链生成正确 |
 | AOSP + Magisk | **C** | 理论兼容，未实机 |
 | Pixel | **C** | 仅探测 |
-| OneUI / ColorOS / OxygenOS / OriginOS / Flyme | **C** | 仅探测与目录规则，未实机 |
+| OneUI / ColorOS / OxygenOS / OriginOS / Flyme | **C** | 独立 adapter + 探测规则，未实机 |
 | APatch | **C** | 仅探测 |
 | KernelSU-Next / SukiSU | **C** | adapter 分支存在，未实机 |
 
