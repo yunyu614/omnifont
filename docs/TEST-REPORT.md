@@ -1,7 +1,7 @@
 # OmniFont v2.1.0 测试报告
 
 构建时间：2026-12-09
-构建产物：`dist/OmniFont-v2.1.0.zip`（52 文件，59 KB，md5 `f0563102fb4cdc88d50c7df9cea71dff`）
+构建产物：`dist/OmniFont-v2.1.0.zip`（52 文件，59 KB，md5 `399536095b16c578e97db6b9c421c1ca`）
 
 ## 测试环境
 
@@ -16,7 +16,7 @@
 sh test/selftest.sh
 ```
 
-19 项检查：语法、7 个 JSON 输出、缓存一致性、4 个分类用例、幂等性、adapter 有效性。
+22 项检查：语法、7 个 JSON 输出、缓存一致性、4 个分类用例、幂等性、3 个开机守卫用例、adapter 有效性。
 
 ## 已通过
 

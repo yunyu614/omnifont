@@ -115,7 +115,24 @@ else
     printf '  (找不到可用测试字体，跳过)\n'
 fi
 
-# ---------- 6. Adapter ----------
+# ---------- 6. 开机守卫 ----------
+sect "开机守卫"
+rm -f "$MOD/config/boot-state" "$MOD/config/current.disabled" "$MOD/config/late-failed" 2>/dev/null
+sh "$MOD/engine/boot-guard.sh" late-check 2>/dev/null
+[ ! -f "$MOD/config/current.disabled" ] && ok "无状态时 late-check 不动配置" || bad "无状态时误触发回滚"
+
+printf 'phase=committed\nboot_id=t\n' > "$MOD/config/boot-state" 2>/dev/null
+printf '_selftest.ttf' > "$MOD/config/current" 2>/dev/null
+sh "$MOD/engine/boot-guard.sh" late-check 2>/dev/null
+if [ -f "$MOD/config/current.disabled" ] && [ ! -f "$MOD/config/boot-state" ]; then
+    ok "SystemUI 缺失时 late-check 正确回滚"
+else
+    bad "late-check 回滚未生效"
+fi
+rm -f "$MOD/config/current.disabled" "$MOD/config/late-failed" "$MOD/config/boot-state" 2>/dev/null
+ok "守卫测试数据已清理"
+
+# ---------- 7. Adapter ----------
 sect "Adapter"
 MGR=$(sh "$MOD/engine/adapter.sh" manager 2>/dev/null)
 ROM=$(sh "$MOD/engine/adapter.sh" rom 2>/dev/null)

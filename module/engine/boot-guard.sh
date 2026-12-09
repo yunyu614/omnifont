@@ -68,6 +68,41 @@ _rollback() {
     rm -f "$STATE" 2>/dev/null
 }
 
+# 延迟确认：开机完成后 60s 再验一次，专抓运行期才暴露的问题
+#   - SystemUI 是否还活着（字体导致崩溃会在这里体现）
+#   - dmesg 里有没有与本模块相关的 AVC 拒绝（SELinux 拦了字体读取）
+_late_check() {
+    [ -f "$STATE" ] || return 0
+    ph=$(sed -n 's/^phase=//p' "$STATE" 2>/dev/null)
+    [ "$ph" = "committed" ] || return 0
+
+    bad=0
+    reason=""
+
+    if ! _systemui_alive; then
+        bad=1; reason="SystemUI 不在运行"
+    fi
+
+    # AVC：只在能读到 dmesg 时判断，读不到不算证据（不误杀）
+    if [ "$bad" = "0" ] && command -v dmesg >/dev/null 2>&1; then
+        AVC=$(dmesg 2>/dev/null | grep -i 'avc:.*denied' \
+              | grep -iE 'font|theme_webview|system_theme' | tail -5)
+        if [ -n "$AVC" ]; then
+            bad=1; reason="SELinux 拒绝字体访问"
+            printf '%s\n' "$AVC" >> "$LOG" 2>/dev/null
+        fi
+    fi
+
+    if [ "$bad" = "1" ]; then
+        log "late-check 失败: $reason"
+        printf '%s\n' "$reason" > "$CONFDIR/late-failed" 2>/dev/null
+        _rollback "late-check: $reason"
+    else
+        log "late-check 通过"
+        rm -f "$CONFDIR/late-failed" 2>/dev/null
+    fi
+}
+
 case "$1" in
     start)
         mkdir -p "$CONFDIR" 2>/dev/null
@@ -75,6 +110,7 @@ case "$1" in
         [ -f "$CONFDIR/current" ] || [ -f "$CONFDIR/cjk" ] || [ -f "$CONFDIR/latin" ] || exit 0
         printf 'phase=booting\nboot_id=%s\nconfig_hash=%s\ntime=%s\n' \
             "$(_boot_id)" "$(_cfg_hash)" "$(date '+%s')" > "$STATE" 2>/dev/null
+        rm -f "$CONFDIR/late-failed" 2>/dev/null
         log "guard start boot_id=$(_boot_id)"
         ;;
 
@@ -113,6 +149,8 @@ case "$1" in
             rm -f "$CONFDIR/booting" 2>/dev/null
             echo "$(date '+%s')" > "$CONFDIR/boot-ok" 2>/dev/null
             log "guard commit ok"
+            # 延迟确认：60 秒后再验一次（独立进程，避免父 shell 退出后被杀）
+            ( sleep 60; sh "$MODDIR/engine/boot-guard.sh" late-check ) >/dev/null 2>&1 &
         else
             log "guard commit failed: bootanim/SystemUI 异常"
         fi
@@ -132,11 +170,15 @@ case "$1" in
         fi
         ;;
 
+    late-check)
+        _late_check
+        ;;
+
     force-rollback)
         _rollback "手动触发"
         ;;
 
     *)
-        echo "用法: boot-guard.sh start|verify|commit|check|force-rollback"
+        echo "用法: boot-guard.sh start|verify|commit|check|late-check|force-rollback"
         ;;
 esac
