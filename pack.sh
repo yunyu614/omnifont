@@ -9,6 +9,9 @@ OUT="dist/OmniFont-${VER}.zip"
 rm -f "$OUT"
 mkdir -p dist
 
+# 同步 WebUI 到模块
+rm -rf module/webroot && cp -r webui module/webroot
+
 # 确保运行时目录存在
 mkdir -p module/fonts module/config module/backup
 

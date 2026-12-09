@@ -1,146 +1,158 @@
 # OmniFont
 
-> 全局字体管家 · KernelSU 模块 + 独立 APK + WebUI 面板
+> 全局字体管家 · KernelSU / Magisk / APatch 通用模块 · 自带 WebUI 面板
 
-基于 HyperOS 官方 overlay 挂载点实现的全局字体替换工具。不修改系统分区、不占用 `/system`、与主题商店同机制，随时切换、随时还原。
+把任意 TTF / OTF / TTC 设成系统字体。不改系统分区、不装 APK、不绑定厂商，装完在管理器里点几下就行。
 
 ---
 
-## 为什么不是又一个「字体替换模块」
+## 为什么不是又一个字体模块
 
-市面上很多字体模块（包括 [custom-font-switcher](https://github.com/ayss2188/custom-font-switcher)）走的是 **magic mount 覆盖 `/system/fonts`** 的路子：
+大多数字体模块靠「把文件塞进 `system/fonts` 然后指望 magic mount」，遇到元模块（Hybrid Mount / meta-overlayfs）或某些 ROM 的自定义字体链就失效。
 
-- 需要往模块里塞十几份重复字体，体积翻倍
-- 与 Hybrid Mount 等挂载类模块争抢挂载点
-- 换字体必须重刷模块、重启
-- UI 只有一堆无意义的下拉框
+OmniFont 做两件事，互为兜底：
 
-OmniFont 直接利用 **HyperOS 自带的字体 overlay 链**：
+| 路径 | 作用 |
+|------|------|
+| **生成式挂载** | 把字体写进 `$MODDIR/system/fonts/<槽位名>`，交给管理器挂载。Magisk magic mount / KSU overlay / Hybrid Mount / APatch 都认这条 |
+| **运行期 bind** | 管理器还没挂上时，直接 bind 到 `/system/fonts/`，保证当前会话立刻生效 |
 
-```
-/system/fonts/MiSansVF_Overlay.ttf
-  └─> /data/system/fonts/theme_webview/Roboto-Regular.ttf
-        └─> /data/system/theme/fonts/Roboto-Regular.ttf   ← 唯一真实文件
-```
+两条路径都走标准接口，不写死任何厂商的私有目录。
 
-主题商店换字体就是替换链尾那一个文件。我们做同样的事，但加上了管理能力。
+## 兼容性
+
+**管理器**
+
+- KernelSU / KernelSU-Next
+- Magisk
+- APatch
+- 以上任意一个 + 元模块（Hybrid Mount、meta-overlayfs）
+
+**系统**
+
+不绑定 ROM。槽位从本机 `/system/etc/fonts.xml`（及 `_ext` / `product` 变体）动态解析，HyperOS、OneUI、ColorOS、原生 AOSP 都能用。
+
+**已验证环境**：Redmi K100 Pro Max / HyperOS 4.0.9.0 / KernelSU 12000 + Hybrid Mount 6.2.6
 
 ## 特性
 
 | 能力 | 说明 |
 |------|------|
-| 真实槽位 | 扫描本机字体分级：core / extra / skip，不套固定清单 |
-| 多槽位挂载 | overlay 链尾 + `/system/fonts` 直读槽位，覆盖硬编码路径 |
-| 开机保护 | 连续启动失败自动撤回字体并禁用，不会变砖 |
+| 槽位分级 | `core` 正文主字体 / `extra` 衬线等宽 / `skip` emoji·小语种·装饰字体 |
+| 双挂载 | 生成式交给管理器 + bind 兜底，谁先到谁生效，不抢挂载点 |
+| 开机保护 | 连续启动失败自动撤回字体，不会变砖 |
 | 原子切换 | 配置先写临时文件再 mv，失败保留原状态 |
-| 独立 APK | 图形化管理：导入、预览、应用、还原 |
-| 真字体预览 | 用 `Typeface.createFromFile` 渲染列表项，所见即所得 |
-| 模块 WebUI | 在 KernelSU 管理器内直接管理，无需 APK |
-| 即时生效 | 挂载后当前会话即生效，重启后全局 |
-| 安全还原 | 自动备份原字体，卸载模块自动恢复 |
-| 格式校验 | 魔数校验，拒绝非字体文件 |
-| 零系统修改 | 不动 `/system`、不碰 `fonts.xml` |
+| WebUI 面板 | 模块内直接管理：切换、体检、拆包、更新、看日志 |
+| 字体体检 | 解析 sfnt：家族名、字重、字形数、是否可变、表清单 |
+| TTC 工具 | 拆包（31MB 的 CJK TTC 约 14 秒拆 5 个）/ 打包 |
+| 字重写入 | 改 OS/2 表 `usWeightClass`，自动备份原文件 |
+| 在线更新 | GitHub + 镜像双源，SHA256 校验，失败保留原文件 |
+
+## 槽位分级规则
+
+不是所有字体都能换。`bin/slots.sh` 按本机实际情况分级：
+
+```text
+core   MiSansVF / MiSansLatinVF / Roboto / RobotoFlex / NotoSansCJK …
+       正文走的主字体，换这些才真正「全局生效」
+
+extra  NotoSerif-* / DroidSansMono
+       衬线体与等宽体，可选
+
+skip   *Emoji* *Symbol* *Icon*          换了会变方块
+       NotoSansAdlam / NotoSansAhom …   100+ 个小语种 fallback
+       MiSansArabicVF / MiSansThaiVF …  语言专属，换了该语言会崩
+       Bebas / Coca / FZFW / Carrois …  装饰字体，系统字体选择器依赖
+```
+
+扩展名也参与匹配：TTF 不会挂到 `.ttc` 槽位（格式不同，系统解析会失败）。
+
+本机实测：候选字体 227 个，最终只保留 5 个 core + 5 个 extra，跳过 209 个。
 
 ## 安装
 
-### 1. 安装模块
-
-KernelSU / APatch 管理器 → 模块 → 从本地安装 → 选择 `OmniFont-v1.1.0.zip` → 重启。
-
-### 2. 安装 APK（可选）
-
-```bash
-adb install OmniFont.apk
-```
-
-或直接点击 APK 安装。仅用于图形化管理，不装也能用 WebUI。
-
-### 3. 导入字体
-
-APK → 导入字体 → 选择 `.ttf` / `.otf` / `.ttc` 文件 → 选中 → 应用 → 重启。
-
-字体文件同时会被复制到：
-
-```
-/data/adb/modules/omnifont/fonts/
-```
-
-也可以手动 `adb push` 到该目录。
-
-## 槽位机制
-
-不是所有字体文件都能换。`bin/slots.sh` 按本机实际情况分级：
-
-```text
-core   MiSansVF_Overlay.ttf        overlay 链首，中英文主路径
-       Roboto-Regular.ttf          部分应用硬编码的拉丁槽位
-extra  NotoSerifCJK-Regular.ttc    衬线体
-       DroidSansMono.ttf           等宽体
-skip   *Emoji* *Symbol* *Icon*     emoji 与图标字体，换了会变方块
-       MiSans{Arabic,Thai,Korean…} 各语言专属 VF，换成中文字体该语言会崩
-       Bebas* Coca* FZFW* …        装饰字体，系统字体样式选择器依赖
-```
-
-扩展名也参与匹配：TTF 字体不会挂到 `.ttc` 槽位（格式不同，系统会解析失败）。
+1. 管理器 → 模块 → 从本地安装 → 选 `OmniFont-v2.0.0.zip`
+2. 重启
+3. 管理器里打开模块 → 点右下角 WebUI 图标
+4. 把字体文件放进 `/data/adb/modules/omnifont/fonts/`
+5. 刷新 → 选中 → 应用 → 重启
 
 ## 目录结构
 
 ```
 /data/adb/modules/omnifont/
 ├── module.prop
-├── post-fs-data.sh          # 开机挂载
+├── post-fs-data.sh          # 开机挂载 + bootloop 保护
 ├── service.sh               # late_start 兜底
-├── uninstall.sh             # 卸载清理 + 还原
+├── uninstall.sh             # 卸载清理
 ├── customize.sh             # 安装初始化
 ├── bin/
-│   ├── slots.sh             # 槽位扫描（分级）
-│   ├── mount.sh             # 挂载执行层（开机与手动共用）
-│   ├── status.sh            # 状态查询（JSON）
-│   ├── apply.sh             # 应用字体
-│   └── restore.sh           # 还原字体
-├── fonts/                   # 字体库（用户放置）
-├── config/current           # 当前生效字体名
-├── backup/                  # 原字体备份
+│   ├── omni.sh              # 统一命令入口
+│   ├── slots.sh             # 槽位扫描（跨 ROM）
+│   ├── mount.sh             # 挂载执行层（双路径）
+│   ├── env.sh               # 管理器 / 元模块 / ROM 探测
+│   ├── lib-sfnt.sh          # sfnt 解析库
+│   ├── ttc.sh               # TTC 拆包 / 打包
+│   ├── update.sh            # 在线更新
+│   ├── status.sh            # 状态
+│   ├── apply.sh             # 应用
+│   └── restore.sh           # 还原
+├── fonts/                   # 字体库（用户放这里）
+├── system/fonts/            # 生成式挂载目录（自动维护）
+├── config/                  # current / level / 状态
 └── webroot/                 # WebUI 面板
 ```
 
 ## 命令行
 
 ```bash
-# 查看可替换槽位
-sh /data/adb/modules/omnifont/bin/slots.sh
+cd /data/adb/modules/omnifont
 
-# 查看状态
-sh /data/adb/modules/omnifont/bin/status.sh
-
-# 应用字体（文件名需在 fonts/ 下）
-sh /data/adb/modules/omnifont/bin/apply.sh "MyFont.ttf"
-
-# 还原
-sh /data/adb/modules/omnifont/bin/restore.sh
+sh bin/omni.sh status                 # 状态（含管理器 / ROM / 槽位）
+sh bin/omni.sh slots                  # 扫可替换槽位
+sh bin/omni.sh apply "MyFont.ttf"     # 应用
+sh bin/omni.sh restore                # 还原
+sh bin/omni.sh inspect "MyFont.ttf"   # 字体体检
+sh bin/omni.sh size                   # 体积 / 查重
+sh bin/omni.sh ttc-split "Big.ttc"    # TTC 拆包
+sh bin/omni.sh ttc-pack "a.ttf,b.ttf" # TTC 打包
+sh bin/omni.sh set-weight "a.ttf" 500 # 改字重
+sh bin/omni.sh update-check           # 检查更新
+sh bin/omni.sh hook-status            # Hook 状态
 ```
+
+替换范围可调：
+
+```bash
+echo core > config/level   # 默认，只动正文主字体
+echo all  > config/level   # 连衬线/等宽一起换
+```
+
+## 应用内字体（可选）
+
+`app-hook/` 是配套的 LSPosed 模块，在目标应用内接管 `Typeface` 加载点，让自己画字的 App（微信、部分游戏）也跟随系统字体。
+
+只接管文本字体，emoji / 图标 / 品牌字体一律放行。
+
+```bash
+./build-hook.sh   # → dist/OmniFont-Hook.apk
+```
+
+装好后在 LSPosed 里勾选要生效的应用。
 
 ## 构建
 
+模块本身无需构建，`pack.sh` 只是把 `webui/` 同步进 `module/webroot/` 并打 zip：
+
 ```bash
-# 依赖：JDK 17、Android build-tools（aapt / zipalign / apksigner）、R8
-./build.sh     # 构建 APK → dist/OmniFont.apk
-./pack.sh      # 打包模块 → dist/OmniFont-v1.0.0.zip
+./pack.sh    # → dist/OmniFont-v2.0.0.zip
 ```
-
-`tools/android.jar` 与 `tools/r8.jar` 需自行从 Android SDK 获取。
-
-## 兼容性
-
-- 测试环境：Redmi K100 Pro Max（songyuan）/ HyperOS 4.0.9.0 / KernelSU 12000
-- 依赖 HyperOS 的 `MiSansVF_Overlay.ttf` overlay 链；AOSP / 类原生 ROM 无此链，需改用 magic mount 方案（未适配）
-- 与 Hybrid Mount、Zygisk Next、LSPosed 共存测试通过
 
 ## 已知限制
 
-- 可变字体（VF）替换后字重变化可能不跟手，取决于字体本身是否含多轴
-- 图标字体（Material Icons 等）不受影响，符合预期
-- 部分系统应用使用独立字体缓存，需重启后完全生效
+- 可变字体（VF）替换后字重过渡取决于字体本身的多轴定义
+- 部分系统应用自带字体缓存，重启后完全生效
+- 一次只能应用一个字体（不区分中英文字重组合）
 
 ## 许可
 
