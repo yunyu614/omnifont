@@ -68,13 +68,17 @@
 
     $('#count').textContent = fonts.length;
     $('#curFont').textContent = state.current || '未设置';
-    $('#mountState').textContent = state.mounted ? '已挂载' : '未挂载';
+    $('#mountState').textContent = state.mounted
+      ? '已挂载 · ' + (state.slots || 0) + ' 槽位'
+      : '未挂载';
 
     const dot = $('#dot');
     dot.className = 'dot ' + (state.mounted ? 'on' : (state.current ? 'off' : ''));
     $('#statusText').textContent = state.mounted
-      ? '字体已生效'
-      : (state.current ? '已选择，待重启生效' : '使用系统默认字体');
+      ? '字体已生效 · ' + (state.slots || 0) + ' 个槽位'
+      : (state.autoDisabled
+          ? '已因开机失败自动撤回'
+          : (state.current ? '已选择，待重启生效' : '使用系统默认字体'));
 
     $('#empty').hidden = fonts.length > 0;
     list.innerHTML = '';

@@ -1,29 +1,30 @@
 #!/system/bin/sh
-# OmniFont - late_start 兜底（post-fs-data 时 /data 可能未完全就绪）
+# OmniFont - late_start：等待 boot_completed 清除开机标记
+# 若 post-fs-data 因 /data 未就绪没挂上，这里兜底再挂一次
 
 MODDIR=$(cd "${0%/*}" 2>/dev/null && pwd || pwd)
-CONF="$MODDIR/config/current"
+BOOTFLAG="$MODDIR/config/booting"
 LOG="$MODDIR/omnifont.log"
 
-[ -f "$CONF" ] || exit 0
-FONT_NAME=$(cat "$CONF" 2>/dev/null | tr -d '\r\n ')
-[ -n "$FONT_NAME" ] || exit 0
-FONT="$MODDIR/fonts/$FONT_NAME"
-[ -f "$FONT" ] || exit 0
+log() { echo "[$(date '+%H:%M:%S')] $*" >> "$LOG" 2>/dev/null; }
 
-TARGET=/data/system/theme/fonts/Roboto-Regular.ttf
-
-# 等待 data 就绪
+# 等系统起完（最多 180 秒）
 i=0
-while [ $i -lt 20 ]; do
-    [ -d /data/system/theme ] && break
-    sleep 0.5
+while [ $i -lt 90 ]; do
+    [ "$(getprop sys.boot_completed 2>/dev/null)" = "1" ] && break
+    sleep 2
     i=$((i+1))
 done
 
-# 已挂载则跳过
-mount | grep -q " $TARGET " && exit 0
+if [ "$(getprop sys.boot_completed 2>/dev/null)" = "1" ]; then
+    # 起来即视为成功，清掉保护标记
+    [ -f "$BOOTFLAG" ] && rm -f "$BOOTFLAG" && log "boot_completed，清除开机标记"
 
-mkdir -p /data/system/theme/fonts 2>/dev/null
-mount --bind "$FONT" "$TARGET" 2>/dev/null && echo "[$(date '+%H:%M:%S')] late_start 挂载: $FONT_NAME" >> "$LOG"
+    # 兜底：若启动时没挂上（无 slot_count 或为 0），再试一次
+    SC=$(cat "$MODDIR/config/slot_count" 2>/dev/null || echo 0)
+    if [ "$SC" = "0" ] && [ -f "$MODDIR/config/current" ]; then
+        log "late_start 兜底挂载"
+        sh "$MODDIR/bin/mount.sh" >> "$LOG" 2>&1
+    fi
+fi
 exit 0

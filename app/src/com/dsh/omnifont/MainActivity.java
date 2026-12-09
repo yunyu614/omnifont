@@ -72,6 +72,9 @@ public class MainActivity extends Activity {
     private String current = "";
     private String selected = "";
     private boolean mounted = false;
+    private int slots = 0;
+    private boolean protect = false;
+    private boolean autoDisabled = false;
     private boolean root = false;
     private boolean installed = false;
     private boolean busy = false;
@@ -408,6 +411,9 @@ public class MainActivity extends Activity {
             JSONObject o = new JSONObject(json.trim());
             current = o.optString("current", "");
             mounted = o.optBoolean("mounted", false);
+            slots = o.optInt("slots", 0);
+            protect = o.optBoolean("protect", false);
+            autoDisabled = o.optBoolean("autoDisabled", false);
             JSONArray arr = o.optJSONArray("fonts");
             if (arr != null) {
                 for (int i = 0; i < arr.length(); i++) {
@@ -424,7 +430,7 @@ public class MainActivity extends Activity {
 
     private void render() {
         tvCur.setText(current.isEmpty() ? "未设置" : current);
-        tvMount.setText(mounted ? "已挂载" : "未挂载");
+        tvMount.setText(mounted ? ("已挂载 · " + slots + " 槽位") : "未挂载");
         tvCount.setText(String.valueOf(fonts.size()));
 
         int dotColor = !root ? C_RED : (mounted ? C_OK : (current.isEmpty() ? C_DIM : C_WARN));
@@ -435,7 +441,7 @@ public class MainActivity extends Activity {
         } else if (!installed) {
             tvStatus.setText("OmniFont 模块未安装");
         } else if (mounted) {
-            tvStatus.setText("字体已生效");
+            tvStatus.setText("字体已生效 · " + slots + " 个槽位");
         } else if (!current.isEmpty()) {
             tvStatus.setText("已选择，待重启生效");
         } else {
