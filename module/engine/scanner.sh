@@ -36,6 +36,18 @@ FONT_XMLS="
 /system_ext/etc/fonts_customization.xml
 "
 
+mkdir -p "$MODDIR/config" 2>/dev/null
+CACHE="$MODDIR/config/scan-cache.json"
+KEYFILE="$MODDIR/config/scan-cache.key"
+
+# 缓存 key：系统指纹 + API + 字体目录状态（目录变了就失效）
+SCAN_KEY="$(getprop ro.build.fingerprint 2>/dev/null)|$(getprop ro.build.version.sdk 2>/dev/null)|$(ls -ld /system/fonts /system_ext/fonts /product/fonts /vendor/fonts /odm/fonts /my_product/fonts 2>/dev/null | md5sum 2>/dev/null | cut -d' ' -f1)"
+
+if [ -f "$CACHE" ] && [ -f "$KEYFILE" ] && [ "$(cat "$KEYFILE" 2>/dev/null)" = "$SCAN_KEY" ]; then
+    cat "$CACHE"
+    exit 0
+fi
+
 TMPD=$(mktemp -d 2>/dev/null || echo "${TMPDIR:-/tmp}")
 NAME_LIST="$TMPD/.on_names"
 FILE_LIST="$TMPD/.on_files"
@@ -94,20 +106,30 @@ sort -u -o "$FILE_LIST" "$FILE_LIST" 2>/dev/null
 COUNT=$(wc -l < "$TMPD/.on_merged" 2>/dev/null | tr -d ' ')
 [ -n "$COUNT" ] || COUNT=0
 
-# ---------- 4. 输出 JSON ----------
-printf '{"ok":true,"count":%s,"slots":[' "$COUNT"
-FIRST=1
-while IFS='	' read -r name path part size; do
-    [ -z "$name" ] && continue
-    [ $FIRST -eq 1 ] || printf ','
-    printf '{"name":"%s","path":"%s","partition":"%s","size":%s}' \
-        "$(printf '%s' "$name" | sed 's/\\/\\\\/g; s/"/\\"/g')" \
-        "$(printf '%s' "$path" | sed 's/\\/\\\\/g; s/"/\\"/g')" \
-        "$(printf '%s' "$part" | sed 's/\\/\\\\/g; s/"/\\"/g')" \
-        "${size:-0}"
-    FIRST=0
-done < "$TMPD/.on_merged"
-printf ']}\n'
+# ---------- 4. 输出 JSON（同时写缓存）----------
+{
+    printf '{"ok":true,"count":%s,"slots":[' "$COUNT"
+    FIRST=1
+    while IFS='	' read -r name path part size; do
+        [ -z "$name" ] && continue
+        [ $FIRST -eq 1 ] || printf ','
+        printf '{"name":"%s","path":"%s","partition":"%s","size":%s}' \
+            "$(printf '%s' "$name" | sed 's/\\/\\\\/g; s/"/\\"/g')" \
+            "$(printf '%s' "$path" | sed 's/\\/\\\\/g; s/"/\\"/g')" \
+            "$(printf '%s' "$part" | sed 's/\\/\\\\/g; s/"/\\"/g')" \
+            "${size:-0}"
+        FIRST=0
+    done < "$TMPD/.on_merged"
+    printf ']}\n'
+} > "$TMPD/.out" 2>/dev/null
+
+cat "$TMPD/.out"
+# 缓存：先写数据再写 key，避免 key 命中但数据不完整
+if grep -q '"ok":true' "$TMPD/.out" 2>/dev/null; then
+    cp -f "$TMPD/.out" "$CACHE" 2>/dev/null
+    printf '%s' "$SCAN_KEY" > "$KEYFILE" 2>/dev/null
+fi
+rm -f "$TMPD/.out" 2>/dev/null
 
 rm -f "$NAME_LIST" "$FILE_LIST" "$XML_LIST" "$TMPD/.on_merged" 2>/dev/null
 exit 0

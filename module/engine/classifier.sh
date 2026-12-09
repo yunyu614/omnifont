@@ -28,8 +28,12 @@ sh "$MODDIR/engine/xml-parser.sh" 2>/dev/null > "$TMPD/.xml"
 awk -F'\t' '!seen[$5]++ { print $5"\t"$1"\t"$2 }' "$TMPD/.xml" > "$TMPD/.ref"
 # 主 family（sans-serif / DEFAULT）
 awk -F'\t' '$2=="sans-serif" || $2=="" { print $1 }' "$TMPD/.ref" | sort -u > "$TMPD/.core_files"
+CORE_LIST=$(tr '\n' ' ' < "$TMPD/.core_files" 2>/dev/null)
 
-printf '{"ok":true,"slots":['
+TSV=0
+[ "$1" = "tsv" ] && TSV=1
+
+[ "$TSV" = "0" ] && printf '{"ok":true,"slots":['
 FIRST=1
 while IFS='	' read -r name part size; do
     [ -z "$name" ] && continue
@@ -82,7 +86,8 @@ while IFS='	' read -r name part size; do
     esac
 
     # 主 family 引用的文件 → 正文主字体
-    if grep -qxF "$name" "$TMPD/.core_files" 2>/dev/null; then
+    case " $CORE_LIST " in *" $name "*) _iscore=1 ;; *) _iscore=0 ;; esac
+    if [ "$_iscore" = "1" ]; then
         case "$role" in
             unknown|fallback) role="core-latin"; risk="safe" ;;
         esac
@@ -98,6 +103,9 @@ while IFS='	' read -r name part size; do
         fi
     fi
 
+    if [ "$TSV" = "1" ]; then
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$part" "${size:-0}" "$role" "$risk" "$fam" "$lang"
+    else
     [ $FIRST -eq 1 ] || printf ','
     printf '{"name":"%s","partition":"%s","size":%s,"role":"%s","risk":"%s","family":"%s","lang":"%s"}' \
         "$(printf '%s' "$name" | sed 's/"/\\"/g')" \
@@ -105,9 +113,10 @@ while IFS='	' read -r name part size; do
         "${size:-0}" "$role" "$risk" \
         "$(printf '%s' "$fam" | sed 's/"/\\"/g')" \
         "$(printf '%s' "$lang" | sed 's/"/\\"/g')"
+    fi
     FIRST=0
 done < "$TMPD/.slots"
-printf ']}\n'
+[ "$TSV" = "0" ] && printf ']}\n'
 
 rm -rf "$TMPD"/* "$TMPD" 2>/dev/null
 exit 0

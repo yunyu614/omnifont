@@ -58,17 +58,12 @@ fi
 
 # ---- module-mount：按槽位分类生成软链计划 ----
 # 槽位来源：classifier 的分类结果
-CLASS=$(sh "$MODDIR/engine/classifier.sh" 2>/dev/null)
+CLASS=$(sh "$MODDIR/engine/classifier.sh" tsv 2>/dev/null)
 
 printf '{"ok":true,"strategy":"module-mount","level":"%s","targets":[' "$level"
 FIRST=1
 # 从 classifier 输出里逐个取 name/role/risk/partition
-printf '%s' "$CLASS" | sed 's/},{/}\n{/g' | while IFS= read -r item; do
-    case "$item" in *'"name"'*) ;; *) continue ;; esac
-    name=$(printf '%s' "$item" | sed -n 's/.*"name":"\([^"]*\)".*/\1/p')
-    role=$(printf '%s' "$item" | sed -n 's/.*"role":"\([^"]*\)".*/\1/p')
-    risk=$(printf '%s' "$item" | sed -n 's/.*"risk":"\([^"]*\)".*/\1/p')
-    part=$(printf '%s' "$item" | sed -n 's/.*"partition":"\([^"]*\)".*/\1/p')
+printf '%s\n' "$CLASS" | while IFS='	' read -r name part size role risk fam lang; do
     [ -n "$name" ] || continue
     [ "$risk" = "protected" ] && continue
 

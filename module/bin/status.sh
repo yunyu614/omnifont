@@ -55,13 +55,20 @@ CLASS=$(sh "$MODDIR/engine/classifier.sh" 2>/dev/null)
 SLOT_TOTAL=$(printf '%s' "$CLASS" | grep -o '"name"' | wc -l | tr -d ' ')
 SLOT_PROTECTED=$(printf '%s' "$CLASS" | grep -o '"risk":"protected"' | wc -l | tr -d ' ')
 
-# 字体库
-LIST=$(cd "$FONTS" 2>/dev/null && ls -S *.ttf *.otf *.ttc 2>/dev/null | tr '\n' ' ')
+# 字体库（JSON 数组）
+FONTS_JSON=""
+_n=$(cd "$FONTS" 2>/dev/null && ls -S *.ttf *.otf *.ttc 2>/dev/null | wc -l | tr -d ' ')
+if [ "${_n:-0}" -gt 0 ]; then
+    FONTS_JSON=$(cd "$FONTS" 2>/dev/null && ls -S *.ttf *.otf *.ttc 2>/dev/null | while IFS= read -r f; do
+        [ -n "$f" ] && printf '%s"%s"' "$( [ -n "$_sep" ] && printf ',' )" "$(printf '%s' "$f" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+        _sep=1
+    done)
+fi
 
 printf '{"ok":true,"module":"v2.1.0","manager":%s,"rom":%s,"strategy":%s,"current":%s,"cjk":%s,"latin":%s,"level":%s,"previous":%s,"applied":%s,"mounted":%s,"protect":%s,"phase":%s,"autoDisabled":%s,"slots":%s,"slotTotal":%s,"slotProtected":%s,"fonts":[%s]}\n' \
     "$(jstr "$MGR")" "$(jstr "$ROM")" "$(jstr "$STRAT")" \
     "$(jstr "$CUR")" "$(jstr "$CJKF")" "$(jstr "$LATF")" "$(jstr "$LEVEL")" "$(jstr "$PREV")" \
     "$APPLIED" "$MOUNTED" "$PROTECT" "$(jstr "$PHASE")" "$DISABLED" \
     "$SLOT_TOTAL" "$SLOT_TOTAL" "$SLOT_PROTECTED" \
-    "$(printf '%s' "$LIST" | sed 's/ *$//')"
+    "$FONTS_JSON"
 exit 0

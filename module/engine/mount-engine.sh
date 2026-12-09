@@ -76,6 +76,10 @@ fi
 # 生成 $MODDIR/system/fonts/<slot> → $MODDIR/fonts/<src> 的绝对软链
 GEN="$MODDIR/system/fonts"
 mkdir -p "$GEN" 2>/dev/null
+# 先清掉上一轮生成的软链，保证幂等（计划变小时不残留）
+for old in "$GEN"/*.ttf "$GEN"/*.otf "$GEN"/*.ttc; do
+    [ -L "$old" ] && rm -f "$old" 2>/dev/null
+done
 
 printf '%s' "$PLAN" | sed 's/},{/}\n{/g' | while IFS= read -r item; do
     case "$item" in *'"slot"'*) ;; *) continue ;; esac
