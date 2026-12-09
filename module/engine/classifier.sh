@@ -17,6 +17,19 @@ MODDIR=${MODDIR:-$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)}
 
 TMPD=$(mktemp -d 2>/dev/null || echo "${TMPDIR:-/tmp}")
 
+# tsv 模式加缓存：planner 每次都调，全量 classify 要 20s+
+TSV_REQ=0
+[ "$1" = "tsv" ] && TSV_REQ=1
+CCACHE="$MODDIR/config/class-cache.tsv"
+CKEYFILE="$MODDIR/config/class-cache.key"
+CKEY="$(cat "$MODDIR/config/scan-cache.key" 2>/dev/null)|$(cat "$MODDIR/config/current" "$MODDIR/config/cjk" "$MODDIR/config/latin" 2>/dev/null | md5sum 2>/dev/null | cut -d' ' -f1)"
+
+if [ "$TSV_REQ" = "1" ] && [ -f "$CCACHE" ] && [ -f "$CKEYFILE" ] && \
+   [ "$(cat "$CKEYFILE" 2>/dev/null)" = "$CKEY" ]; then
+    cat "$CCACHE"
+    exit 0
+fi
+
 # 0) name → 真实路径（兜底分类用）
 SLOT_PATHS=$(sh "$MODDIR/engine/scanner.sh" tsv 2>/dev/null)
 
@@ -102,7 +115,7 @@ while IFS='	' read -r name part size; do
     if [ "$role" = "unknown" ]; then
         # 只对体积够大的再解析，小文件必然是 fallback（省掉 200+ 次 xxd）
         case "$size" in ''|*[!0-9]*) size=0 ;; esac
-        if [ "$size" -lt 102400 ] 2>/dev/null; then
+        if [ "$size" -lt 524288 ] 2>/dev/null; then
             role="fallback"; risk="medium"
             cov=""
         else
@@ -122,7 +135,7 @@ while IFS='	' read -r name part size; do
     fi
 
     if [ "$TSV" = "1" ]; then
-        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$part" "${size:-0}" "$role" "$risk" "$fam" "$lang"
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$part" "${size:-0}" "$role" "$risk" "$fam" "$lang" >> "$TMPD/.tsvout"
     else
     [ $FIRST -eq 1 ] || printf ','
     printf '{"name":"%s","partition":"%s","size":%s,"role":"%s","risk":"%s","family":"%s","lang":"%s"}' \
@@ -135,6 +148,15 @@ while IFS='	' read -r name part size; do
     FIRST=0
 done < "$TMPD/.slots"
 [ "$TSV" = "0" ] && printf ']}\n'
+
+# tsv 模式：把累积结果输出并落盘缓存
+if [ "$TSV" = "1" ]; then
+    [ -s "$TMPD/.tsvout" ] && cat "$TMPD/.tsvout"
+fi
+if [ "$TSV" = "1" ] && [ -s "$TMPD/.tsvout" ]; then
+    cp -f "$TMPD/.tsvout" "$CCACHE" 2>/dev/null
+    printf '%s' "$CKEY" > "$CKEYFILE" 2>/dev/null
+fi
 
 rm -rf "$TMPD"/* "$TMPD" 2>/dev/null
 exit 0

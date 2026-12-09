@@ -75,14 +75,9 @@ _validate() {
 }
 
 _coverage() {
-    # 粗判：字形数 + name 表族名。
-    # 不解析 cmap（Shell 解析二进制格式不可靠），改用字形数量级做区分：
-    #   CJK 字体字形数通常 > 8000，纯拉丁字体常在 1000~3000。
+    # 只用字形数量级判断（name 表扫描在 230 个槽位上太慢，实测拖到分钟级）。
+    # CJK 字体字形通常 > 8000，纯拉丁常在 500~3000。
     G=$(glyph_count "$F" 2>/dev/null || echo 0)
-    NM=$(_name_field)
-    case "$NM" in
-        *CJK*|*Han*|*Hei*|*Song*|*Kai*|*Ming*|*YaHei*|*PingFang*|*Source\ Han*) echo "cjk"; return ;;
-    esac
     if [ "$G" -ge 8000 ] 2>/dev/null; then
         echo "cjk"
     elif [ "$G" -ge 500 ] 2>/dev/null; then

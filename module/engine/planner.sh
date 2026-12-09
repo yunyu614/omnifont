@@ -92,11 +92,17 @@ FIRST=1
 while IFS='	' read -r name src part; do
     [ -n "$name" ] || continue
     [ $FIRST -eq 1 ] || printf ','
+    # dst 是模块内的结构路径：$MODDIR/<partition>/fonts/<slot>
+    # 管理器按分区做 magic mount 时才能映射到正确位置
+    case "$part" in
+        system|system_ext|product|vendor|odm|my_product|my_stock|mi_ext) ;;
+        *) part="system" ;;
+    esac
     printf '{"slot":"%s","src":"%s","partition":"%s","dst":"%s"}' \
         "$(printf '%s' "$name" | sed 's/"/\\"/g')" \
         "$(printf '%s' "$src" | sed 's/"/\\"/g')" \
         "$(printf '%s' "$part" | sed 's/"/\\"/g')" \
-        "/system/fonts/$name"
+        "$MODDIR/$part/fonts/$name"
     FIRST=0
 done < "$MODDIR/config/.plan.tmp"
 printf '],"skipped":[]}\n'

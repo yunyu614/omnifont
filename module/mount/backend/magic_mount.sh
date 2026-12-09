@@ -25,8 +25,27 @@ _apply() {
     while IFS='	' read -r slot src part; do
         [ -n "$slot" ] && [ -n "$src" ] || continue
         [ -f "$FONTS/$src" ] || continue
-        ln -sf "$FONTS/$src" "$GEN/$slot" 2>/dev/null && n=$((n + 1))
+        # 按原始分区落盘，不把 product/vendor 字体全塞进 system
+        case "$part" in
+            system|system_ext|product|vendor|odm|my_product|my_stock|mi_ext) ;;
+            *) part="system" ;;
+        esac
+        dir="$MODDIR/$part/fonts"
+        mkdir -p "$dir" 2>/dev/null
+        ln -sf "$FONTS/$src" "$dir/$slot" 2>/dev/null && n=$((n + 1))
     done < "$plan"
+
+    # 清理旧的多分区结构里已不在计划内的软链
+    for d in "$MODDIR"/system/fonts "$MODDIR"/system_ext/fonts "$MODDIR"/product/fonts \
+             "$MODDIR"/vendor/fonts "$MODDIR"/odm/fonts "$MODDIR"/my_product/fonts \
+             "$MODDIR"/my_stock/fonts "$MODDIR"/mi_ext/fonts; do
+        [ -d "$d" ] || continue
+        for f in "$d"/*.ttf "$d"/*.otf "$d"/*.ttc; do
+            [ -L "$f" ] || continue
+            b=$(basename "$f" 2>/dev/null)
+            grep -q "	$b	" "$plan" 2>/dev/null || rm -f "$f" 2>/dev/null
+        done
+    done
 
     printf '{"ok":true,"backend":"magic_mount","applied":%d}\n' "$n"
 }
