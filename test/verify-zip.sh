@@ -1,0 +1,64 @@
+#!/system/bin/sh
+# OmniFont - 安装包结构校验
+#
+# 用法：sh test/verify-zip.sh [zip路径]
+#
+# 检查项都来自真实踩过的坑：
+#   - system/fonts 缺失 → magic mount 静默失效（AOSP 全挂）
+#   - module.prop 权限 600 → 部分管理器拒绝安装
+#   - 脚本没有执行位 → 管理器无法调用
+
+ROOT=$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)
+ZIP="$1"
+[ -n "$ZIP" ] || ZIP="$ROOT/dist/OmniFont-v2.1.0.zip"
+
+[ -f "$ZIP" ] || { echo "找不到 $ZIP"; exit 1; }
+
+PASS=0; FAIL=0
+ok()  { PASS=$((PASS+1)); printf '  \033[32m✓\033[0m %s\n' "$1"; }
+bad() { FAIL=$((FAIL+1)); printf '  \033[31m✗\033[0m %s\n' "$1"; }
+sect(){ printf '\n\033[1m%s\033[0m\n' "$1"; }
+
+LIST=$(unzip -l "$ZIP" 2>/dev/null)
+[ -n "$LIST" ] || { echo "无法读取 ZIP（需要 unzip）"; exit 1; }
+
+_has() { printf '%s' "$LIST" | grep -qE "(^|/)$1\$|[[:space:]]$1$"; }
+
+sect "根目录必需文件"
+for f in module.prop customize.sh post-fs-data.sh post-mount.sh service.sh uninstall.sh; do
+    _has "$f" && ok "$f" || bad "缺 $f"
+done
+
+sect "必需目录"
+for d in bin engine adapters/managers adapters/roms webroot fonts config backup system/fonts; do
+    printf '%s' "$LIST" | grep -q " $d/\$" && ok "$d/" || bad "缺目录 $d/"
+done
+
+sect "引擎与适配器"
+for f in engine/detector.sh engine/scanner.sh engine/classifier.sh engine/planner.sh \
+         engine/mount-engine.sh engine/boot-guard.sh engine/adapter.sh engine/xml-parser.sh; do
+    _has "$f" && ok "$f" || bad "缺 $f"
+done
+MGR=$(printf '%s' "$LIST" | grep -c "adapters/managers/.*\.sh$")
+ROM=$(printf '%s' "$LIST" | grep -c "adapters/roms/.*\.sh$")
+[ "$MGR" -ge 5 ] && ok "管理器适配器 $MGR 个" || bad "管理器适配器只有 $MGR 个"
+[ "$ROM" -ge 8 ] && ok "ROM 适配器 $ROM 个" || bad "ROM 适配器只有 $ROM 个"
+
+sect "权限位"
+PERM=$(unzip -Z "$ZIP" 2>/dev/null)
+printf '%s' "$PERM" | grep -qE "^-rwxr-xr-x.* customize\.sh$" && ok "customize.sh 可执行" || bad "customize.sh 缺执行位"
+printf '%s' "$PERM" | grep -qE "^-rw-r--r--.* module\.prop$" && ok "module.prop 644" || bad "module.prop 权限不对"
+
+sect "垃圾文件"
+JUNK=$(printf '%s' "$LIST" | grep -E "\.(log|log\.old|tmp|swp|DS_Store)$|__MACOSX|\.git/" | head -5)
+[ -z "$JUNK" ] && ok "无临时/日志/垃圾文件" || { bad "包含垃圾文件:"; printf '%s\n' "$JUNK" | sed 's/^/      /'; }
+
+sect "大小"
+SZ=$(stat -c %s "$ZIP" 2>/dev/null || echo 0)
+if [ "$SZ" -gt 20000 ] && [ "$SZ" -lt 3000000 ]; then ok "包大小 $((SZ/1024)) KB"; else bad "包大小异常: $SZ 字节"; fi
+
+sect "结果"
+printf '  通过 %d，失败 %d\n' "$PASS" "$FAIL"
+[ "$FAIL" = "0" ] && { printf '\n\033[32m结构完整\033[0m\n'; exit 0; }
+printf '\n\033[31m结构有问题\033[0m\n'
+exit 1

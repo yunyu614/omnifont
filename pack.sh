@@ -12,8 +12,13 @@ mkdir -p dist
 # 同步 WebUI 到模块
 rm -rf module/webroot && cp -r webui module/webroot
 
-# 确保运行时目录存在
-mkdir -p module/fonts module/config module/backup
+# 确保运行时目录存在（缺一个就可能让 magic mount 静默失效）
+mkdir -p module/fonts module/config module/backup module/system/fonts \
+         module/engine module/adapters/managers module/adapters/roms
+# 空目录需要占位文件，否则 zip/git 都可能丢
+for d in fonts config backup system/fonts; do
+    [ -e "module/$d/.gitkeep" ] || touch "module/$d/.gitkeep" 2>/dev/null
+done
 
 # 权限：module.prop 必须 644，否则部分管理器读不到
 chmod 0644 module/module.prop
