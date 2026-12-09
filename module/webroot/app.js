@@ -161,9 +161,13 @@
         </div>
         <div class="metrics" style="margin-top:9px">
           <div class="metric"><span>管理器</span><b>${esc(st.manager || '—')}</b></div>
-          <div class="metric"><span>挂载方式</span><b>${st.metamodule ? esc(st.metamoduleName || '元模块') : '原生'}</b></div>
+          <div class="metric"><span>系统</span><b>${esc(st.rom || '—')}</b></div>
         </div>
-        ${st.split ? `
+        <div class="metrics" style="margin-top:9px">
+          <div class="metric"><span>挂载策略</span><b>${st.strategy || '—'}</b></div>
+          <div class="metric"><span>槽位</span><b>${st.slotTotal || 0}${st.slotProtected ? ' · 保护 ' + st.slotProtected : ''}</b></div>
+        </div>
+        ${(st.cjk || st.latin) ? `
         <div class="metrics" style="margin-top:9px">
           <div class="metric"><span>中文</span><b>${esc(st.cjk || '—')}</b></div>
           <div class="metric"><span>英文</span><b>${esc(st.latin || '—')}</b></div>

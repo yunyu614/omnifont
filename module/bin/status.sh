@@ -58,10 +58,10 @@ SLOT_PROTECTED=$(printf '%s' "$CLASS" | grep -o '"risk":"protected"' | wc -l | t
 # 字体库
 LIST=$(cd "$FONTS" 2>/dev/null && ls -S *.ttf *.otf *.ttc 2>/dev/null | tr '\n' ' ')
 
-printf '{"ok":true,"module":"v2.1.0","manager":%s,"rom":%s,"strategy":%s,"current":%s,"cjk":%s,"latin":%s,"level":%s,"previous":%s,"applied":%s,"mounted":%s,"protect":%s,"phase":%s,"autoDisabled":%s,"slotTotal":%s,"slotProtected":%s,"fonts":[%s]}\n' \
+printf '{"ok":true,"module":"v2.1.0","manager":%s,"rom":%s,"strategy":%s,"current":%s,"cjk":%s,"latin":%s,"level":%s,"previous":%s,"applied":%s,"mounted":%s,"protect":%s,"phase":%s,"autoDisabled":%s,"slots":%s,"slotTotal":%s,"slotProtected":%s,"fonts":[%s]}\n' \
     "$(jstr "$MGR")" "$(jstr "$ROM")" "$(jstr "$STRAT")" \
     "$(jstr "$CUR")" "$(jstr "$CJKF")" "$(jstr "$LATF")" "$(jstr "$LEVEL")" "$(jstr "$PREV")" \
     "$APPLIED" "$MOUNTED" "$PROTECT" "$(jstr "$PHASE")" "$DISABLED" \
-    "$SLOT_TOTAL" "$SLOT_PROTECTED" \
+    "$SLOT_TOTAL" "$SLOT_TOTAL" "$SLOT_PROTECTED" \
     "$(printf '%s' "$LIST" | sed 's/ *$//')"
 exit 0
