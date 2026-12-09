@@ -108,6 +108,13 @@ case "$1" in
         mkdir -p "$CONFDIR" 2>/dev/null
         # 有配置才需要守卫
         [ -f "$CONFDIR/current" ] || [ -f "$CONFDIR/cjk" ] || [ -f "$CONFDIR/latin" ] || exit 0
+        # late-load 模式：系统已经起来才加载模块，不能写 booting
+        # （否则下次正常开机会误判为「上次未完成」而回滚）
+        MODE=$(sh "$MODDIR/engine/detector.sh" boot-mode 2>/dev/null)
+        if [ "$MODE" = "late-load" ]; then
+            log "late-load 模式，跳过 booting 标记"
+            exit 0
+        fi
         printf 'phase=booting\nboot_id=%s\nconfig_hash=%s\ntime=%s\n' \
             "$(_boot_id)" "$(_cfg_hash)" "$(date '+%s')" > "$STATE" 2>/dev/null
         rm -f "$CONFDIR/late-failed" 2>/dev/null

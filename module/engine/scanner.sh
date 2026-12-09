@@ -43,7 +43,10 @@ KEYFILE="$MODDIR/config/scan-cache.key"
 # 缓存 key：系统指纹 + API + 字体目录状态（目录变了就失效）
 SCAN_KEY="$(getprop ro.build.fingerprint 2>/dev/null)|$(getprop ro.build.version.sdk 2>/dev/null)|$(ls -ld /system/fonts /system_ext/fonts /product/fonts /vendor/fonts /odm/fonts /my_product/fonts 2>/dev/null | md5sum 2>/dev/null | cut -d' ' -f1)"
 
-if [ -f "$CACHE" ] && [ -f "$KEYFILE" ] && [ "$(cat "$KEYFILE" 2>/dev/null)" = "$SCAN_KEY" ]; then
+TSV=0
+[ "$1" = "tsv" ] && TSV=1
+
+if [ "$TSV" = "0" ] && [ -f "$CACHE" ] && [ -f "$KEYFILE" ] && [ "$(cat "$KEYFILE" 2>/dev/null)" = "$SCAN_KEY" ]; then
     cat "$CACHE"
     exit 0
 fi
@@ -106,7 +109,15 @@ sort -u -o "$FILE_LIST" "$FILE_LIST" 2>/dev/null
 COUNT=$(wc -l < "$TMPD/.on_merged" 2>/dev/null | tr -d ' ')
 [ -n "$COUNT" ] || COUNT=0
 
-# ---------- 4. 输出 JSON（同时写缓存）----------
+# ---------- 4. 输出 ----------
+if [ "$TSV" = "1" ]; then
+    while IFS='	' read -r name path part size; do
+        [ -n "$name" ] && printf '%s\t%s\t%s\t%s\n' "$name" "$path" "$part" "${size:-0}"
+    done < "$TMPD/.on_merged"
+    rm -f "$NAME_LIST" "$FILE_LIST" "$XML_LIST" "$TMPD/.on_merged" 2>/dev/null
+    exit 0
+fi
+
 {
     printf '{"ok":true,"count":%s,"slots":[' "$COUNT"
     FIRST=1

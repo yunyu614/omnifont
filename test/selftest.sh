@@ -153,7 +153,30 @@ sh "$MOD/core/config.sh" set "../../etc/passwd" x >/dev/null 2>&1
 sh "$MOD/core/config.sh" del current >/dev/null 2>&1
 ok "core 测试数据已清理"
 
-# ---------- 8. Adapter ----------
+# ---------- 8. Mount Backend ----------
+sect "Mount Backend"
+sh "$MOD/mount/backend/unsupported.sh" apply 2>/dev/null | grep -q '"mode":"safe"'     && ok "unsupported 返回安全模式" || bad "unsupported 异常"
+sh "$MOD/mount/backend/standalone_bind.sh" detect 2>/dev/null | grep -q '"backend"'     && ok "standalone_bind detect" || bad "standalone_bind detect 异常"
+sh "$MOD/mount/backend/theme_copy.sh" verify 2>/dev/null | grep -q '"ok"'     && ok "theme_copy verify 可用" || bad "theme_copy verify 异常"
+sh "$MOD/engine/mount-engine.sh" 2>/dev/null | grep -q '"ok"'     && ok "mount-engine 转发正常" || bad "mount-engine 转发异常"
+
+# 字体引擎
+sect "Font Engine"
+FT=""
+for c in /system/fonts/NotoSerif-Regular.ttf /system/fonts/AndroidClock.ttf; do
+    [ -f "$c" ] && { FT="$c"; break; }
+done
+if [ -n "$FT" ]; then
+    sh "$MOD/font/engine.sh" info "$FT" 2>/dev/null | grep -q '"ok":true'         && ok "font/engine info" || bad "font/engine info 失败"
+    sh "$MOD/font/engine.sh" validate "$FT" 2>/dev/null | grep -q '"ok":true'         && ok "font/engine validate" || bad "font/engine validate 失败"
+    V=$(sh "$MOD/font/engine.sh" coverage "$FT" 2>/dev/null)
+    case "$V" in latin|cjk|unknown) ok "font/engine coverage = $V" ;; *) bad "coverage 异常: $V" ;; esac
+else
+    printf '  (无测试字体，跳过)
+'
+fi
+
+# ---------- 9. Adapter ----------
 sect "Adapter"
 MGR=$(sh "$MOD/engine/adapter.sh" manager 2>/dev/null)
 ROM=$(sh "$MOD/engine/adapter.sh" rom 2>/dev/null)

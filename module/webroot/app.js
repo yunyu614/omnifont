@@ -9,21 +9,38 @@
 
   /* ================= 桥接层 ================= */
 
-  const isKsu = () => typeof window.ksu !== 'undefined' && typeof window.ksu.exec === 'function';
+  /* 桥接：按优先级尝试多种 root 执行通道
+     1. window.ksu.exec          KernelSU 标准
+     2. window.kernelsu.exec     KernelSU Next / SukiSU 变体
+     3. window.ascend.exec       Ascend 本地通道
+     4. window.ksuApi.exec       其他封装
+     5. fetch 本地回环           模块自带服务（可选） */
+  const BRIDGES = [
+    'ksu', 'kernelsu', 'ascend', 'ksuApi',
+  ];
+
+  function findBridge() {
+    for (const name of BRIDGES) {
+      const b = window[name];
+      if (b && typeof b.exec === 'function') return b;
+    }
+    return null;
+  }
+
+  const isKsu = () => !!findBridge();
 
   async function sh(cmd) {
-    if (isKsu()) {
-      const r = await window.ksu.exec(cmd);
-      if (typeof r === 'string') return r;
-      if (r && typeof r === 'object') {
-        if (r.errno !== undefined && r.errno !== 0) {
-          throw new Error((r.stderr || r.stdout || '执行失败').trim());
-        }
-        return r.stdout || '';
+    const b = findBridge();
+    if (!b) throw new Error('NO_BRIDGE');
+    const r = await b.exec(cmd);
+    if (typeof r === 'string') return r;
+    if (r && typeof r === 'object') {
+      if (r.errno !== undefined && r.errno !== 0) {
+        throw new Error((r.stderr || r.stdout || '执行失败').trim());
       }
-      return '';
+      return r.stdout || '';
     }
-    throw new Error('NO_BRIDGE');
+    return '';
   }
 
   /** 调 omni.sh 子命令，返回解析后的 JSON */

@@ -87,6 +87,17 @@ _capability() {
     echo "$cap" | sed 's/^,//'
 }
 
+# 启动模式：normal / late-load
+# KernelSU 的 late-load 是在系统起来后才加载模块，此时 sys.boot_completed 已是 1。
+# 这个区别决定 boot-guard 是否该写 booting 标记（late-load 写标记会导致下次开机误回滚）。
+_boot_mode() {
+    if [ "$(getprop sys.boot_completed 2>/dev/null)" = "1" ]; then
+        echo "late-load"
+    else
+        echo "normal"
+    fi
+}
+
 _metamodule() {
     for m in /data/adb/modules/*/module.prop; do
         [ -f "$m" ] || continue
@@ -121,14 +132,15 @@ case "$1" in
     rom)          _rom_type ;;
     metamodule)   _metamodule ;;
     capability)   _capability ;;
+    boot-mode)    _boot_mode ;;
     conflicts)    _conflicts ;;
     json)
-        printf '{"manager":"%s","version":"%s","rom":"%s","sdk":%s,"metamodule":"%s","capability":"%s","conflicts":"%s"}\n' \
+        printf '{"manager":"%s","version":"%s","rom":"%s","sdk":%s,"metamodule":"%s","capability":"%s","bootMode":"%s","conflicts":"%s"}\n' \
             "$(_manager)" "$(_manager_version)" "$(_rom_type)" \
             "$(getprop ro.build.version.sdk 2>/dev/null || echo 0)" \
-            "$(_metamodule)" "$(_capability)" "$(_conflicts)"
+            "$(_metamodule)" "$(_capability)" "$(_boot_mode)" "$(_conflicts)"
         ;;
     *)
-        echo "用法: detector.sh manager|version|rom|metamodule|capability|conflicts|json"
+        echo "用法: detector.sh manager|version|rom|metamodule|capability|boot-mode|conflicts|json"
         ;;
 esac

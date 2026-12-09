@@ -17,6 +17,9 @@ MODDIR=${MODDIR:-$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)}
 
 TMPD=$(mktemp -d 2>/dev/null || echo "${TMPDIR:-/tmp}")
 
+# 0) name → 真实路径（兜底分类用）
+SLOT_PATHS=$(sh "$MODDIR/engine/scanner.sh" tsv 2>/dev/null)
+
 # 1) 槽位原始信息：name <TAB> partition <TAB> size
 sh "$MODDIR/engine/scanner.sh" 2>/dev/null \
     | sed 's/},{/}\n{/g' \
@@ -93,13 +96,28 @@ while IFS='	' read -r name part size; do
         esac
     fi
 
-    # 体积兜底：>1MB 且未分类 → 主字体候选（仅 medium）
+    # 兜底：不再用文件大小判断（缺陷 6）
+    # 改为读字体内部信息：字形数量级 + name 表族名。
+    # 仅对未分类且有真实文件的槽位执行，避免 230 个槽位全量解析。
     if [ "$role" = "unknown" ]; then
+        # 只对体积够大的再解析，小文件必然是 fallback（省掉 200+ 次 xxd）
         case "$size" in ''|*[!0-9]*) size=0 ;; esac
-        if [ "$size" -ge 1048576 ] 2>/dev/null; then
-            role="core-latin"; risk="medium"
-        else
+        if [ "$size" -lt 102400 ] 2>/dev/null; then
             role="fallback"; risk="medium"
+            cov=""
+        else
+            path=$(printf '%s\n' "$SLOT_PATHS" | awk -F'\t' -v n="$name" '$1==n{print $2; exit}')
+            cov=""
+            if [ -n "$path" ] && [ -f "$path" ]; then
+                cov=$(sh "$MODDIR/font/engine.sh" coverage "$path" 2>/dev/null)
+            fi
+        fi
+        if [ "$role" = "unknown" ]; then
+            case "$cov" in
+                cjk)   role="core-cjk";   risk="medium" ;;
+                latin) role="core-latin"; risk="medium" ;;
+                *)     role="fallback";   risk="medium" ;;
+            esac
         fi
     fi
 
