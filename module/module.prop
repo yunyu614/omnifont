@@ -4,3 +4,4 @@ version=v2.1.0
 versionCode=21000
 author=yunyu614
 description=全局字体替换引擎 · 跨管理器跨 ROM · 模块 WebUI。支持 Magisk / KernelSU / KernelSU-Next / SukiSU / APatch，HyperOS / MIUI / AOSP / Pixel / OneUI / ColorOS 等分流适配，跨分区字体扫描、角色分类、原子挂载与开机保护。
+webui=1

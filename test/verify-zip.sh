@@ -49,6 +49,10 @@ PERM=$(unzip -Z "$ZIP" 2>/dev/null)
 printf '%s' "$PERM" | grep -qE "^-rwxr-xr-x.* customize\.sh$" && ok "customize.sh 可执行" || bad "customize.sh 缺执行位"
 printf '%s' "$PERM" | grep -qE "^-rw-r--r--.* module\.prop$" && ok "module.prop 644" || bad "module.prop 权限不对"
 
+sect "WebUI 声明"
+printf '%s' "$LIST" | grep -q " webroot/index.html$" && ok "webroot/index.html" || bad "缺 webroot/index.html"
+awk '/^webui=/{f=1} END{exit !f}' <(unzip -p "$ZIP" module.prop 2>/dev/null) && ok "module.prop 声明 webui=1" || bad "module.prop 缺 webui 声明"
+
 sect "垃圾文件"
 JUNK=$(printf '%s' "$LIST" | grep -E "\.(log|log\.old|tmp|swp|DS_Store)$|__MACOSX|\.git/" | head -5)
 [ -z "$JUNK" ] && ok "无临时/日志/垃圾文件" || { bad "包含垃圾文件:"; printf '%s\n' "$JUNK" | sed 's/^/      /'; }
