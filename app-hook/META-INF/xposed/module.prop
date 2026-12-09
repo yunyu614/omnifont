@@ -1,6 +1,0 @@
-id=omnifont.hook
-name=OmniFont Hook
-version=1.0.0
-versionCode=10000
-author=yunyu614
-description=应用内字体注入，配合 OmniFont 模块使用

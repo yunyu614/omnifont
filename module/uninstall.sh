@@ -1,22 +1,30 @@
 #!/system/bin/sh
 # OmniFont - 卸载清理
+#
+# 同样不允许失败：卸载时脚本报错会让管理器认为卸载不完整。
+# 只清模块内的生成物，字体保留（vault 里还有一份）。
 
-MODDIR=${0%/*}
+MODDIR=""
+case "$0" in
+    /*) MODDIR=$(dirname "$0" 2>/dev/null) ;;
+esac
+[ -d "$MODDIR" ] || MODDIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
+[ -d "$MODDIR" ] || MODDIR=$(pwd 2>/dev/null)
+[ -d "$MODDIR" ] || exit 0
 
-# 卸载所有已挂槽位
-for f in "$MODDIR"/system/fonts/*; do
-    [ -e "$f" ] || continue
-    p="/system/fonts/$(basename "$f")"
-    mount 2>/dev/null | grep -q " $p " && umount "$p" 2>/dev/null
-done
+CONFDIR="$MODDIR/config"
 
-THEME=/data/system/theme/fonts/Roboto-Regular.ttf
-mount 2>/dev/null | grep -q " $THEME " && umount "$THEME" 2>/dev/null
-[ -f "$MODDIR/backup/Roboto-Regular.ttf" ] && cp -f "$MODDIR/backup/Roboto-Regular.ttf" "$THEME" 2>/dev/null
+# 生成目录与临时产物
+rm -rf "$MODDIR/system" 2>/dev/null
+rm -rf "$MODDIR/tools-out" 2>/dev/null
+rm -f "$MODDIR/webroot/preview"/* 2>/dev/null
+rm -f "$MODDIR/omnifont.log" 2>/dev/null
 
-rm -rf "$MODDIR/system" "$MODDIR/fonts" "$MODDIR/backup" "$MODDIR/tools-out" 2>/dev/null
-rm -f "$MODDIR"/config/current "$MODDIR"/config/current.new "$MODDIR"/config/current.disabled \
-      "$MODDIR"/config/applied "$MODDIR"/config/slot_count "$MODDIR"/config/bind_count \
-      "$MODDIR"/config/booting 2>/dev/null
+# 运行状态（字体与 vault 备份保留）
+rm -f "$CONFDIR/current" "$CONFDIR/current.new" "$CONFDIR/current.disabled" \
+      "$CONFDIR/cjk" "$CONFDIR/latin" "$CONFDIR/level" \
+      "$CONFDIR/applied" "$CONFDIR/applied_cjk" "$CONFDIR/applied_latin" \
+      "$CONFDIR/slot_count" "$CONFDIR/bind_count" "$CONFDIR/booting" \
+      "$CONFDIR/from-ttc.ttf" 2>/dev/null
 
 exit 0

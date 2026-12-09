@@ -6,8 +6,9 @@
 # 性能要点：表数据用 tail|head 流式追加，避免 dd bs=1 逐字节搬运
 
 MODDIR=$(cd -- "$(dirname -- "$0")/.." && pwd)
-FONTS="$MODDIR/fonts"
-OUTDIR="$MODDIR/tools-out"
+. "$MODDIR/bin/paths.sh" 2>/dev/null
+FONTS="$FONTS"
+OUTDIR="$TOOLSOUT"
 . "$MODDIR/bin/lib-sfnt.sh"
 
 esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
@@ -20,6 +21,40 @@ mkdir -p "$OUTDIR" 2>/dev/null
 # 复制 src 的 [off, off+len) 到 dst 末尾（流式，快）
 append_range() {
     tail -c +$(( $2 + 1 )) "$1" 2>/dev/null | head -c "$3" >> "$4"
+}
+
+# 提取 TTC 中第 idx 个字体到 out（供 .ttf 槽位使用 TTC 字体时自动转换）
+extract_one() {
+    SRC="$1"; IDX="$2"; OUT="$3"
+    NFD=$(u32 "$SRC" 8)
+    [ "$IDX" -lt "$NFD" ] 2>/dev/null || return 1
+    SFNT=$(u32 "$SRC" $((12 + IDX * 4)))
+    NT=$(u16 "$SRC" $((SFNT + 4)))
+    [ "$NT" -gt 0 ] 2>/dev/null || return 1
+
+    rm -f "$OUT"
+    dd if="$SRC" bs=1 skip="$SFNT" count=12 of="$OUT" 2>/dev/null
+    dd if=/dev/zero bs=1 count=$((NT * 16)) >> "$OUT" 2>/dev/null
+
+    POS=$((12 + NT * 16))
+    I=0
+    while [ "$I" -lt "$NT" ]; do
+        R=$((SFNT + 12 + I * 16))
+        CKS=$(u32 "$SRC" $((R + 4)))
+        TOFF=$(u32 "$SRC" $((R + 8)))
+        TLEN=$(u32 "$SRC" $((R + 12)))
+        DREC=$((12 + I * 16))
+        dd if="$SRC" bs=1 skip="$R" count=4 of="$OUT" bs=1 seek="$DREC" conv=notrunc 2>/dev/null
+        wr_u32 "$CKS" "$OUT" $((DREC + 4))
+        wr_u32 "$POS" "$OUT" $((DREC + 8))
+        wr_u32 "$TLEN" "$OUT" $((DREC + 12))
+        append_range "$SRC" "$TOFF" "$TLEN" "$OUT"
+        PAD=$(( $(align4 "$TLEN") - TLEN ))
+        [ "$PAD" -gt 0 ] && dd if=/dev/zero bs=1 count="$PAD" >> "$OUT" 2>/dev/null
+        POS=$((POS + $(align4 "$TLEN")))
+        I=$((I + 1))
+    done
+    [ -s "$OUT" ]
 }
 
 # ============ 拆包 ============
@@ -159,6 +194,9 @@ EOF
 }
 
 case "$1" in
+    first)
+        extract_one "$2" "${3:-0}" "$4" && echo '{"ok":true}' || echo '{"ok":false}'
+        ;;
     split) do_split "$2" ;;
     pack)  do_pack "$2" ;;
     *) echo '{"ok":false,"error":"用法: ttc.sh split|pack"}' ;;

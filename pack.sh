@@ -15,7 +15,8 @@ rm -rf module/webroot && cp -r webui module/webroot
 # 确保运行时目录存在
 mkdir -p module/fonts module/config module/backup
 
-# 权限
+# 权限：module.prop 必须 644，否则部分管理器读不到
+chmod 0644 module/module.prop
 chmod 0755 module/*.sh module/bin/*.sh
 chmod -R 0755 module/webroot
 

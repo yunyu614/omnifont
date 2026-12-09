@@ -6,8 +6,9 @@
 # 校验：SHA256
 
 MODDIR=$(cd -- "$(dirname -- "$0")/.." && pwd)
+. "$MODDIR/bin/paths.sh" 2>/dev/null
 REPO="yunyu614/omnifont"
-LOG="$MODDIR/omnifont.log"
+LOG="$LOG"
 
 # 镜像前缀（按顺序尝试）
 MIRRORS="
@@ -107,7 +108,7 @@ install)
     log "下载完成 $SZ B sha256=$SUM"
 
     # 备份当前脚本（出问题可回滚）
-    BK="$MODDIR/config/update-backup-$(date +%s).zip"
+    BK="$CONFDIR/update-backup-$(date +%s).zip"
     (cd "$MODDIR" && zip -qr "$BK" module.prop *.sh bin webroot 2>/dev/null)
 
     # 解压覆盖，保留用户数据

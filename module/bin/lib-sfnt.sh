@@ -129,3 +129,46 @@ table_tags() {
     done
     echo "$out"
 }
+
+# ---- 可变字体轴（fvar）----
+# 输出: "wght:100-900(400) wdth:75-100(100) "
+fvar_axes() {
+    f=$1
+    r=$(find_table "$f" "fvar") || return 1
+    set -- $r
+    off=$1
+    axesOff=$(u16 "$f" $((off + 4)))
+    axisCount=$(u16 "$f" $((off + 8)))
+    axisSize=$(u16 "$f" $((off + 10)))
+    [ "$axisCount" -gt 0 ] 2>/dev/null || return 1
+    [ "$axisSize" -ge 20 ] 2>/dev/null || return 1
+
+    i=0
+    out=""
+    while [ "$i" -lt "$axisCount" ] && [ "$i" -lt 8 ]; do
+        r2=$((off + axesOff + i * axisSize))
+        tag=$(dd if="$f" bs=1 skip="$r2" count=4 2>/dev/null)
+        mn=$(u32 "$f" $((r2 + 4)))
+        df=$(u32 "$f" $((r2 + 8)))
+        mx=$(u32 "$f" $((r2 + 12)))
+        # fixed 16.16
+        mnv=$((mn / 65536)); dfv=$((df / 65536)); mxv=$((mx / 65536))
+        out="$out$tag:$mnv-$mxv($dfv) "
+        i=$((i + 1))
+    done
+    echo "$out"
+}
+
+# 字重能力：static | variable | family
+weight_capability() {
+    f=$1
+    if find_table "$f" "fvar" >/dev/null 2>&1; then
+        ax=$(fvar_axes "$f" 2>/dev/null)
+        case "$ax" in
+            *wght*) echo "variable" ;;
+            *) echo "variable-no-wght" ;;
+        esac
+    else
+        echo "static"
+    fi
+}

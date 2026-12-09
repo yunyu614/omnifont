@@ -55,15 +55,32 @@ rom() {
     fi
 }
 
+# 其他模块也在动字体的，属于潜在冲突
+conflicts() {
+    out=""
+    for m in /data/adb/modules/*/; do
+        [ -d "$m" ] || continue
+        id=$(basename "$m")
+        [ "$id" = "omnifont" ] && continue
+        if [ -d "${m}system/fonts" ]; then
+            out="$out${id}:fonts "
+        elif [ -f "${m}system/etc/fonts.xml" ]; then
+            out="$out${id}:fonts.xml "
+        fi
+    done
+    echo "$out" | sed 's/ $//'
+}
+
 case "$1" in
     manager)     manager ;;
+    conflicts)   conflicts ;;
     metamodule)  metamodule ;;
     metamodule-name) metamodule_name ;;
     rom)         rom ;;
     json)
-        printf '{"manager":"%s","metamodule":%s,"metamoduleName":"%s","rom":"%s","sdk":%s}\n' \
+        printf '{"manager":"%s","metamodule":%s,"metamoduleName":"%s","rom":"%s","sdk":%s,"conflicts":"%s"}\n' \
             "$(manager)" "$(metamodule)" "$(metamodule_name)" "$(rom)" \
-            "$(getprop ro.build.version.sdk 2>/dev/null || echo 0)"
+            "$(getprop ro.build.version.sdk 2>/dev/null || echo 0)" "$(conflicts)"
         ;;
     *)
         echo "用法: env.sh manager|metamodule|metamodule-name|rom|json"

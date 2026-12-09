@@ -1,9 +1,22 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#0a0c11">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta name="theme-color" content="#f2f4f8">
+<script>
+/* 主题先定，避免闪白/闪黑 */
+(function(){
+  try {
+    var t = localStorage.getItem('omni_theme') || 'light';
+    document.documentElement.dataset.theme = t;
+    var m = document.querySelector('meta[name=theme-color]');
+    if (m) m.setAttribute('content', t === 'dark' ? '#0b0d12' : '#f2f4f8');
+  } catch (e) {}
+})();
+</script>
 <title>OmniFont</title>
 <link rel="stylesheet" href="style.css">
 </head>

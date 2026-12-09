@@ -4,6 +4,7 @@
 
   const $ = (s, r) => (r || document).querySelector(s);
   const MOD = '/data/adb/modules/omnifont';
+  const FONT_DIR = '/data/adb/modules/omnifont/fonts';
   const OMNI = `${MOD}/bin/omni.sh`;
 
   /* ================= 桥接层 ================= */
@@ -104,6 +105,7 @@
     fonts: [],
     selected: '',
     slots: [],
+    query: '',
     update: null,
     logText: '',
   };
@@ -132,16 +134,15 @@
       statusText = '使用系统默认字体';
     }
 
-    const rows = fonts.map((f) => `
+    const rows = visibleFonts().map((f) => `
       <li class="item${f.name === S.selected ? ' active' : ''}" data-font="${esc(f.name)}">
         <div class="radio"></div>
         <div class="item-body">
-          <div class="item-name">${esc(f.name)}</div>
-          <div class="item-preview" style="font-family:'${esc(cssFamily(f.name))}'">永 Aa 字体预览 Abc 123</div>
-          <div class="item-meta">
-            <span>${fmtSize(f.size)}</span>
-            ${f.active ? '<span class="pill ok">生效中</span>' : ''}
+          <div class="item-name">
+            <span class="nm">${esc(f.name)}</span>
+            <span class="nm-meta">${fmtSize(f.size)}${f.active ? ' · 生效中' : (recentRank(f.name) > 0 ? ' · 最近' + (recentRank(f.name) + 1) : '')}</span>
           </div>
+          <div class="item-preview" style="font-family:'${esc(cssFamily(f))}'">永 Aa 字体预览 Abc 123</div>
         </div>
         <button class="item-act" data-del="${esc(f.name)}" title="删除">✕</button>
       </li>`).join('');
@@ -162,37 +163,107 @@
           <div class="metric"><span>管理器</span><b>${esc(st.manager || '—')}</b></div>
           <div class="metric"><span>挂载方式</span><b>${st.metamodule ? esc(st.metamoduleName || '元模块') : '原生'}</b></div>
         </div>
+        ${st.split ? `
+        <div class="metrics" style="margin-top:9px">
+          <div class="metric"><span>中文</span><b>${esc(st.cjk || '—')}</b></div>
+          <div class="metric"><span>英文</span><b>${esc(st.latin || '—')}</b></div>
+        </div>` : ''}
       </div>
+
+      ${st.conflicts ? `<div class="card" style="border-color:rgba(251,191,36,.35)">
+        <div class="status-line" style="font-size:13px">
+          <span class="dot warn"></span>
+          <span>检测到其他字体模块，可能互相覆盖</span>
+        </div>
+        <div class="card-sub" style="margin-top:8px">${esc(st.conflicts)}</div>
+      </div>` : ''}
 
       <div class="card">
         <div class="card-head">
           <div>
             <div class="card-title">字体列表</div>
-            <div class="card-sub">点选后按「应用」，重启生效</div>
+            <div class="card-sub">点选后按「应用全局」，或分别设中文 / 英文</div>
           </div>
-          <span class="pill">${fonts.length}</span>
+          <span class="pill">${visibleFonts().length}/${fonts.length}</span>
         </div>
-        ${fonts.length ? `<ul class="list">${rows}</ul>` : `
+        ${fonts.length > 4 ? `<input class="input" id="searchBox" placeholder="搜索字体…" value="${esc(S.query)}" style="margin-bottom:10px">` : ''}
+        ${visibleFonts().length ? `<ul class="list">${rows}</ul>` : (fonts.length ? `
+          <div class="empty"><p>没有匹配「${esc(S.query)}」的字体</p></div>` : `
           <div class="empty">
             <div class="ico">🔤</div>
             <p>字体目录为空</p>
             <p class="hint">点下方「导入字体」添加<br>.ttf / .otf / .ttc</p>
-          </div>`}
+          </div>`)}
       </div>
 
       <div class="actions">
-        <button class="btn ghost" id="btnImport">导入字体</button>
-        <button class="btn primary" id="btnApply" ${!S.selected || S.selected === st.current ? 'disabled' : ''}>应用并重启</button>
+        <button class="btn ghost" id="btnPath">字体放哪</button>
+        <button class="btn primary" id="btnApply" ${!S.selected || (!st.split && S.selected === st.current) ? 'disabled' : ''}>应用全局</button>
       </div>
+      <div class="actions">
+        <button class="btn ghost" id="btnSetCjk" ${!S.selected ? 'disabled' : ''}>设为中文</button>
+        <button class="btn ghost" id="btnSetLatin" ${!S.selected ? 'disabled' : ''}>设为英文</button>
+      </div>
+      ${st.previous ? `<div class="actions">
+        <button class="btn ghost" id="btnRollback">回退到 ${esc(st.previous)}</button>
+      </div>` : ''}
       <div class="actions">
         <button class="btn danger" id="btnRestore">还原系统字体</button>
       </div>
     </div>`;
   }
 
-  /* 模块内字体文件无法在 WebView 里安全引用，预览统一用系统字体 */
-  function cssFamily() {
-    return 'inherit';
+  /* ---------- 主题 ---------- */
+  function currentTheme() {
+    try { return localStorage.getItem('omni_theme') || 'light'; } catch (e) { return 'light'; }
+  }
+
+  function setTheme(t) {
+    try { localStorage.setItem('omni_theme', t); } catch (e) {}
+    document.documentElement.dataset.theme = t;
+    const m = document.querySelector('meta[name=theme-color]');
+    if (m) m.setAttribute('content', t === 'dark' ? '#0b0d12' : '#f2f4f8');
+    render();
+  }
+
+  /* 按搜索词过滤字体 */
+  function visibleFonts() {
+    const q = (S.query || '').trim().toLowerCase();
+    const all = S.fonts || [];
+    if (!q) return all;
+    return all.filter((f) => String(f.name).toLowerCase().includes(q));
+  }
+
+  /* 最近使用排行（0 = 最近用过的） */
+  function recentRank(name) {
+    const h = (S.status && S.status.history) || '';
+    const list = h ? h.split('|') : [];
+    return list.indexOf(name);
+  }
+
+  /* 真实字体预览：模块内 webroot/preview/ 软链 + @font-face */
+  function familyOf(f) {
+    if (!f || !f.pv) return '';
+    return 'pv_' + String(f.pv).replace(/[^A-Za-z0-9]/g, '_');
+  }
+
+  function cssFamily(f) {
+    const fam = familyOf(f);
+    return fam || 'inherit';
+  }
+
+  function injectPreviewFaces() {
+    const css = (S.fonts || [])
+      .filter((f) => f && f.pv)
+      .map((f) => `@font-face{font-family:'${familyOf(f)}';src:url('preview/${f.pv}');font-display:swap;}`)
+      .join('');
+    let el = document.getElementById('pvFaces');
+    if (!el) {
+      el = document.createElement('style');
+      el.id = 'pvFaces';
+      document.head.appendChild(el);
+    }
+    el.textContent = css;
   }
 
   /* ================= 页面：工具 ================= */
@@ -287,6 +358,26 @@
       <div class="card">
         <div class="card-head">
           <div>
+            <div class="card-title">字体瘦身</div>
+            <div class="card-sub">表级精简，真实的体积压缩需要子集化</div>
+          </div>
+        </div>
+        <div class="rows" style="margin:0 -16px">
+          <div class="row" id="rowSlim">
+            <div class="row-ico">🪶</div>
+            <div class="row-body">
+              <div class="row-title">字体瘦身</div>
+              <div class="row-desc">移除冗余表，实测收益有限，见说明</div>
+            </div>
+            <span class="row-arrow">›</span>
+          </div>
+        </div>
+        <div id="slimOut"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
             <div class="card-title">字重调整</div>
             <div class="card-sub">改 OS/2 表里的 usWeightClass，让字重对得上</div>
           </div>
@@ -330,22 +421,72 @@
       <div class="card">
         <div class="card-head">
           <div>
-            <div class="card-title">FontBridge</div>
-            <div class="card-sub">LSPosed 应用内字体注入</div>
+            <div class="card-title">外观</div>
+            <div class="card-sub">默认亮色，可切深色</div>
           </div>
-          <span class="pill ${st.hook ? 'ok' : ''}">${st.hook ? '已安装' : '未安装'}</span>
+        </div>
+        <div class="row" style="margin:0 -16px;padding-left:16px;padding-right:16px" id="rowTheme">
+          <div class="row-ico">${currentTheme() === 'dark' ? '🌙' : '☀️'}</div>
+          <div class="row-body">
+            <div class="row-title">深色模式</div>
+            <div class="row-desc">${currentTheme() === 'dark' ? '当前：深色' : '当前：亮色（默认）'}</div>
+          </div>
+          <div class="switch ${currentTheme() === 'dark' ? 'on' : ''}" id="themeSwitch"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">替换范围</div>
+            <div class="card-sub">决定换掉系统里几处字体</div>
+          </div>
+          <span class="pill accent">${st.level || 'core'}</span>
         </div>
         <div class="rows" style="margin:0 -16px">
-          <div class="row" id="rowHook">
-            <div class="row-ico">🪝</div>
+          ${[
+            ['safe', '安全', '只换正文主字体，锁屏/窄体保持原样'],
+            ['core', '标准', '正文 + 数字 + 可变字体（推荐）'],
+            ['all', '全部', '连衬线、等宽一起换'],
+          ].map(([k, t, d]) => `
+            <div class="row" data-level="${k}">
+              <div class="row-body">
+                <div class="row-title">${t}${(st.level || 'core') === k ? ' · 当前' : ''}</div>
+                <div class="row-desc">${d}</div>
+              </div>
+              <span class="row-arrow">${(st.level || 'core') === k ? '✓' : '›'}</span>
+            </div>`).join('')}
+        </div>
+        <div class="note" style="margin-top:10px">
+          楷体、手写体这类字宽和系统不同的字体，选「安全」可避免锁屏、通知里的窄体文字挤在一起。
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">字体覆盖范围</div>
+            <div class="card-sub">换完后哪些应用会变</div>
+          </div>
+        </div>
+        <div class="note">
+          <b>大多数应用跟随系统字体：</b>系统 UI、微信、淘宝、抖音、浏览器、输入法等，
+          它们的文字最终都渲染成 sans-serif，也就是已替换的那个文件。
+          <br><br>
+          <b>少数不跟随：</b>部分游戏、定制阅读器、把字体打包进 APK 的工具类应用。
+          这类应用自绘文字，不读系统字体配置。
+        </div>
+        <div class="rows" style="margin:8px -16px 0">
+          <div class="row" id="rowCoverage">
+            <div class="row-ico">📋</div>
             <div class="row-body">
-              <div class="row-title">Hook 状态</div>
-              <div class="row-desc">检测 LSPosed 是否加载了 OmniFont Hook</div>
+              <div class="row-title">查看完整说明</div>
+              <div class="row-desc">跟随 / 不跟随的具体清单与原理</div>
             </div>
             <span class="row-arrow">›</span>
           </div>
         </div>
-        <div id="hookOut"></div>
+        <div id="coverageOut"></div>
       </div>
 
       <div class="card">
@@ -355,12 +496,27 @@
             <div class="card-sub">自动识别，无需配置</div>
           </div>
         </div>
-        <div class="result" style="font-family:inherit">
-          <b>ROM</b> ${esc(st.rom || '—')}<br>
-          <b>管理器</b> ${esc(st.manager || '—')}<br>
-          <b>挂载方式</b> ${st.metamodule ? esc(st.metamoduleName || '元模块接管') : '管理器原生 magic mount'}<br>
-          <b>SDK</b> ${esc(String(st.sdk || '—'))}
+        <div class="metrics">
+          <div class="metric"><span>ROM</span><b>${esc(st.rom || '—')}</b></div>
+          <div class="metric"><span>SDK</span><b>${esc(String(st.sdk || '—'))}</b></div>
         </div>
+        <div class="metrics" style="margin-top:9px">
+          <div class="metric"><span>管理器</span><b>${esc(st.manager || '—')}</b></div>
+          <div class="metric"><span>挂载方式</span><b>${st.metamodule ? esc(st.metamoduleName || '元模块') : '原生'}</b></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">一键诊断</div>
+            <div class="card-sub">环境、配置、槽位、挂载、日志一次看全</div>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn ghost sm" id="btnDiag">生成诊断报告</button>
+        </div>
+        <div id="diagOut"></div>
       </div>
 
       <div class="card">
@@ -396,6 +552,24 @@
 
   /* ================= 渲染 ================= */
 
+  /* 首屏骨架：数据到达前先给结构，避免白屏等待 */
+  function renderSkeleton() {
+    $('#view').innerHTML = `
+      <div class="page">
+        <div class="card">
+          <div class="skel" style="height:22px;width:52%;margin-bottom:14px"></div>
+          <div class="metrics" style="margin-top:0">
+            <div class="skel" style="height:52px;margin:0"></div>
+            <div class="skel" style="height:52px;margin:0"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="skel" style="height:18px;width:34%;margin-bottom:14px"></div>
+          <div class="skel"></div><div class="skel"></div><div class="skel"></div>
+        </div>
+      </div>`;
+  }
+
   const PAGES = { fonts: pageFonts, tools: pageTools, settings: pageSettings };
 
   function render() {
@@ -404,6 +578,9 @@
     view.innerHTML = (PAGES[S.tab] || pageFonts)();
     view.scrollTop = scrollTop;
     bind();
+
+    // 真实字体预览
+    injectPreviewFaces();
 
   }
 
@@ -437,15 +614,29 @@
       };
     });
 
-    // 导入
-    const bi = $('#btnImport');
-    if (bi) bi.onclick = () => {
-      ask('导入字体',
-        '把字体文件放进下面这个目录即可：\n\n/data/adb/modules/omnifont/fonts/\n\n' +
-        '· 用 MT 管理器 / 文件管理器复制\n' +
-        '· 命令行 cp 进去\n' +
-        '· adb push 进去\n\n' +
-        '放好后点右上角刷新。支持 .ttf / .otf / .ttc。',
+    // 搜索
+    const sb = $('#searchBox');
+    if (sb) {
+      sb.oninput = () => {
+        S.query = sb.value;
+        const caret = sb.selectionStart;
+        render();
+        const nb = $('#searchBox');
+        if (nb) { nb.focus(); try { nb.setSelectionRange(caret, caret); } catch (e) {} }
+      };
+    }
+
+    // 字体路径提示（手动放入，最可靠）
+    const bp = $('#btnPath');
+    if (bp) bp.onclick = async () => {
+      await ask('字体放这里',
+        '把 .ttf / .otf / .ttc 放进：\n\n' +
+        FONT_DIR + '\n\n' +
+        '放好后点右上角刷新按钮，列表里就会出现。\n\n' +
+        '为什么要手动放：\n' +
+        '· 这个目录由 magic mount 接管，系统能正确读取\n' +
+        '· 放别的目录（比如 /sdcard）会因权限与 SELinux 上下文问题读不到\n' +
+        '· 也不会有文件名被改乱的风险',
         { ok: '知道了' });
     };
 
@@ -459,8 +650,38 @@
       try {
         const r = await omni('apply', S.selected);
         if (!r.ok) throw new Error(r.error || '应用失败');
-        toast('已应用，重启后生效');
+        if (r.broken > 0) {
+          const go = await ask('需要重启',
+            `有 ${r.broken} 个字体槽位的挂载链失效。\n\n` +
+            '重启后会自动重建，不重启这些槽位读不到字体，可能出现文字显示异常。',
+            { ok: '现在重启' });
+          if (go) sh('svc power reboot').catch(() => {});
+        } else {
+          toast('已应用，重启后生效');
+          askReboot();
+        }
         await refreshFonts();
+      } catch (e) { toast(String(e.message || e), true); }
+      finally { busy(false); }
+    };
+
+    // 设为中文 / 英文
+    const bSplitCjk = $('#btnSetCjk');
+    if (bSplitCjk) bSplitCjk.onclick = () => applyAs('cjk', '设为中文');
+    const bSplitLat = $('#btnSetLatin');
+    if (bSplitLat) bSplitLat.onclick = () => applyAs('latin', '设为英文');
+
+    // 回退到上一个字体
+    const broll = $('#btnRollback');
+    if (broll) broll.onclick = async () => {
+      const ok = await ask('回退字体', `恢复到上一个字体「${S.status.previous}」。\n\n重启后完全生效，继续？`, { ok: '回退' });
+      if (!ok) return;
+      busy(true, '回退中…');
+      try {
+        const r = await omni('rollback');
+        if (!r.ok) throw new Error(r.error || '回退失败');
+        toast('已回退');
+        await refreshAll();
         askReboot();
       } catch (e) { toast(String(e.message || e), true); }
       finally { busy(false); }
@@ -530,8 +751,9 @@
       busy(true, '拆包中…');
       try {
         const r = await omni('ttc-split', name);
-        $('#ttcOut').innerHTML = `<div class="result">${esc(r.text || r.error || '')}</div>`;
-        await refreshFonts();
+        const files = (r.items || []).map((i) => i.file);
+        $('#ttcOut').innerHTML = outHtml(r, files);
+        bindImportButtons();
       } catch (e) { toast(String(e.message || e), true); }
       finally { busy(false); }
     };
@@ -557,8 +779,39 @@
       busy(true, '打包中…');
       try {
         const r = await omni('ttc-pack', ok);
-        $('#ttcOut').innerHTML = `<div class="result">${esc(r.text || r.error || '')}</div>`;
-        await refreshFonts();
+        $('#ttcOut').innerHTML = outHtml(r, r.file ? [r.file] : []);
+        bindImportButtons();
+      } catch (e) { toast(String(e.message || e), true); }
+      finally { busy(false); }
+    };
+
+    // 字体瘦身
+    const rslim = $('#rowSlim');
+    if (rslim) rslim.onclick = async () => {
+      const name = S.selected || (S.status && S.status.current);
+      if (!name) { toast('先选一个字体', true); return; }
+      const mode = await ask('字体瘦身', [
+        '表级精简：移除对渲染无用的表（DSIG / hdmx / gasp / meta 等）。',
+        '',
+        '实测收益：普通字体约 0–1%，CJK 字体略高。',
+        '真实的体积压缩需要按字符集删除字形（子集化），那需要 fonttools。',
+        '',
+        '选一个模式：',
+      ].join('\n'), {
+        html: '<div class="field"><label>模式</label>' +
+              '<select class="input" id="slimMode">' +
+              '<option value="safe">安全（只删无渲染影响的表）</option>' +
+              '<option value="aggressive">激进（连 hinting 一起删，文字略粗糙）</option>' +
+              '</select></div>',
+        ok: '开始',
+        collect: (body) => body.querySelector('#slimMode').value,
+      });
+      if (!mode) return;
+      busy(true, '处理中…');
+      try {
+        const r = await omni('slim', name, mode);
+        $('#slimOut').innerHTML = outHtml(r, r.file ? [r.file] : []);
+        bindImportButtons();
       } catch (e) { toast(String(e.message || e), true); }
       finally { busy(false); }
     };
@@ -614,13 +867,45 @@
       finally { busy(false); }
     };
 
-    // Hook 状态
-    const rh = $('#rowHook');
-    if (rh) rh.onclick = async () => {
-      busy(true, '检测中…');
+    // 替换范围切换
+    document.querySelectorAll('[data-level]').forEach((el) => {
+      el.onclick = async () => {
+        const lv = el.dataset.level;
+        if (lv === (S.status && S.status.level)) return;
+        busy(true, '切换中…');
+        try {
+          const r = await omni('set-level', lv);
+          if (!r.ok) throw new Error(r.error || '切换失败');
+          toast('已切到 ' + lv);
+          await refreshAll();
+        } catch (e) { toast(String(e.message || e), true); }
+        finally { busy(false); }
+      };
+    });
+
+    // 覆盖范围说明
+    const rc = $('#rowCoverage');
+    if (rc) rc.onclick = async () => {
       try {
-        const r = await omni('hook-status');
-        $('#hookOut').innerHTML = `<div class="result">${esc(r.text || r.error || '')}</div>`;
+        const r = await omni('coverage');
+        $('#coverageOut').innerHTML = `<div class="result" style="margin-top:12px">${esc(r.text || r.error || '')}</div>`;
+      } catch (e) { toast(String(e.message || e), true); }
+    };
+
+    // 主题切换
+    const thRow = $('#rowTheme');
+    const thSw = $('#themeSwitch');
+    const doToggle = () => setTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+    if (thRow) thRow.onclick = doToggle;
+    if (thSw) thSw.onclick = (e) => { e.stopPropagation(); doToggle(); };
+
+    // 一键诊断
+    const bd2 = $('#btnDiag');
+    if (bd2) bd2.onclick = async () => {
+      busy(true, '收集中…');
+      try {
+        const r = await omni('diag');
+        $('#diagOut').innerHTML = `<div class="result">${esc(r.text || r.error || '')}</div>`;
       } catch (e) { toast(String(e.message || e), true); }
       finally { busy(false); }
     };
@@ -640,10 +925,64 @@
     };
   }
 
+  async function applyAs(mode, label) {
+    if (!S.selected) return;
+    const ok = await ask(label,
+      `将「${S.selected}」用于${mode === 'cjk' ? '中文' : '英文'}槽位。\n\n` +
+      '另一侧保持当前设置不变，重启后完全生效，继续？', { ok: '确定' });
+    if (!ok) return;
+    busy(true, '应用中…');
+    try {
+      const r = await omni('apply', S.selected, mode);
+      if (!r.ok) throw new Error(r.error || '失败');
+      if (r.broken > 0) {
+        const go = await ask('需要重启',
+          `有 ${r.broken} 个槽位需要重启后重建，否则可能显示异常。`, { ok: '现在重启' });
+        if (go) sh('svc power reboot').catch(() => {});
+      } else {
+        toast(`${label}完成`);
+        askReboot();
+      }
+      await refreshAll();
+    } catch (e) { toast(String(e.message || e), true); }
+    finally { busy(false); }
+  }
+
+  /* 产物输出 + 一键导入字体库 */
+  function outHtml(r, names) {
+    const box = r.ok ? (r.text || '') : (r.error || '失败');
+    let imp = '';
+    if (r.ok && names && names.length) {
+      imp = '<div class="actions" style="margin-top:10px;flex-wrap:wrap">' +
+        names.map((n) => `<button class="btn ghost sm" data-imp="${esc(n)}">导入 ${esc(n)}</button>`).join('') +
+        '</div>';
+    }
+    return `<div class="result">${esc(box)}</div>${imp}`;
+  }
+
+  function bindImportButtons() {
+    document.querySelectorAll('[data-imp]').forEach((el) => {
+      el.onclick = async () => {
+        busy(true, '导入中…');
+        try {
+          const r = await omni('import-out', el.dataset.imp);
+          if (!r.ok) throw new Error(r.error || '导入失败');
+          toast('已加入字体库');
+          await refreshAll();
+        } catch (e) { toast(String(e.message || e), true); }
+        finally { busy(false); }
+      };
+    });
+  }
+
   function inspectHtml(r) {
     const rows = [
       ['家族名', r.family], ['完整名', r.fullName], ['子家族', r.subFamily],
-      ['版本', r.version], ['字重', r.weight], ['是否可变', r.variable ? '是' : '否'],
+      ['版本', r.version], ['字重', r.weight],
+      ['可变字体', r.variable ? '是' : '否'],
+      ['字重能力', r.weightCap === 'variable' ? '多字重（可变轴）'
+        : (r.weightCap === 'variable-no-wght' ? '可变（无 wght 轴）' : '单一字重（粗体由系统合成）')],
+      ['变体轴', r.axes || '—'],
       ['字形数', r.glyphs], ['表', (r.tables || []).join(', ')],
       ['大小', fmtSize(r.size)],
     ].filter((x) => x[1] != null && x[1] !== '');
@@ -682,11 +1021,28 @@
       render();
       return;
     }
+    if (!S.status) renderSkeleton();
     try {
-      const st = await omni('status');
+      // 优先合并调用；KSU 的 exec 对分号命令个别版本不认，失败就退回分开调
+      let st = null, sl = null;
+      try {
+        const raw = await sh(`sh ${OMNI} status; echo '@@@'; sh ${OMNI} slots`);
+        const parts = String(raw).split('@@@');
+        if (parts.length >= 2) {
+          st = JSON.parse((parts[0] || '').trim() || '{}');
+          sl = JSON.parse((parts[1] || '').trim() || '{}');
+        }
+      } catch (e1) {
+        st = null; sl = null;
+      }
+      if (!st || !st.ok) {
+        st = await omni('status');
+        sl = await omni('slots');
+      }
+      if (!sl || !sl.slots) sl = { slots: [], skipped: 0 };
+
       S.status = st;
       S.fonts = st.fonts || [];
-      const sl = await omni('slots');
       S.slots = sl.slots || [];
       S.rom = sl.rom || st.rom || '';
       S.skipped = sl.skipped || 0;

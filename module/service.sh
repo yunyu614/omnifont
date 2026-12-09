@@ -1,30 +1,28 @@
 #!/system/bin/sh
-# OmniFont - late_start：等待 boot_completed 清除开机标记
-# 若 post-fs-data 因 /data 未就绪没挂上，这里兜底再挂一次
+# OmniFont - service（late_start 兜底）
+#
+# 职责：等 boot_completed 后清开机标记（标记能清 = 字体没害死系统）。
+# 全部在后台子 shell 里做，立刻返回，绝不阻塞开机序列。
 
-MODDIR=$(cd "${0%/*}" 2>/dev/null && pwd || pwd)
-BOOTFLAG="$MODDIR/config/booting"
-LOG="$MODDIR/omnifont.log"
+MODDIR=${0%/*}
+[ -d "$MODDIR" ] || MODDIR=$(pwd)
 
-log() { echo "[$(date '+%H:%M:%S')] $*" >> "$LOG" 2>/dev/null; }
+(
+    CONFDIR="$MODDIR/config"
+    LOG="$MODDIR/omnifont.log"
+    log() { echo "[$(date '+%m-%d %H:%M')] $*" >> "$LOG" 2>/dev/null; }
 
-# 等系统起完（最多 180 秒）
-i=0
-while [ $i -lt 90 ]; do
-    [ "$(getprop sys.boot_completed 2>/dev/null)" = "1" ] && break
-    sleep 2
-    i=$((i+1))
-done
+    i=0
+    while [ $i -lt 60 ]; do
+        [ "$(getprop sys.boot_completed 2>/dev/null)" = "1" ] && break
+        sleep 2
+        i=$((i + 1))
+    done
+    [ "$(getprop sys.boot_completed 2>/dev/null)" = "1" ] || { log "等待开机超时，保留标记"; exit 0; }
 
-if [ "$(getprop sys.boot_completed 2>/dev/null)" = "1" ]; then
-    # 起来即视为成功，清掉保护标记
-    [ -f "$BOOTFLAG" ] && rm -f "$BOOTFLAG" && log "boot_completed，清除开机标记"
+    rm -f "$CONFDIR/booting" 2>/dev/null
+    echo "ok" > "$CONFDIR/boot-ok" 2>/dev/null
+    log "开机完成"
+) &
 
-    # 兜底：若启动时没挂上（无 slot_count 或为 0），再试一次
-    SC=$(cat "$MODDIR/config/slot_count" 2>/dev/null || echo 0)
-    if [ "$SC" = "0" ] && [ -f "$MODDIR/config/current" ]; then
-        log "late_start 兜底挂载"
-        sh "$MODDIR/bin/mount.sh" >> "$LOG" 2>&1
-    fi
-fi
 exit 0

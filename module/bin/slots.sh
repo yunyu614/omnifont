@@ -1,16 +1,21 @@
 #!/system/bin/sh
 # OmniFont - 槽位扫描（跨 ROM 通用）
 #
-# 不绑定任何厂商：# 从系统字体清单里取「本机实际在用的字体」，
-# 按安全等级分三类，避免换字体把 emoji、图标、多语言 fallback 弄坏。
+# 槽位名从 fonts.xml 取，不从 /system/fonts 列目录 ——
+# 我们的生成式挂载会把那里改写成自己的软链，列目录会越扫越乱。
 #
-# 用法: sh bin/slots.sh [扩展名过滤，如 .ttf]
+# 性能：分级在 awk 内部完成（227 个名字无 fork），
+# 文件大小一次 stat 批量取。
 
 MODDIR=$(cd -- "$(dirname -- "$0")/.." && pwd)
+EXT_FILTER="$1"
 
-esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+mkdir -p "$MODDIR/config" 2>/dev/null
+TMPD=$(mktemp -d 2>/dev/null || echo "$MODDIR/config")
+NAMES_FILE="$TMPD/.on_$$"
+SIZES_FILE="$TMPD/.os_$$"
 
-# ---------- 1. 找本机的字体清单 ----------
+# ---------- 1. 从字体配置取槽位名 ----------
 FONT_XMLS=""
 for f in \
     /system/etc/fonts.xml \
@@ -22,132 +27,97 @@ for f in \
     [ -f "$f" ] && FONT_XMLS="$FONT_XMLS $f"
 done
 
-# 收集清单里引用的字体名（二进制 XML 用 strings 提取）
-NAMES=""
-for x in $FONT_XMLS; do
-    NAMES="$NAMES
-$(strings "$x" 2>/dev/null | grep -oE "[A-Za-z0-9_.-]+\.(ttf|ttc|otf|TTF|TTC|OTF)")"
-done
-
-if [ -z "$(printf '%s' "$NAMES" | tr -d ' \n')" ]; then
-    # 清单取不到时退化为目录扫描
-    NAMES=$(ls /system/fonts 2>/dev/null)
+: > "$NAMES_FILE"
+if [ -n "$FONT_XMLS" ]; then
+    cat $FONT_XMLS 2>/dev/null \
+        | tr -c 'A-Za-z0-9._+-' '\n' \
+        | grep -E '\.(ttf|ttc|otf|TTF|TTC|OTF)$' \
+        | sort -u > "$NAMES_FILE"
 fi
 
-NAMES=$(printf '%s\n' "$NAMES" | sed 's/[[:space:]]*$//' | grep -v '^$' | sort -u)
+# 配置取不到就退回目录列举
+if [ ! -s "$NAMES_FILE" ]; then
+    ls /system/fonts 2>/dev/null | grep -E '\.(ttf|ttc|otf|TTF|TTC|OTF)$' | sort -u > "$NAMES_FILE"
+fi
 
-# ---------- 2. 分级规则 ----------
-classify() {
-    n="$1"
+# ---------- 2. 一次 stat 拿全部大小 ----------
+: > "$SIZES_FILE"
+if [ -d /system/fonts ]; then
+    ( cd /system/fonts 2>/dev/null && stat -Lc '%s %n' *.ttf *.ttc *.otf 2>/dev/null ) > "$SIZES_FILE"
+fi
 
-    # 扩展名过滤（TTF 不能挂 TTC 槽位）
-    case "$EXT" in
-        "") ;;
-        *) case "$n" in *"$EXT") ;; *) echo other; return ;; esac ;;
-    esac
+# ---------- 3. awk 内部分级 ----------
+ROM="$(getprop ro.product.model 2>/dev/null | sed 's/"/\\"/g')"
+MGR="$(sh "$MODDIR/bin/env.sh" manager 2>/dev/null | tr -d '\n')"
 
-    lower=$(printf '%s' "$n" | tr 'A-Z' 'a-z')
+awk -v EXT="$EXT_FILTER" -v ROM="$ROM" -v MGR="$MGR" \
+    -v NAMES="$NAMES_FILE" -v SIZES="$SIZES_FILE" '
+function classify(name, size,    l) {
+    l = tolower(name)
 
-    # ---- 永不替换：emoji / 符号 / 图标 ----
-    case "$lower" in
-        *emoji*|*symbol*|*icon*|*material*|*fontawesome*|*dingbat*|*webdings*)
-            echo skip; return ;;
-    esac
+    # 永不替换：emoji / 符号 / 图标
+    if (l ~ /emoji|symbol|icon|material|fontawesome|dingbat|webdings/) return "skip"
 
-    # ---- 永不替换：各语言专属 fallback（换成中文字体会让该语言变方块）----
-    case "$lower" in
-        *arabic*|*hebrew*|*thai*|*devanagari*|*tamil*|*telugu*|*kannada*|*malayalam*|\
-        *gujarati*|*gurmukhi*|*bengali*|*odia*|*myanmar*|*khmer*|*lao*|*tibetan*|\
-        *sinhala*|*ethiopic*|*georgian*|*armenian*|*naskh*|*kufi*|*nastaliq*|\
-        *japanese*|*korean*|*sc*|*tc*|*hk*|*jp*|*kr*)
-            echo skip; return ;;
-    esac
+    # DroidSans 是 Roboto 的兼容别名
+    if (name ~ /^DroidSans(-Bold)?\.ttf$/) return "skip"
 
-    # ---- 永不替换：装饰 / 品牌 / 趣味字体 ----
-    case "$lower" in
-        *bebas*|*coca*|*fzfw*|*chamberi*|*delagothic*|*gulfs*|*carrois*|*comingsoon*|\
-        *cutive*|*dancing*|*beihai*|*c800*|*lobster*|*noteworthy*|*chalk*|*marker*|\
-        *zcool*|*alibaba*|*huawei*|*honor*|*miui*|*logo*|*brand*)
-            echo skip; return ;;
-    esac
+    # Noto 语言变体：CJK 保留，其余跳过
+    if (name ~ /^NotoSansCJK|^NotoSerifCJK/) return "core"
+    if (name ~ /^NotoSans[A-Z]|^NotoSerif[A-Z]/) return "skip"
 
-    # ---- Noto 小语种变体：NotoSansXxx / NotoSerifXxx（Xxx 大写开头）----
-    # CJK 是主字体要保留；其余（Adlam/Ahom/Balinese…）是语言 fallback，换了会坏
-    case "$n" in
-        NotoSansCJK*|NotoSerifCJK*) echo core; return ;;
-        NotoSans[A-Z]*|NotoSerif[A-Z]*) echo skip; return ;;
-    esac
+    # MiSans 只留三个主字体
+    if (name ~ /^MiSansVF\.ttf$|^MiSansLatinVF\.ttf$|^MiSansVF_Overlay\.ttf$/) return "core"
+    if (name ~ /^MiSans/) return "skip"
 
-    # MiSansL3 是层级字重变体，不随正文走，保守跳过
-    case "$n" in
-        MiSansL3*) echo skip; return ;;
-    esac
+    # 各语言 fallback
+    if (l ~ /arabic|hebrew|thai|devanagari|tamil|telugu|kannada|malayalam|gujarati|gurmukhi|bengali|odia|myanmar|khmer|lao|tibetan|sinhala|ethiopic|georgian|armenian|naskh|kufi|nastaliq/) return "skip"
+    if (l ~ /japanese|korean/) return "skip"
 
-    # ---- 可选：衬线 / 等宽 ----
-    case "$lower" in
-        *serif*|*song*|*ming*|*mono*|*courier*)
-            echo extra; return ;;
-    esac
+    # 装饰 / 品牌
+    if (l ~ /bebas|coca|fzfw|chamberi|delagothic|gulfs|carrois|comingsoon|cutive|dancing|beihai|c800|lobster|noteworthy|chalk|marker|zcool|alibaba|huawei|honor|miui|logo|brand/) return "skip"
 
-    # ---- 核心：系统主文本字体 ----
-    case "$lower" in
-        *roboto*|*misans*|*notosans*|*droidsans*|*sourcehan*|*samsungone*|*samsung*|\
-        *opposans*|*oplus*|*oneplussans*|*harmonyos*|*coloros*|*lanting*|*myriad*|\
-        *helvetica*|*inter*|*nunito*)
-            echo core; return ;;
-    esac
+    # 衬线 / 等宽
+    if (l ~ /serif|song|ming|mono|courier/) return "extra"
 
-    # ---- 兜底：fonts.xml 里引用且体积够大，视为文本字体 ----
-    p="/system/fonts/$n"
-    if [ -e "$p" ]; then
-        sz=$(stat -Lc %s "$p" 2>/dev/null || echo 0)
-        if [ "$sz" -ge 1048576 ] 2>/dev/null; then
-            echo core
-            return
-        fi
-    fi
+    # 核心文本字体
+    if (l ~ /roboto|misans|notosans|droidsans|sourcehan|samsung|opposans|oplus|oneplussans|harmonyos|coloros|lanting|myriad|helvetica|inter|nunito/) return "core"
 
-    echo other
+    if (size + 0 >= 1048576) return "core"
+    return "other"
 }
 
-# ---------- 3. 输出 ----------
-EXT="$1"
+BEGIN {
+    while ((getline line < SIZES) > 0) {
+        n = split(line, a, " ")
+        if (n >= 2) SZ[a[2]] = a[1]
+    }
+    close(SIZES)
 
-printf '{"ok":true,"rom":%s,"manager":%s,"metamodule":%s,"fontXmls":%s,"slots":[' \
-    "\"$(sh "$MODDIR/bin/env.sh" rom 2>/dev/null | sed 's/"/\\"/g')\"" \
-    "\"$(sh "$MODDIR/bin/env.sh" manager 2>/dev/null | tr -d '\n')\"" \
-    "$(sh "$MODDIR/bin/env.sh" metamodule 2>/dev/null | tr -d '\n')" \
-    "\"$(printf '%s' "$FONT_XMLS" | tr -s ' ' | sed 's/^ //')\""
+    first = 1; count = 0; skip = 0
+    printf "{\"ok\":true,\"rom\":\"%s\",\"manager\":\"%s\",\"slots\":[", ROM, MGR
+}
 
-FIRST=1
-printf '%s\n' "$NAMES" | while IFS= read -r n; do
-    [ -z "$n" ] && continue
-    p="/system/fonts/$n"
-    [ -e "$p" ] || continue
+{
+    name = $0
+    if (name == "") next
 
-    lv=$(classify "$n")
-    case "$lv" in
-        core|extra) ;;
-        skip)  echo x >> /tmp/.omni_skip.$$ ; continue ;;
-        *)     continue ;;
-    esac
+    if (EXT != "") {
+        if (index(name, EXT) != length(name) - length(EXT) + 1) next
+    }
 
-    link=0
-    [ -L "$p" ] && link=1
-    sz=$(stat -Lc %s "$p" 2>/dev/null || echo 0)
+    size = (name in SZ) ? SZ[name] : 0
+    lv = classify(name, size)
+    if (lv == "skip")  { skip++;  next }
+    if (lv == "other") { next }
 
-    if [ $FIRST -eq 1 ]; then FIRST=0; else printf ','; fi
-    printf '{"name":"%s","level":"%s","symlink":%s,"size":%s}' \
-        "$(esc "$n")" "$lv" "$link" "$sz"
-done > /tmp/.omni_slots.$$ 2>/dev/null
+    printf "%s{\"name\":\"%s\",\"level\":\"%s\",\"size\":%s}", (first ? "" : ","), name, lv, size
+    first = 0; count++
+}
 
-# 拼接（子 shell 里 FIRST 不可见，统一在这里收尾）
-SLOTS=$(cat /tmp/.omni_slots.$$ 2>/dev/null | sed 's/^,//')
-rm -f /tmp/.omni_slots.$$ 2>/dev/null
+END {
+    printf "],\"count\":%d,\"skipped\":%d}\n", count, skip
+}
+' "$NAMES_FILE"
 
-SKIPN=$(wc -l < /tmp/.omni_skip.$$ 2>/dev/null | tr -d ' ')
-rm -f /tmp/.omni_skip.$$ 2>/dev/null
-[ -n "$SKIPN" ] || SKIPN=0
-
-printf '%s],"skipped":%s}\n' "$SLOTS" "$SKIPN"
+rm -f "$NAMES_FILE" "$SIZES_FILE" 2>/dev/null
 exit 0

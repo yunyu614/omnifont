@@ -7,14 +7,26 @@
 #       hook-status log log-clear
 
 MODDIR=$(cd -- "$(dirname -- "$0")/.." && pwd)
-FONTS="$MODDIR/fonts"
-CONF="$MODDIR/config/current"
-LOG="$MODDIR/omnifont.log"
+. "$MODDIR/bin/paths.sh" 2>/dev/null
+FONTS="$FONTS"
+CONF="$CONFDIR/current"
+LOG="$LOG"
 
 . "$MODDIR/bin/lib-sfnt.sh"
 
 esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\t/\\t/g'; }
-jstr() { printf '"%s"' "$(esc "$1")"; }
+# JSON 字符串：必须处理换行，否则多行输出会生成非法 JSON
+jstr() {
+    printf '"'
+    printf '%s' "$1" | awk 'BEGIN{ORS=""} {
+        gsub(/\\/, "\\\\")
+        gsub(/"/, "\\\"")
+        gsub(/\t/, "\\t")
+        if (NR > 1) printf "\\n"
+        print
+    }'
+    printf '"'
+}
 
 CMD="$1"
 shift 2>/dev/null
@@ -28,18 +40,30 @@ status)
 
 # ---------- 字体列表 ----------
 fonts)
-    printf '{"ok":true,"list":['
-    FIRST=1
     CUR=""
     [ -f "$CONF" ] && CUR=$(cat "$CONF" 2>/dev/null | tr -d '\r\n ')
-    for f in "$FONTS"/*.ttf "$FONTS"/*.otf "$FONTS"/*.ttc; do
-        [ -f "$f" ] || continue
-        n=$(basename "$f")
+    HIST=""
+    [ -f "$CONFDIR/history" ] && HIST=$(cat "$CONFDIR/history" 2>/dev/null | tr '\n' ' ')
+
+    printf '{"ok":true,"list":['
+    FIRST=1
+    emit() {
+        f="$1"; n=$(basename "$f")
         s=$(stat -c %s "$f" 2>/dev/null || echo 0)
         [ $FIRST -eq 1 ] || printf ','
         if [ "$n" = "$CUR" ]; then a=true; else a=false; fi
         printf '{"name":%s,"size":%s,"active":%s}' "$(jstr "$n")" "$s" "$a"
         FIRST=0
+    }
+
+    # 1. 使用历史（最近用过的排前面）
+    for n in $HIST; do
+        [ -f "$FONTS/$n" ] && emit "$FONTS/$n"
+    done
+    # 2. 其余字体（按体积降序；用目录列举避免多 glob 重复）
+    for n in $(ls -S "$FONTS" 2>/dev/null | grep -iE '\.(ttf|otf|ttc)$'); do
+        case " $HIST " in *" $n "*) continue ;; esac
+        [ -f "$FONTS/$n" ] && emit "$FONTS/$n"
     done
     printf ']}\n'
     ;;
@@ -50,7 +74,89 @@ slots)
     ;;
 
 # ---------- 应用 / 还原 ----------
-apply)    sh "$MODDIR/bin/apply.sh" "$1" ;;
+# apply <字体> [global|cjk|latin]
+apply)
+    N="$1"; MODE="${2:-global}"
+    case "$N" in ''|*/*|..*) echo '{"ok":false,"error":"非法字体名"}'; exit 1 ;; esac
+    F="$FONTS/$N"
+    [ -f "$F" ] || { echo '{"ok":false,"error":"字体不存在"}'; exit 1; }
+    case "$(od -An -tx1 -N4 "$F" 2>/dev/null | tr -d ' \n')" in
+        00010000|4f54544f|74746366|74727565) ;;
+        *) echo '{"ok":false,"error":"不是有效的字体文件"}'; exit 1 ;;
+    esac
+
+    mkdir -p "$MODDIR/config"
+
+    # 记录上一个全局字体，供回滚
+    if [ -f "$CONFDIR/current" ]; then
+        PREV=$(cat "$CONFDIR/current" 2>/dev/null | tr -d ' \r\n')
+        [ -n "$PREV" ] && [ "$PREV" != "$N" ] && printf '%s' "$PREV" > "$CONFDIR/previous"
+    fi
+
+    # 使用历史（最近 8 个，去重，最新在前）
+    printf '%s\n' "$N" > "$CONFDIR/.hist.new"
+    [ -f "$CONFDIR/history" ] && cat "$CONFDIR/history" >> "$CONFDIR/.hist.new" 2>/dev/null
+    awk '!seen[$0]++' "$CONFDIR/.hist.new" 2>/dev/null | head -8 > "$CONFDIR/history"
+    rm -f "$CONFDIR/.hist.new" 2>/dev/null
+
+    case "$MODE" in
+        cjk)
+            printf '%s' "$N" > "$CONFDIR/cjk.new" && mv -f "$CONFDIR/cjk.new" "$CONFDIR/cjk"
+            ;;
+        latin)
+            printf '%s' "$N" > "$CONFDIR/latin.new" && mv -f "$CONFDIR/latin.new" "$CONFDIR/latin"
+            ;;
+        *)
+            printf '%s' "$N" > "$CONFDIR/current.new" && mv -f "$CONFDIR/current.new" "$CONFDIR/current"
+            rm -f "$CONFDIR/cjk" "$CONFDIR/latin" 2>/dev/null
+            ;;
+    esac
+
+    sh "$MODDIR/bin/mount.sh"
+    ;;
+rollback)
+    PREV=$(cat "$CONFDIR/previous" 2>/dev/null | tr -d ' \r\n')
+    [ -n "$PREV" ] || { echo '{"ok":false,"error":"没有可回退的字体"}'; exit 1; }
+    [ -f "$FONTS/$PREV" ] || { echo '{"ok":false,"error":"上一个字体已从库中删除"}'; exit 1; }
+    printf '%s' "$PREV" > "$CONFDIR/current.new" && mv -f "$CONFDIR/current.new" "$CONFDIR/current"
+    rm -f "$CONFDIR/cjk" "$CONFDIR/latin" "$CONFDIR/previous" 2>/dev/null
+    sh "$MODDIR/bin/mount.sh"
+    ;;
+
+# 把 tools-out 里的产物导入字体库
+import-out)
+    N="$1"
+    case "$N" in ''|*/*|..*) echo '{"ok":false,"error":"非法文件名"}'; exit 1 ;; esac
+    SRC="$TOOLSOUT/$N"
+    [ -f "$SRC" ] || { echo '{"ok":false,"error":"产物不存在"}'; exit 1; }
+    mkdir -p "$FONTS"
+    cp -f "$SRC" "$FONTS/$N" && chmod 644 "$FONTS/$N" 2>/dev/null
+    printf '{"ok":true,"imported":%s,"size":%s}\n' "$(jstr "$N")" "$(stat -c %s "$FONTS/$N" 2>/dev/null || echo 0)"
+    ;;
+
+set-level)
+    L="$1"
+    case "$L" in
+        safe|core|all) ;;
+        *) echo '{"ok":false,"error":"level 只能是 safe / core / all"}'; exit 1 ;;
+    esac
+    mkdir -p "$MODDIR/config"
+    printf '%s' "$L" > "$CONFDIR/level"
+    if [ -f "$CONFDIR/current" ] || [ -f "$CONFDIR/cjk" ] || [ -f "$CONFDIR/latin" ]; then
+        sh "$MODDIR/bin/mount.sh"
+    else
+        echo "{\"ok\":true,\"level\":\"$L\"}"
+    fi
+    ;;
+
+clear-split)
+    rm -f "$CONFDIR/cjk" "$CONFDIR/latin" 2>/dev/null
+    if [ -f "$CONFDIR/current" ]; then
+        sh "$MODDIR/bin/mount.sh"
+    else
+        echo '{"ok":true,"cleared":true}'
+    fi
+    ;;
 restore)  sh "$MODDIR/bin/restore.sh" ;;
 
 # ---------- 删除字体 ----------
@@ -93,12 +199,14 @@ inspect)
     VF=$(is_variable "$F" "$BASE")
     TAGS=$(table_tags "$F" "$BASE")
     NT=$(num_tables "$F" "$BASE")
+    AXES=$(fvar_axes "$F" 2>/dev/null)
+    CAP=$(weight_capability "$F")
 
-    printf '{"ok":true,"ttc":%s,"fontsInTtc":%s,"sfnt":%s,"family":%s,"fullName":%s,"subFamily":%s,"version":%s,"weight":%s,"glyphs":%s,"variable":%s,"numTables":%s,"size":%s,"tables":[%s]}\n' \
+    printf '{"ok":true,"ttc":%s,"fontsInTtc":%s,"sfnt":%s,"family":%s,"fullName":%s,"subFamily":%s,"version":%s,"weight":%s,"glyphs":%s,"variable":%s,"numTables":%s,"size":%s,"axes":%s,"weightCap":%s,"tables":[%s]}\n' \
         "$([ "$NFD" -gt 1 ] && echo true || echo false)" "$NFD" "$(jstr "$VER")" \
         "$(jstr "$FAMILY")" "$(jstr "$FULL")" "$(jstr "$SUB")" "$(jstr "$VSTR")" \
         "$(jstr "$WT")" "$(jstr "$GL")" "$([ "$VF" = "1" ] && echo true || echo false)" \
-        "$NT" "$SIZE" \
+        "$NT" "$SIZE" "$(jstr "$AXES")" "$(jstr "$CAP")" \
         "$(printf '%s' "$TAGS" | tr ' ' '\n' | grep -v '^$' | sed 's/.*/"&"/' | tr '\n' ',' | sed 's/,$//')"
     ;;
 
@@ -155,6 +263,9 @@ set-weight)
 原文件备份为 $(basename "$F").orig")"
     ;;
 
+# ---------- 字体瘦身 ----------
+slim) sh "$MODDIR/bin/slim.sh" "$1" "${2:-safe}" ;;
+
 # ---------- TTC ----------
 ttc-split) sh "$MODDIR/bin/ttc.sh" split "$1" ;;
 ttc-pack)  sh "$MODDIR/bin/ttc.sh" pack "$1" ;;
@@ -163,35 +274,75 @@ ttc-pack)  sh "$MODDIR/bin/ttc.sh" pack "$1" ;;
 update-check)   sh "$MODDIR/bin/update.sh" check ;;
 update-install) sh "$MODDIR/bin/update.sh" install ;;
 
-# ---------- Hook 状态 ----------
-hook-status)
-    TXT=""
-    # LSPosed 配置库是否存在本模块
-    DB=/data/adb/lspd/config/modules_config.db
-    if [ -f "$DB" ]; then
-        if strings "$DB" 2>/dev/null | grep -q "omnifont"; then
-            TXT="LSPosed 已记录 OmniFont Hook 模块"
-        else
-            TXT="LSPosed 未记录（未安装 Hook APK 或未启用）"
-        fi
-    else
-        TXT="未检测到 LSPosed 配置库"
+# ---------- 字体覆盖范围 ----------
+coverage)
+    TXT="系统字体替换覆盖范围
+
+跟随系统字体（大多数）
+· 系统 UI —— 桌面、设置、通知、状态栏
+· 微信 / QQ / 淘宝 / 京东 / 抖音 —— 正文文字
+· 浏览器、输入法、短信
+· 几乎所有用标准 TextView 的应用
+
+不跟随（应用自带字体）
+· 部分游戏 —— 引擎自己渲染文字
+· 定制阅读器 —— 内置排版字体
+· 少数工具类 —— 把字体打包进 APK
+
+原理：前者最终都渲染成 sans-serif family，
+而 sans-serif 已经指向你的字体；后者不读系统
+字体配置，所以换不到。"
+
+    printf '{"ok":true,"text":%s}\n' "$(jstr "$TXT")"
+    ;;
+
+# ---------- 一键诊断 ----------
+diag)
+    R1="OmniFont 诊断报告"
+    R2="时间: $(date '+%Y-%m-%d %H:%M:%S')"
+    R3="版本: $(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1)"
+    ENV=$(sh "$MODDIR/bin/env.sh" json 2>/dev/null)
+    R4="环境: $(printf '%s' "$ENV" | sed 's/[{}"]//g; s/,/  /g')"
+
+    R5="配置: current=$(cat "$CONFDIR/current" 2>/dev/null || echo -) cjk=$(cat "$CONFDIR/cjk" 2>/dev/null || echo -) latin=$(cat "$CONFDIR/latin" 2>/dev/null || echo -) level=$(cat "$CONFDIR/level" 2>/dev/null || echo core)"
+
+    GEN=""
+    if [ -d "$MODDIR/system/fonts" ]; then
+        GEN=$(ls "$MODDIR/system/fonts" 2>/dev/null | tr '\n' ' ')
     fi
-    # Hook APK 是否安装
-    PKG=/data/app/*/com.dsh.omnifont.hook-*/base.apk
-    if ls $PKG >/dev/null 2>&1; then
-        TXT="$TXT
-Hook APK：已安装"
-    else
-        TXT="$TXT
-Hook APK：未安装"
-    fi
-    # 生效日志
-    HLOG=$MODDIR/hook.log
-    if [ -f "$HLOG" ]; then
-        TXT="$TXT
-最近注入：$(tail -3 "$HLOG" 2>/dev/null | tr '\n' ' ')"
-    fi
+    R6="生成槽位($(ls "$MODDIR/system/fonts" 2>/dev/null | wc -l | tr -d ' ')): ${GEN:-无}"
+
+    MN=""
+    for p2 in /system/fonts/MiSansVF.ttf /system/fonts/Roboto-Regular.ttf /system/fonts/RobotoFlex-Regular.ttf /data/system/theme/fonts/Roboto-Regular.ttf; do
+        [ -e "$p2" ] || continue
+        real="$p2"
+        [ -L "$real" ] && real=$(readlink -f "$real" 2>/dev/null)
+        mount 2>/dev/null | grep -q " $real " && MN="$MN$(basename "$p2") "
+    done
+    R7="实际挂载: ${MN:-无}"
+
+    R8="字体库: $(ls "$FONTS" 2>/dev/null | wc -l | tr -d ' ') 个"
+
+    R9="开机标记: $([ -f "$CONFDIR/booting" ] && echo 有 || echo 无)  自动禁用: $([ -f "$CONFDIR/current.disabled" ] && echo 有过 || echo 无)"
+
+    R10="最近日志:"
+    LOGB=$(tail -8 "$LOG" 2>/dev/null)
+    [ -z "$LOGB" ] && LOGB="(空)"
+
+    TXT="$R1
+$R2
+$R3
+$R4
+
+$R5
+$R6
+$R7
+$R8
+$R9
+
+$R10
+$LOGB"
+
     printf '{"ok":true,"text":%s}\n' "$(jstr "$TXT")"
     ;;
 
