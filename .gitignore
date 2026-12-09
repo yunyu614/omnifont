@@ -39,3 +39,9 @@ module/omnifont.log.old
 module/system/fonts/*.ttf
 module/system/fonts/*.otf
 module/system/fonts/*.ttc
+module/config/class-cache.tsv
+module/config/class-cache.key
+module/config/mount-txn
+module/config/standalone-enabled
+module/config/txn/
+module/.staging_*
