@@ -22,6 +22,19 @@ LOG="$MODDIR/omnifont.log"
 STATE="$CONFDIR/boot-state"
 log() { echo "[$(date '+%m-%d %H:%M')] $*" >> "$LOG" 2>/dev/null; }
 
+# 不用 sed -i：部分 Android 的 sed/busybox 不支持就地编辑，改为 awk 重写 + 原子替换
+_set_phase() {
+    ph="$1"
+    [ -f "$STATE" ] || return 0
+    awk -v p="$ph" '
+        BEGIN { done = 0 }
+        /^phase=/ { print "phase=" p; done = 1; next }
+        { print }
+        END { if (!done) print "phase=" p }
+    ' "$STATE" 2>/dev/null > "$STATE.tmp" && mv -f "$STATE.tmp" "$STATE" 2>/dev/null
+    rm -f "$STATE.tmp" 2>/dev/null
+}
+
 _boot_id() {
     cat /proc/sys/kernel/random/boot_id 2>/dev/null || \
     getprop ro.boottime.init 2>/dev/null || \
@@ -79,7 +92,7 @@ case "$1" in
             [ -s /data/system/theme/fonts/Roboto-Regular.ttf ] || ok=0
         fi
         if [ "$ok" = "1" ]; then
-            sed -i 's/^phase=.*/phase=mounted/' "$STATE" 2>/dev/null
+            _set_phase mounted
             log "guard verify ok"
         else
             log "guard verify failed"
@@ -96,7 +109,7 @@ case "$1" in
             i=$((i + 1))
         done
         if [ "$(getprop sys.boot_completed 2>/dev/null)" = "1" ] && _systemui_alive; then
-            sed -i 's/^phase=.*/phase=committed/' "$STATE" 2>/dev/null
+            _set_phase committed
             rm -f "$CONFDIR/booting" 2>/dev/null
             echo "$(date '+%s')" > "$CONFDIR/boot-ok" 2>/dev/null
             log "guard commit ok"

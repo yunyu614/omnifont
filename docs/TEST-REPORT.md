@@ -1,7 +1,7 @@
 # OmniFont v2.1.0 测试报告
 
 构建时间：2026-12-09
-构建产物：`dist/OmniFont-v2.1.0.zip`（52 文件，59 KB，md5 `cbf75af0013ffa46266bfcbb76ae74b3`）
+构建产物：`dist/OmniFont-v2.1.0.zip`（52 文件，59 KB，md5 `f0563102fb4cdc88d50c7df9cea71dff`）
 
 ## 测试环境
 
@@ -9,6 +9,14 @@
 - 无法完成：真机开机测试、SELinux context 验证、SystemUI 实际渲染
 
 **所有"未验证"项已如实标注，无伪造记录。**
+
+## 一键回归
+
+```sh
+sh test/selftest.sh
+```
+
+19 项检查：语法、7 个 JSON 输出、缓存一致性、4 个分类用例、幂等性、adapter 有效性。
 
 ## 已通过
 
@@ -35,6 +43,8 @@
 | 性能 | 扫描缓存 + tsv 通道 | mount-engine 60s+ → 4.5s |
 | 槽位明细 | `omni.sh slots-detail` | 230 槽位，含 role/risk/replace/state，JSON 合法 |
 | WebUI 槽位页 | 分区/用途/状态三组筛选 | JS 语法通过，数据链路对齐 |
+| 自测脚本 | `sh test/selftest.sh` | 19 项全通过 |
+| Android 兼容 | 去除 `sed -i` | boot-guard 改用 awk + 原子替换 |
 
 ## 未验证（真机必测）
 

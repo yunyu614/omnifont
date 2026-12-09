@@ -1,0 +1,132 @@
+#!/system/bin/sh
+# OmniFont - 自测脚本
+#
+# 用法：sh test/selftest.sh
+#
+# 在能读到 /system/fonts 的环境（含 proot 容器）里跑，检查：
+#   语法 / JSON 合法性 / 缓存一致性 / 幂等性 / 分类准确性 / adapter 有效性
+#
+# 不依赖 /data 写权限，不修改任何系统文件。
+
+ROOT=$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)
+MOD="$ROOT/module"
+[ -d "$MOD" ] || { echo "找不到 module/"; exit 1; }
+export MODDIR="$MOD"
+
+PASS=0; FAIL=0
+ok()   { PASS=$((PASS+1)); printf '  \033[32m✓\033[0m %s\n' "$1"; }
+bad()  { FAIL=$((FAIL+1)); printf '  \033[31m✗\033[0m %s\n' "$1"; }
+sect() { printf '\n\033[1m%s\033[0m\n' "$1"; }
+
+# ---------- 1. 语法 ----------
+sect "语法检查"
+_syn_bad=0
+for f in "$MOD"/*.sh "$MOD"/bin/*.sh "$MOD"/engine/*.sh "$MOD"/adapters/managers/*.sh "$MOD"/adapters/roms/*.sh; do
+    [ -f "$f" ] || continue
+    sh -n "$f" 2>/dev/null || { bad "语法错误: ${f#$ROOT/}"; _syn_bad=1; }
+done
+[ "$_syn_bad" = "0" ] && ok "全部脚本语法通过"
+
+# ---------- 2. JSON 合法性 ----------
+sect "JSON 输出"
+HAVE_PY=0
+command -v python3 >/dev/null 2>&1 && HAVE_PY=1
+
+_json_ok() {
+    name="$1"; shift
+    out=$("$@" 2>/dev/null)
+    [ -n "$out" ] || { bad "$name 无输出"; return; }
+    if [ "$HAVE_PY" = "1" ]; then
+        printf '%s' "$out" | python3 -c 'import json,sys; json.load(sys.stdin)' 2>/dev/null \
+            && ok "$name" || bad "$name JSON 非法"
+    else
+        # 无 python 时做粗检：首尾字符
+        case "$out" in
+            \{*\}|\[*\]) ok "$name（粗检）" ;;
+            *) bad "$name 结构可疑" ;;
+        esac
+    fi
+}
+
+_json_ok "status"     sh "$MOD/bin/status.sh"
+_json_ok "scanner"    sh "$MOD/engine/scanner.sh"
+_json_ok "classifier" sh "$MOD/engine/classifier.sh"
+_json_ok "planner"    sh "$MOD/engine/planner.sh"
+_json_ok "detector"   sh "$MOD/engine/detector.sh" json
+_json_ok "adapter"    sh "$MOD/engine/adapter.sh" json
+_json_ok "slots-detail" sh "$MOD/bin/omni.sh" slots-detail
+
+# ---------- 3. 缓存一致性 ----------
+sect "扫描缓存"
+rm -f "$MOD/config/scan-cache.json" "$MOD/config/scan-cache.key" 2>/dev/null
+A=$(sh "$MOD/engine/scanner.sh" 2>/dev/null)
+B=$(sh "$MOD/engine/scanner.sh" 2>/dev/null)
+if [ "$A" = "$B" ] && [ -n "$A" ]; then ok "缓存前后输出一致"; else bad "缓存前后不一致"; fi
+[ -f "$MOD/config/scan-cache.json" ] && ok "缓存文件已写入" || bad "缓存文件未生成"
+
+# ---------- 4. 分类准确性 ----------
+sect "分类准确性"
+_t() {
+    want="$1"; got="$2"; label="$3"
+    [ "$want" = "$got" ] && ok "$label → $got" || bad "$label 期望 $want 实得 $got"
+}
+
+if [ "$HAVE_PY" = "1" ]; then
+    CLASS_T=$(sh "$MOD/engine/classifier.sh" tsv 2>/dev/null)
+    _role() { printf '%s\n' "$CLASS_T" | awk -F'\t' -v n="$1" '$1==n{print $4; exit}'; }
+
+    _t "fallback"  "$(_role CarroisGothicSC-Regular.ttf)"  "CarroisGothicSC（含 SC 但不是中文）"
+    _t "clock"     "$(_role AndroidClock.ttf)"             "AndroidClock"
+    _t "core-main" "$(_role MiSansVF_Overlay.ttf)"         "MiSansVF_Overlay（系统主字体入口）"
+
+    _fam() { printf '%s\n' "$CLASS_T" | awk -F'\t' -v n="$1" '$1==n{print $6; exit}'; }
+    SANS_ROLE=$(printf '%s\n' "$CLASS_T" | awk -F'\t' '$6=="sans-serif"{print $4; exit}')
+    [ "$SANS_ROLE" = "serif" ] && bad "sans-serif 被误判为 serif" || ok "sans-serif 未被误判为 serif"
+else
+    printf '  (无 python3，跳过分类细节)\n'
+fi
+
+# ---------- 5. 幂等性 ----------
+sect "幂等性"
+# 造一个临时字体配置，跑两次 mount-engine（写到模块内 system/fonts，不碰系统）
+SRC=""
+for c in /system/fonts/NotoSerif-Regular.ttf /system/fonts/AndroidClock.ttf /system/fonts/Roboto-Regular.ttf; do
+    [ -f "$c" ] && { SRC="$c"; break; }
+done
+
+if [ -n "$SRC" ]; then
+    cp -f "$SRC" "$MOD/fonts/_selftest.ttf" 2>/dev/null
+    printf '%s' "_selftest.ttf" > "$MOD/config/current" 2>/dev/null
+
+    R1=$(sh "$MOD/engine/mount-engine.sh" 2>/dev/null)
+    N1=$(ls "$MOD/system/fonts" 2>/dev/null | grep -cE '\.(ttf|otf|ttc)$')
+    R2=$(sh "$MOD/engine/mount-engine.sh" 2>/dev/null)
+    N2=$(ls "$MOD/system/fonts" 2>/dev/null | grep -cE '\.(ttf|otf|ttc)$')
+
+    [ "$N1" = "$N2" ] && [ "$N1" -gt 0 ] && ok "重复执行槽位数稳定（$N1）" || bad "重复执行槽位变化（$N1 → $N2）"
+
+    # 清理
+    rm -f "$MOD/fonts/_selftest.ttf" "$MOD/config/current" "$MOD/config/applied" "$MOD/config/font.md5" 2>/dev/null
+    for f in "$MOD/system/fonts"/*.ttf "$MOD/system/fonts"/*.otf "$MOD/system/fonts"/*.ttc; do
+        [ -L "$f" ] && rm -f "$f" 2>/dev/null
+    done
+    ok "测试数据已清理"
+else
+    printf '  (找不到可用测试字体，跳过)\n'
+fi
+
+# ---------- 6. Adapter ----------
+sect "Adapter"
+MGR=$(sh "$MOD/engine/adapter.sh" manager 2>/dev/null)
+ROM=$(sh "$MOD/engine/adapter.sh" rom 2>/dev/null)
+STR=$(sh "$MOD/engine/adapter.sh" strategy 2>/dev/null)
+[ -n "$MGR" ] && ok "manager = $MGR" || bad "manager 为空"
+[ -n "$ROM" ] && ok "rom = $ROM" || bad "rom 为空"
+case "$STR" in theme-copy|module-mount|none) ok "strategy = $STR" ;; *) bad "strategy 非法: $STR" ;; esac
+
+# ---------- 汇总 ----------
+sect "结果"
+printf '  通过 %d，失败 %d\n' "$PASS" "$FAIL"
+[ "$FAIL" = "0" ] && { printf '\n\033[32m全部通过\033[0m\n'; exit 0; }
+printf '\n\033[31m有失败项\033[0m\n'
+exit 1

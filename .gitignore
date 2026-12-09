@@ -28,3 +28,14 @@ module/backup/*
 .DS_Store
 Thumbs.db
 *.swp
+
+# 运行时缓存
+module/config/scan-cache.json
+module/config/scan-cache.key
+module/config/boot-state
+module/config/webview-orig
+module/omnifont.log
+module/omnifont.log.old
+module/system/fonts/*.ttf
+module/system/fonts/*.otf
+module/system/fonts/*.ttc
