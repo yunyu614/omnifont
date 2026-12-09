@@ -40,11 +40,17 @@ _backup_once() {
 
     # 权限与 SELinux 上下文
     {
-        echo "target_exists=$( [ -f "$TARGET" ] && echo 1 || echo 0 )"
-        [ -f "$TARGET" ] && echo "target_perm=$(stat -c '%a %U:%G' "$TARGET" 2>/dev/null)"
-        [ -f "$TARGET" ] && echo "target_context=$(ls -Z "$TARGET" 2>/dev/null | awk '{print $1}')"
+        echo "target_type=$( [ -L "$TARGET" ] && echo link || { [ -f "$TARGET" ] && echo file || echo none; } )"
+        echo "target_perm=$(stat -c '%a' "$TARGET" 2>/dev/null || echo '')"
+        echo "target_uid=$(stat -c '%u' "$TARGET" 2>/dev/null || echo '')"
+        echo "target_gid=$(stat -c '%g' "$TARGET" 2>/dev/null || echo '')"
+        echo "target_context=$(ls -Z "$TARGET" 2>/dev/null | awk '{print $1}')"
+        echo "target_sha256=$(sha256sum "$TARGET" 2>/dev/null | cut -d' ' -f1)"
+        echo "target_link=$(readlink "$TARGET" 2>/dev/null)"
         echo "webview_type=$( [ -L "$WEBVIEW" ] && echo link || { [ -f "$WEBVIEW" ] && echo file || echo none; } )"
+        echo "webview_link=$(readlink "$WEBVIEW" 2>/dev/null)"
         echo "created_by=omnifont"
+        echo "version=$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1)"
         echo "time=$(date '+%Y-%m-%d %H:%M:%S')"
     } > "$BACKUP/meta.txt" 2>/dev/null
 
@@ -96,12 +102,40 @@ _verify() {
 }
 
 _rollback() {
-    # 1. 恢复原始主题字体文件（有备份才恢复；没备份说明本来就没有，删掉我们创建的）
-    if [ -f "$BACKUP/Roboto-Regular.ttf" ]; then
-        cp -f "$BACKUP/Roboto-Regular.ttf" "$TARGET" 2>/dev/null
-    else
-        rm -f "$TARGET" 2>/dev/null
-    fi
+    restored="none"; problems=""
+    # 1. 恢复原始主题字体（按类型恢复）
+    ttype=""
+    [ -f "$BACKUP/meta.txt" ] && ttype=$(sed -n 's/^target_type=//p' "$BACKUP/meta.txt" 2>/dev/null)
+    case "$ttype" in
+        file)
+            if [ -f "$BACKUP/Roboto-Regular.ttf" ]; then
+                cp -f "$BACKUP/Roboto-Regular.ttf" "$TARGET" 2>/dev/null && restored="file" || problems="$problems restore-file-failed;"
+                # 还原权限/属主
+                p=$(sed -n 's/^target_perm=//p' "$BACKUP/meta.txt" 2>/dev/null)
+                u=$(sed -n 's/^target_uid=//p' "$BACKUP/meta.txt" 2>/dev/null)
+                g=$(sed -n 's/^target_gid=//p' "$BACKUP/meta.txt" 2>/dev/null)
+                [ -n "$p" ] && chmod "$p" "$TARGET" 2>/dev/null
+                [ -n "$u" ] && [ -n "$g" ] && chown "$u:$g" "$TARGET" 2>/dev/null
+                # context 尽力还原（失败明确报告）
+                c=$(sed -n 's/^target_context=//p' "$BACKUP/meta.txt" 2>/dev/null)
+                if [ -n "$c" ] && command -v chcon >/dev/null 2>&1; then
+                    chcon "$c" "$TARGET" 2>/dev/null || problems="$problems context-restore-failed;"
+                fi
+            else
+                problems="$problems backup-missing;"
+            fi
+            ;;
+        link)
+            lk=$(sed -n 's/^target_link=//p' "$BACKUP/meta.txt" 2>/dev/null)
+            rm -f "$TARGET" 2>/dev/null
+            [ -n "$lk" ] && ln -sf "$lk" "$TARGET" 2>/dev/null && restored="link"
+            ;;
+        *)
+            # 原本不存在 → 删掉我们创建的
+            rm -f "$TARGET" 2>/dev/null
+            restored="absent"
+            ;;
+    esac
     rm -f "$TARGET.tmp" 2>/dev/null
 
     # 2. 恢复 webview：优先用备份的原始指向
@@ -117,15 +151,27 @@ _rollback() {
     if [ -n "$orig" ]; then
         rm -f "$WEBVIEW" 2>/dev/null
         ln -sf "$orig" "$WEBVIEW" 2>/dev/null
-        printf '{"ok":true,"backend":"theme_copy","restored":"%s"}\n' "$orig"
+        printf '{"ok":true,"backend":"theme_copy","restored":"%s","problems":"%s"}\n' "$orig" "$problems"
     else
-        printf '{"ok":true,"backend":"theme_copy","restored":"none","note":"无原始备份，仅移除本模块创建的链接"}\n'
+        printf '{"ok":true,"backend":"theme_copy","restored":"%s","problems":"%s","note":"无原始链接备份"}\n' "$restored" "$problems"
     fi
 }
 
+_backup_status() {
+    if [ ! -f "$BACKUP/meta.txt" ]; then
+        echo '{"ok":true,"hasBackup":false}'
+        return 0
+    fi
+    ttype=$(sed -n 's/^target_type=//p' "$BACKUP/meta.txt" 2>/dev/null)
+    hasfile=0; [ -f "$BACKUP/Roboto-Regular.ttf" ] && hasfile=1
+    printf '{"ok":true,"hasBackup":true,"targetType":"%s","hasFile":%s,"dir":"%s"}\n' \
+        "${ttype:-unknown}" "$hasfile" "$BACKUP"
+}
+
 case "$1" in
-    apply)    _apply "$2" ;;
-    verify)   _verify ;;
-    rollback) _rollback ;;
-    *)        echo "用法: theme_copy.sh apply <font>|verify|rollback" ;;
+    apply)          _apply "$2" ;;
+    verify)         _verify ;;
+    rollback)       _rollback ;;
+    backup-status)  _backup_status ;;
+    *)        echo "用法: theme_copy.sh apply <font>|verify|rollback|backup-status" ;;
 esac

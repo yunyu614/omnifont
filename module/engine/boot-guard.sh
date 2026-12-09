@@ -62,7 +62,8 @@ _rollback() {
         [ -n "$ORIG" ] && { rm -f /data/system/fonts/theme_webview/Roboto-Regular.ttf 2>/dev/null; \
                             ln -sf "$ORIG" /data/system/fonts/theme_webview/Roboto-Regular.ttf 2>/dev/null; }
     fi
-    rm -f /data/system/theme/fonts/Roboto-Regular.ttf 2>/dev/null
+    # 统一走 theme_copy 的恢复接口，不再自己硬删主题字体
+    sh "$MODDIR/mount/backend/theme_copy.sh" rollback 2>/dev/null >/dev/null
     [ -f "$CONFDIR/current" ] && mv -f "$CONFDIR/current" "$CONFDIR/current.disabled" 2>/dev/null
     rm -f "$CONFDIR/cjk" "$CONFDIR/latin" "$CONFDIR/booting" "$CONFDIR/applied" "$CONFDIR/font.md5" 2>/dev/null
     rm -f "$STATE" 2>/dev/null
