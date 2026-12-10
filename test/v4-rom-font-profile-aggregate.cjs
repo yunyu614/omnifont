@@ -17,7 +17,7 @@ assert.equal(result.conflicts.duplicateFamilies.length,1);
 assert.equal(result.conflicts.aliasConflicts.length,1);
 assert.equal(result.conflicts.fontCandidates.length,1);
 assert.equal(result.reports[0].families[0].fonts[0].inventory.status,'multiple-candidates');
-assert.ok(result.reports[1].warnings.includes('OEM_CUSTOMIZATION_SEMANTICS_UNRESOLVED'));
+assert.ok(result.reports[1].warnings.includes('CUSTOMIZATION_SOURCE_ROOT_MISMATCH_OR_UNSUPPORTED'));
 assert.equal(agg.inspectFontFile('../Roboto.ttf',inventory).status,'rejected-unsafe-path');
 assert.equal(agg.inspectFontFile('/system/fonts/Roboto.ttf',inventory).status,'rejected-unsafe-path');
 assert.equal(agg.inspectFontFile('missing.ttf',inventory).status,'not-in-inventory');
