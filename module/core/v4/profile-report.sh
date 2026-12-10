@@ -67,9 +67,9 @@ ofv4_font_inventory_json() {
             size=0
             if [ -f "$file" ]; then
                 if command -v stat >/dev/null 2>&1; then
-                    size=$(stat -c '%s' "$file" 2>/dev/null)
+                    size=$(stat -L -c '%s' "$file" 2>/dev/null)
                 elif command -v toybox >/dev/null 2>&1; then
-                    size=$(toybox stat -c '%s' "$file" 2>/dev/null)
+                    size=$(toybox stat -L -c '%s' "$file" 2>/dev/null)
                 fi
                 case "$size" in ''|*[!0-9]*) size=0 ;; esac
             fi
