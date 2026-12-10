@@ -53,6 +53,8 @@ jobs:
           sh test/v4-profile-report.sh
           sh -n test/v4-profile-inspect.sh
           sh test/v4-profile-inspect.sh
+          sh -n test/runtime-profile-command.sh
+          sh test/runtime-profile-command.sh
       - name: Check unified Root manager detection
         run: |
           sh -n module/core/v4/manager-detect.sh
