@@ -2,7 +2,7 @@ name: OmniFont CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, refactor/v4-architecture]
   pull_request:
     branches: [main]
   workflow_dispatch:
