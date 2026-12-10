@@ -31,7 +31,7 @@ OmniFont Xiaomi Edition 面向小米与 Redmi 设备。项目不再以跨 ROM �
 - K100PM 实验性覆盖：明确确认后才会通过 systemless overlay 替换默认 Latin、zh fallback 和中文 TTC face 2/3；保留 face 0/1，支持恢复。
 - 事务安全：操作锁、备份、回滚、开机守卫和诊断日志。
 - WebUI：字体库、槽位、工具、设置、小米 Profile 和覆盖候选诊断。
-- 开机探针：默认关闭；用户显式启用后才在启动阶段采集有限的 FontManagerService 摘要。
+- 开机探针：默认关闭；用户显式启用后才在启动阶段采集有限的 FontManagerService 摘要，并比对实验性覆盖的三个目标文件指纹，帮助确认挂载是否真正生效。
 
 ## Root 管理器兼容策略
 
