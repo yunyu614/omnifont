@@ -48,24 +48,49 @@
     const doc = parseXml(xml);
     if (doc.name !== 'familyset') error('FONT_CONFIG_ROOT', 'Expected Android familyset root');
     const families = [], aliases = [];
-    function walk(node, path) {
-      if (node.name === 'family') {
-        const fonts = children(node, 'font').map(f => ({
-          file: (f.text || '').trim(), weight: f.attrs.weight === undefined ? 400 : Number(f.attrs.weight),
-          style: f.attrs.style || 'normal', postScriptName: f.attrs.postScriptName || null,
-          supportedAxes: f.attrs.supportedAxes || null
-        }));
-        const validFonts = fonts.filter(f => f.file && Number.isInteger(f.weight) && f.weight >= 1 && f.weight <= 1000 && ['normal', 'italic'].includes(f.style));
-        families.push({ name: node.attrs.name || null, lang: node.attrs.lang || null, variant: node.attrs.variant || null, fallbackFor: node.attrs['fallbackFor'] || null, customizationType: node.attrs.customizationType || null, fonts: validFonts, sourcePath: path });
-      }
-      if (node.name === 'alias') aliases.push({ name: node.attrs.name || null, to: node.attrs.to || null, weight: node.attrs.weight === undefined ? null : Number(node.attrs.weight) });
-      node.children.forEach((child, index) => walk(child, path + '/' + child.name + '[' + index + ']'));
+    function readFamily(node, path) {
+        const fonts = children(node, 'font').map(f => {
+          const axes = children(f, 'axis').map(axis => ({
+            tag: axis.attrs.tag || null,
+            styleValue: axis.attrs.stylevalue === undefined ? null : Number(axis.attrs.stylevalue)
+          }));
+          const validAxes = axes.filter(axis => typeof axis.tag === 'string' && /^[\\x20-\\x7e]{4}$/.test(axis.tag) && Number.isFinite(axis.styleValue));
+          return {
+            file: (f.text || '').trim(),
+            index: f.attrs.index === undefined ? 0 : Number(f.attrs.index),
+            weight: f.attrs.weight === undefined ? 400 : Number(f.attrs.weight),
+            style: f.attrs.style || 'normal',
+            postScriptName: f.attrs.postScriptName || null,
+            fallbackFor: f.attrs.fallbackFor || null,
+            axes: validAxes,
+            invalidAxisCount: axes.length - validAxes.length,
+            supportedAxes: f.attrs.supportedAxes || null
+          };
+        });
+        const validFonts = fonts.filter(f => f.file && Number.isInteger(f.index) && f.index >= 0 &&
+          Number.isInteger(f.weight) && f.weight >= 1 && f.weight <= 1000 &&
+          ['normal', 'italic'].includes(f.style));
+        families.push({
+          name: node.attrs.name || null, lang: node.attrs.lang || null,
+          variant: node.attrs.variant || null,
+          legacyFamilyFallbackFor: node.attrs.fallbackFor || null,
+          customizationType: node.attrs.customizationType || null,
+          fonts: validFonts, sourcePath: path
+        });
     }
-    walk(doc, '/familyset');
+    doc.children.forEach((node, index) => {
+      const path = '/familyset/' + node.name + '[' + index + ']';
+      if (node.name === 'family') readFamily(node, path);
+      else if (node.name === 'alias') aliases.push({
+        name: node.attrs.name || null, to: node.attrs.to || null,
+        weight: node.attrs.weight === undefined ? 400 : Number(node.attrs.weight)
+      });
+    });
     const familyDefinitions = Object.create(null), aliasDefinitions = Object.create(null);
     families.forEach((family, index) => {
       family.documentOrder = index;
-      family.role = family.fallbackFor ? 'fallback' : 'named-family';
+      family.role = family.name ? 'named-family' : 'unnamed-family';
+      if (family.legacyFamilyFallbackFor) family.legacyFamilyFallbackForWarning = 'nonstandard-family-level-fallbackFor';
       if (family.name) (familyDefinitions[family.name] || (familyDefinitions[family.name] = [])).push(index);
     });
     aliases.forEach((alias, index) => {
@@ -93,14 +118,24 @@
     });
     const duplicateFamilyNames = Object.keys(familyDefinitions).filter(name => familyDefinitions[name].length > 1);
     const duplicateAliasNames = Object.keys(aliasDefinitions).filter(name => aliasDefinitions[name].length > 1);
-    const fallbackGroups = families.reduce((groups, family, index) => {
-      if (!family.fallbackFor) return groups;
-      (groups[family.fallbackFor] || (groups[family.fallbackFor] = [])).push(index);
-      return groups;
-    }, Object.create(null));
+    const fallbackGroups = Object.create(null);
+    families.forEach((family, familyIndex) => family.fonts.forEach((font, fontIndex) => {
+      if (!font.fallbackFor) return;
+      (fallbackGroups[font.fallbackFor] || (fallbackGroups[font.fallbackFor] = [])).push({
+        familyIndex, fontIndex, familyName: family.name, file: font.file
+      });
+    }));
     const report = { source: source || 'unknown', familyCount: families.length, aliasCount: aliases.length, fontEntryCount: families.reduce((n, f) => n + f.fonts.length, 0), warnings: [], families, aliases };
     if (!families.length) report.warnings.push('NO_FAMILIES_FOUND');
-    families.forEach(f => { if (f.customizationType) report.warnings.push('OEM_CUSTOMIZATION_SEMANTICS_UNRESOLVED:' + f.customizationType); if (!f.name) report.warnings.push('FAMILY_WITHOUT_NAME'); if (!f.fonts.length) report.warnings.push('FAMILY_WITHOUT_VALID_FONT:' + (f.name || 'unnamed')); });
+    families.forEach(f => {
+      if (f.customizationType) report.warnings.push('OEM_CUSTOMIZATION_SEMANTICS_UNRESOLVED:' + f.customizationType);
+      if (f.legacyFamilyFallbackFor) report.warnings.push('NONSTANDARD_FAMILY_FALLBACK_FOR_ATTRIBUTE:' + f.legacyFamilyFallbackFor);
+      if (!f.name) report.warnings.push('FAMILY_WITHOUT_NAME');
+      if (!f.fonts.length) report.warnings.push('FAMILY_WITHOUT_VALID_FONT:' + (f.name || 'unnamed'));
+      f.fonts.forEach(font => {
+        if (font.invalidAxisCount) report.warnings.push('INVALID_FONT_AXIS_ENTRY:' + (font.file || 'unnamed'));
+      });
+    });
     aliases.forEach((a, index) => {
       if (!a.name || !a.to) report.warnings.push('INCOMPLETE_ALIAS');
       if (a.weight !== null && (!Number.isInteger(a.weight) || a.weight < 1 || a.weight > 1000)) report.warnings.push('INVALID_ALIAS_WEIGHT:' + (a.name || index));
@@ -126,5 +161,5 @@
     };
     return { ok: true, format: 'android-font-familyset', report };
   }
-  return { parse, version: '0.2.0', limitations: ['Strict XML subset; unsupported declarations and custom entities are rejected', 'Family, font, alias, fallback and language/variant structure is extracted without asserting runtime Typeface selection', 'No font file is opened and no system configuration is modified', 'Android XML inheritance and OEM-specific extensions are not interpreted'] };
+  return { parse, version: '0.3.0', limitations: ['Strict XML subset; unsupported declarations and custom entities are rejected', 'Family, font-level fallback, variation-axis, alias and language/variant structure is extracted without asserting runtime Typeface selection', 'No font file is opened and no system configuration is modified', 'Android XML inheritance and OEM-specific extensions are not interpreted'] };
 });
