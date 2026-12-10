@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const parser = require('../module/webroot/v4/font-parser.js');
 
 function makeFace(start) {
-  const b = new ArrayBuffer(start + 44);
+  const b = new ArrayBuffer(start + 48);
   const v = new DataView(b);
   v.setUint32(start, 0x00010000);
   v.setUint16(start + 4, 1);
@@ -19,7 +19,7 @@ assert.equal(result.format, 'SFNT');
 assert.equal(result.faces[0].unitsPerEm, 2048);
 assert.equal(result.faces[0].family, 'Unknown family');
 
-const ttc = new ArrayBuffer(60);
+const ttc = new ArrayBuffer(64);
 const tv = new DataView(ttc);
 tv.setUint32(0, 0x74746366); // ttcf
 tv.setUint32(4, 0x00010000);
