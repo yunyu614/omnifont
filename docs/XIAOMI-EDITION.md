@@ -22,12 +22,18 @@ The profile records:
 - available font directories;
 - bounded `cmd font dump` output, status, byte count and checksum.
 
-The planner intentionally returns `writable:false`. It does not convert a
-runtime path list into a blind replacement list. A writable backend must prove
-font cmap coverage, weight/slant compatibility, TTC face index preservation,
-shared-file references, mount visibility at boot, SELinux behavior and a
-tested rollback path for the exact device/ROM profile.
-
+The advisory planner intentionally returns `writable:false`. The separate
+experimental apply command accepts only the K100PM / songyuan / HyperOS / SDK 37
+profile and the exact runtime paths observed in the supplied profile. It checks
+Latin/CJK cmap thresholds, validates the original four-face NotoSansCJK
+collection, extracts and preserves Japanese/Korean faces 0/1, replaces only
+Chinese faces 2/3 with the same selected CJK source, then writes three files
+through the existing systemless transaction backend. This does not preserve the
+original SC/TC-specific glyph-outline differences; cmap thresholds are coarse
+filters, not proof of complete character coverage. KSU-family managers must
+also expose the target mountpoint and metadata-confirmed provider state. The
+command is opt-in, requires reboot, and includes a restore action. It remains
+unverified on the actual phone until the user tests it.
 ## Why this is strict
 
 A static `fonts.xml` file may differ from the FontManagerService runtime dump.
@@ -42,9 +48,12 @@ in the process namespace used by system services.
 - `sh module/core/xiaomi/profile.sh detect`
 - `sh module/core/xiaomi/profile.sh report`
 - `sh module/core/xiaomi/profile.sh plan`
+- `sh module/core/xiaomi/apply.sh apply`
+- `sh module/core/xiaomi/apply.sh restore`
 
-The report and plan are read-only. Share the profile JSON only after reviewing
-device identifiers and build fingerprint for privacy.
+The profile and plan are read-only. Apply/restore are explicit write
+operations routed through the module operation lock. Share the profile JSON
+only after reviewing device identifiers and build fingerprint for privacy.
 
 ## Validation matrix
 
@@ -61,7 +70,9 @@ device identifiers and build fingerprint for privacy.
 | Actual Typeface and glyph rendering | Requires device testing |
 | Recovery and uninstall | Existing mechanisms retained; Xiaomi backend audit required |
 
-## K100PM experimental runtime map\n\nThe supplied K100PM profile reports `sans-serif` → `/system/fonts/Roboto-Regular.ttf`, generic `zh` → `/system/fonts/MiSansL3.otf`, `zh-Hans` → `/system/fonts/NotoSansCJK-Regular.ttc` face 2, `zh-Hant,zh-Bopo` → the same TTC face 3, Japanese → face 0, and Korean → face 1. The experimental builder keeps face 0/1 from the original collection and inserts the selected CJK source into face 2/3. It does not replace NotoSerifCJK, emoji, symbols, or other language fallback families. This is a targeted first test, not universal system-font coverage.\n\n## Release gate
+## K100PM experimental runtime map
+
+The supplied K100PM profile reports `sans-serif` → `/system/fonts/Roboto-Regular.ttf`, generic `zh` → `/system/fonts/MiSansL3.otf`, `zh-Hans` → `/system/fonts/NotoSansCJK-Regular.ttc` face 2, `zh-Hant,zh-Bopo` → the same TTC face 3, Japanese → face 0, and Korean → face 1. The experimental builder keeps face 0/1 from the original collection and inserts the selected CJK source into face 2/3. It does not replace NotoSerifCJK, emoji, symbols, or other language fallback families. This is a targeted first test, not universal system-font coverage.\n\n## Release gate
 
 Do not mark a backend or manager as fully supported until install, apply,
 reboot persistence, SystemUI stability, language fallback, rollback and
@@ -70,4 +81,4 @@ uninstall have been tested on a real Xiaomi device with that manager.
 
 ## CI note
 
-The Xiaomi Edition profile and planner are included in the standard CI syntax and safety checks. Passing those checks confirms shell/package structure only; it does not certify a writable system-font backend or real-device rendering.
+The Xiaomi Edition profile, runtime mapper, guarded overlay, TTC face preservation, and transaction safety checks are included in standard CI. Passing those checks confirms shell/package structure only; it does not certify a writable system-font backend or real-device rendering.
