@@ -28,6 +28,10 @@ _known_part() {
     esac
     return 1
 }
+_safe_leaf() {
+    case "$1" in ''|.|..|*/*) return 1 ;; esac
+    return 0
+}
 
 # 计划里 slot 是否存在于第一列（精确匹配，不做模糊 grep）
 _plan_has_slot() {
@@ -96,6 +100,7 @@ _apply() {
     : > "$stage/.plan" 2>/dev/null
     while IFS='	' read -r slot src part; do
         [ -n "$slot" ] && [ -n "$src" ] || continue
+        _safe_leaf "$slot" && _safe_leaf "$src" || { skip=$((skip + 1)); continue; }
         _known_part "$part" || part="system"
         if [ ! -f "$FONTS/$src" ]; then
             skip=$((skip + 1))
@@ -265,6 +270,9 @@ _verify() {
         [ "$in_body" = "1" ] || continue
         [ -n "$p" ] && [ -n "$s" ] || continue
         total=$((total + 1))
+        if ! _known_part "$p" || ! _safe_leaf "$s"; then
+            bad=$((bad + 1)); badlist="$badlist invalid:$p/$s"; continue
+        fi
         f="$MODDIR/$p/fonts/$s"
         # 两种合法形态：
         #   1) 软链 → $MODDIR/fonts/<font>（常规槽位）
@@ -306,6 +314,7 @@ _rollback() {
             [ "$p" = "---" ] && { in_body=1; continue; }
             [ "$in_body" = "1" ] || continue
             [ -n "$p" ] && [ -n "$s" ] || continue
+            _known_part "$p" && _safe_leaf "$s" || continue
             f="$MODDIR/$p/fonts/$s"
             [ -L "$f" ] && rm -f "$f" 2>/dev/null && n=$((n + 1))
         done < "$TXN"
