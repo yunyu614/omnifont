@@ -2,6 +2,7 @@
 set -eu
 ROOT=${0%/*}/..
 . "$ROOT/module/core/v4/profile-inspect.sh"
+getprop() { printf 'fixture'; }
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT HUP INT TERM
 cat > "$tmp" <<'EOF'
