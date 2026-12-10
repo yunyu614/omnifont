@@ -34,7 +34,7 @@ original SC/TC-specific glyph-outline differences; cmap thresholds are coarse
 filters, not proof of complete character coverage. KSU-family managers must
 also expose the target mountpoint and metadata-confirmed provider state. The
 command is opt-in, requires reboot, and includes a restore action. It remains
-unverified on the actual phone until the user tests it.
+unverified on the actual phone until the user tests it. The apply transaction persists checksums for its three overlay files; the opt-in boot probe compares those checksums with the active /system/fonts files at post-mount, service-commit and boot-completed stages, recording match/mismatch/missing evidence.
 ## Why this is strict
 
 A static `fonts.xml` file may differ from the FontManagerService runtime dump.
