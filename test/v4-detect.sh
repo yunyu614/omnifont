@@ -46,6 +46,18 @@ ofv4_detect_manager
 mkdir -p "$tmp/magisk"
 ofv4_detect_manager
 [ "$OFV4_MANAGER" = ambiguous ]
+rm -rf "$tmp/ksu" "$tmp/magisk"
+mkdir -p "$tmp/ksunext"
+ofv4_detect_manager
+[ "$OFV4_MANAGER" = kernelsu ]
+rm -rf "$tmp/ksunext"
+: > "$tmp/sukisu"
+ofv4_detect_manager
+[ "$OFV4_MANAGER" = kernelsu ]
+rm -f "$tmp/sukisu"
+mkdir -p "$tmp/apatch"
+ofv4_detect_manager
+[ "$OFV4_MANAGER" = apatch ]
 
 # Exercise each ROM family without depending on the CI host.
 for pair in hyperos:hyperos miui:miui coloros:coloros originos:originos oneui:oneui emui:emui magicui:magicui; do
