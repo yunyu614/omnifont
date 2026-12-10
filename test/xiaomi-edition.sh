@@ -6,6 +6,12 @@ FIXTURE="$ROOT/test/fixtures/xiaomi/k100pm-runtime-font-dump.txt"
 [ -f "$PROFILE" ] && [ -f "$FIXTURE" ]
 sh -n "$PROFILE"
 sh -n "$ROOT/module/core/xiaomi/plan.sh"
+sh -n "$ROOT/module/core/xiaomi/apply.sh"
+grep -q "Roboto-Regular.ttf" "$ROOT/module/core/xiaomi/apply.sh"
+grep -q "MiSansL3.otf" "$ROOT/module/core/xiaomi/apply.sh"
+grep -q "preserved_japanese_korean_faces=0,1" "$ROOT/module/core/xiaomi/apply.sh"
+grep -q "replaced_chinese_faces=2,3" "$ROOT/module/core/xiaomi/apply.sh"
+grep -q "DEVICE_PROFILE_NOT_VALIDATED" "$ROOT/module/core/xiaomi/apply.sh"
 grep -q 'writable.*false' "$PROFILE"
 grep -q 'TTC face index' "$ROOT/docs/XIAOMI-EDITION.md"
 
