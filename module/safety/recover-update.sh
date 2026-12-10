@@ -31,6 +31,13 @@ for f in "$BK"/*.sh; do
     cp -p "$f" "$MODDIR/$(basename "$f")" 2>/dev/null || FAIL=1
 done
 
+if [ -f "$BK/safety/recover-update.sh" ]; then
+    cp -p "$BK/safety/recover-update.sh" "$MODDIR/safety/recover-update.sh.tmp" 2>/dev/null &&
+        mv -f "$MODDIR/safety/recover-update.sh.tmp" "$MODDIR/safety/recover-update.sh" 2>/dev/null || FAIL=1
+elif [ -f "$BK/.no-recover-update" ]; then
+    rm -f "$MODDIR/safety/recover-update.sh" 2>/dev/null
+fi
+
 for f in module.prop post-fs-data.sh service.sh uninstall.sh; do
     [ -s "$MODDIR/$f" ] || { log "恢复复核缺少 $f"; FAIL=1; }
 done
