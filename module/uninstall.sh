@@ -26,8 +26,11 @@ BACKUP="$MODDIR/backup/theme-orig"
 # ---- 1. 仅在存在原始备份清单时恢复主题文件 ----
 # 没有 meta.txt 不能推断原文件不存在；保留系统现状，避免卸载时误删。
 if [ -f "$BACKUP/meta.txt" ]; then
-    MODDIR="$MODDIR" sh "$MODDIR/mount/backend/theme_copy.sh" rollback >/dev/null 2>&1
-    log "已调用主题字体后端恢复接口"
+    RESTORE_RESULT=$(MODDIR="$MODDIR" sh "$MODDIR/mount/backend/theme_copy.sh" rollback 2>&1)
+    case "$RESTORE_RESULT" in
+        *'"ok":true'*) log "主题字体恢复已确认: $RESTORE_RESULT" ;;
+        *) log "警告：主题字体恢复未确认成功: $RESTORE_RESULT" ;;
+    esac
 else
     log "无主题备份元数据，跳过系统主题文件与 WebView 链修改"
 fi
