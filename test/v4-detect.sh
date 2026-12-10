@@ -14,6 +14,9 @@ getprop() {
         ro.build.version.oneui) [ "$MOCK_ROM" = oneui ] && printf '8.0' ;;
         ro.build.version.emui) [ "$MOCK_ROM" = emui ] && printf '14' ;;
         ro.build.version.magic) [ "$MOCK_ROM" = magicui ] && printf '9' ;;
+        ro.miui.ui.version.code) [ "$MOCK_ROM" = miui ] && printf '816' ;;
+        ro.product.mod_device) printf 'test_global' ;;
+        ro.build.version.incremental) printf 'test-build' ;;
         ro.build.version.sdk) printf '35' ;;
         ro.build.version.release) printf '15' ;;
         ro.build.fingerprint) printf 'test/device/fingerprint' ;;
@@ -54,5 +57,12 @@ for pair in hyperos:hyperos miui:miui coloros:coloros originos:originos oneui:on
         exit 1
     }
 done
+[ "$OFV4_ROM_CONFIDENCE" = low ]
+MOCK_ROM=both
+getprop() { case "$1" in ro.mi.os.version.name) printf 'OS-test' ;; ro.miui.ui.version.name) printf 'V816' ;; ro.build.version.sdk) printf '35' ;; *) printf '' ;; esac; }
+ofv4_detect_rom
+[ "$OFV4_ROM" = ambiguous ]
+[ "$OFV4_ROM_CONFIDENCE" = conflict ]
+[ "$OFV4_ROM_CONFLICT" = true ]
 [ "$OFV4_ANDROID_SDK" = 35 ]
 printf 'v4 detection tests: PASS\n'
