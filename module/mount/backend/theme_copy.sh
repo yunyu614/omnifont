@@ -17,47 +17,111 @@ FONTS="$MODDIR/fonts"
 CONFDIR="$MODDIR/config"
 . "$MODDIR/bin/lib-sfnt.sh" 2>/dev/null
 
-BACKUP="$MODDIR/backup/theme-orig"
-THEME_DIR=/data/system/theme/fonts
-TARGET="$THEME_DIR/Roboto-Regular.ttf"
-WEBVIEW=/data/system/fonts/theme_webview/Roboto-Regular.ttf
+BACKUP=${OMNI_THEME_BACKUP:-$MODDIR/backup/theme-orig}
+THEME_DIR=${OMNI_THEME_DIR:-/data/system/theme/fonts}
+TARGET=${OMNI_THEME_TARGET:-$THEME_DIR/Roboto-Regular.ttf}
+WEBVIEW=${OMNI_THEME_WEBVIEW:-/data/system/fonts/theme_webview/Roboto-Regular.ttf}
+
+_hash_file() {
+    [ -f "$1" ] || return 1
+    command -v sha256sum >/dev/null 2>&1 || return 1
+    h=$(sha256sum "$1" 2>/dev/null | awk 'NR==1 {print $1}')
+    [ "${#h}" -eq 64 ] || return 1
+    printf '%s' "$h"
+}
+
+_backup_valid() {
+    [ -f "$BACKUP/meta.txt" ] || return 1
+    t=$(sed -n 's/^target_type=//p' "$BACKUP/meta.txt" | head -1)
+    w=$(sed -n 's/^webview_type=//p' "$BACKUP/meta.txt" | head -1)
+    case "$t" in
+        file)
+            [ -f "$BACKUP/Roboto-Regular.ttf" ] || return 1
+            expected=$(sed -n 's/^target_sha256=//p' "$BACKUP/meta.txt" | head -1)
+            actual=$(_hash_file "$BACKUP/Roboto-Regular.ttf") || return 1
+            [ -n "$expected" ] && [ "$actual" = "$expected" ] || return 1 ;;
+        link)
+            [ -s "$BACKUP/target-link.txt" ] || return 1 ;;
+        none) ;;
+        *) return 1 ;;
+    esac
+    case "$w" in
+        file)
+            [ -f "$BACKUP/webview-file.bak" ] || return 1
+            expected=$(sed -n 's/^webview_sha256=//p' "$BACKUP/meta.txt" | head -1)
+            actual=$(_hash_file "$BACKUP/webview-file.bak") || return 1
+            [ -n "$expected" ] && [ "$actual" = "$expected" ] || return 1 ;;
+        link) [ -s "$BACKUP/webview-link.txt" ] || return 1 ;;
+        none) ;;
+        *) return 1 ;;
+    esac
+    return 0
+}
 
 _backup_once() {
-    # 只在第一次修改前备份；备份失败则拒绝修改（fail-closed）
-    [ -f "$BACKUP/meta.txt" ] && return 0
-    mkdir -p "$BACKUP" 2>/dev/null || return 1
-
-    # 原始主题字体文件
-    if [ -f "$TARGET" ]; then
-        cp -f "$TARGET" "$BACKUP/Roboto-Regular.ttf" 2>/dev/null || return 1
+    # 已有备份必须通过完整性校验；损坏备份绝不继续覆盖。
+    if [ -f "$BACKUP/meta.txt" ]; then
+        _backup_valid && return 0
+        return 1
     fi
 
-    # 原始 webview 指向
+    stage="$BACKUP.tmp.$$"
+    rm -rf "$stage" 2>/dev/null
+    mkdir -p "$stage" 2>/dev/null || return 1
+
+    target_type=none target_hash="" target_link=""
+    if [ -L "$TARGET" ]; then
+        target_type=link
+        target_link=$(readlink "$TARGET" 2>/dev/null) || { rm -rf "$stage"; return 1; }
+        [ -n "$target_link" ] || { rm -rf "$stage"; return 1; }
+        printf '%s' "$target_link" > "$stage/target-link.txt" || { rm -rf "$stage"; return 1; }
+    elif [ -f "$TARGET" ]; then
+        target_type=file
+        cp -p "$TARGET" "$stage/Roboto-Regular.ttf" 2>/dev/null || { rm -rf "$stage"; return 1; }
+        target_hash=$(_hash_file "$stage/Roboto-Regular.ttf") || { rm -rf "$stage"; return 1; }
+    fi
+
+    webview_type=none webview_hash="" webview_link=""
     if [ -L "$WEBVIEW" ]; then
-        readlink "$WEBVIEW" > "$BACKUP/webview-link.txt" 2>/dev/null || return 1
+        webview_type=link
+        webview_link=$(readlink "$WEBVIEW" 2>/dev/null) || { rm -rf "$stage"; return 1; }
+        [ -n "$webview_link" ] || { rm -rf "$stage"; return 1; }
+        printf '%s' "$webview_link" > "$stage/webview-link.txt" || { rm -rf "$stage"; return 1; }
     elif [ -f "$WEBVIEW" ]; then
-        cp -f "$WEBVIEW" "$BACKUP/webview-file.bak" 2>/dev/null || return 1
+        webview_type=file
+        cp -p "$WEBVIEW" "$stage/webview-file.bak" 2>/dev/null || { rm -rf "$stage"; return 1; }
+        webview_hash=$(_hash_file "$stage/webview-file.bak") || { rm -rf "$stage"; return 1; }
     fi
 
-    # 权限与 SELinux 上下文
     {
-        echo "target_type=$( [ -L "$TARGET" ] && echo link || { [ -f "$TARGET" ] && echo file || echo none; } )"
+        echo "schema=omnifont.theme-backup.v2"
+        echo "target_type=$target_type"
         echo "target_perm=$(stat -c '%a' "$TARGET" 2>/dev/null || echo '')"
         echo "target_uid=$(stat -c '%u' "$TARGET" 2>/dev/null || echo '')"
         echo "target_gid=$(stat -c '%g' "$TARGET" 2>/dev/null || echo '')"
         echo "target_context=$(ls -Z "$TARGET" 2>/dev/null | awk '{print $1}')"
-        echo "target_sha256=$(sha256sum "$TARGET" 2>/dev/null | cut -d' ' -f1)"
-        echo "target_link=$(readlink "$TARGET" 2>/dev/null)"
-        echo "webview_type=$( [ -L "$WEBVIEW" ] && echo link || { [ -f "$WEBVIEW" ] && echo file || echo none; } )"
-        echo "webview_link=$(readlink "$WEBVIEW" 2>/dev/null)"
+        echo "target_sha256=$target_hash"
+        echo "target_link=$target_link"
+        echo "webview_type=$webview_type"
+        echo "webview_link=$webview_link"
+        echo "webview_sha256=$webview_hash"
         echo "created_by=omnifont"
         echo "version=$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1)"
         echo "time=$(date '+%Y-%m-%d %H:%M:%S')"
-    } > "$BACKUP/meta.txt" 2>/dev/null || {
-        rm -f "$BACKUP/meta.txt" "$BACKUP/webview-link.txt" "$BACKUP/webview-file.bak" 2>/dev/null
-        return 1
-    }
+    } > "$stage/meta.txt" 2>/dev/null || { rm -rf "$stage"; return 1; }
 
+    # 完整性校验通过后才原子发布备份目录。
+    old="$BACKUP.incomplete.$$"
+    if [ -e "$BACKUP" ]; then
+        mv "$BACKUP" "$old" 2>/dev/null || { rm -rf "$stage"; return 1; }
+    fi
+    if ! mv "$stage" "$BACKUP" 2>/dev/null; then
+        [ -e "$old" ] && mv "$old" "$BACKUP" 2>/dev/null
+        rm -rf "$stage"
+        return 1
+    fi
+    rm -rf "$old" 2>/dev/null
+    _backup_valid || return 1
     return 0
 }
 
