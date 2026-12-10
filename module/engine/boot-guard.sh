@@ -132,8 +132,24 @@ case "$1" in
         ok=0
         detail=""
 
+        # 0) HyperOS manual 模式：直接验证 /system/fonts 中的真文件是否与模块文件逐字节一致。
+        # 该模式没有 mount-txn，也不走 theme_copy；必须在这里完成 verify，才能允许 service commit。
+        if [ -f "$CONFDIR/manual" ]; then
+            for f in "$MODDIR/system/fonts"/*.ttf "$MODDIR/system/fonts"/*.otf "$MODDIR/system/fonts"/*.ttc; do
+                [ -e "$f" ] || continue
+                base=$(basename "$f")
+                sys="/system/fonts/$base"
+                [ -f "$sys" ] || continue
+                if cmp -s "$f" "$sys" 2>/dev/null; then
+                    ok=1
+                    detail="manual:$base"
+                    break
+                fi
+            done
+        fi
+
         # 1) 有 magic mount 事务记录 → 交给后端做真实校验
-        if [ -f "$CONFDIR/mount-txn" ]; then
+        if [ "$ok" = "0" ] && [ -f "$CONFDIR/mount-txn" ]; then
             R=$(sh "$MODDIR/mount/backend/magic_mount.sh" verify 2>/dev/null)
             case "$R" in
                 *'"ok":true'*) ok=1; detail="magic_mount:$R" ;;
@@ -142,7 +158,7 @@ case "$1" in
         fi
 
         # 2) theme_copy：检查真实目标文件 + webview 链 + 内容一致性
-        if [ "$ok" = "0" ] && [ -f /data/system/theme/fonts/Roboto-Regular.ttf ]; then
+        if [ "$ok" = "0" ] && [ ! -f "$CONFDIR/manual" ] && [ -f /data/system/theme/fonts/Roboto-Regular.ttf ]; then
             R=$(sh "$MODDIR/mount/backend/theme_copy.sh" verify 2>/dev/null)
             case "$R" in
                 *'"ok":true'*) ok=1; detail="theme_copy:$R" ;;
