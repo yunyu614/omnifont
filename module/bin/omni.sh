@@ -20,6 +20,16 @@ jstr() {
     sh "$MODDIR/core/jstr.sh" "$1"
 }
 
+_validate_font_file() {
+    vf="$1"
+    [ -s "$vf" ] || { echo '{"ok":false,"error":"字体文件为空"}'; return 1; }
+    if is_ttc "$vf"; then
+        sh "$MODDIR/font/engine.sh" faces "$vf" 2>/dev/null
+    else
+        sh "$MODDIR/font/engine.sh" validate "$vf" 2>/dev/null
+    fi
+}
+
 CMD="$1"
 shift 2>/dev/null
 
@@ -187,6 +197,11 @@ apply)
         00010000|4f54544f|74746366|74727565) ;;
         *) echo '{"ok":false,"error":"不是有效的字体文件"}'; exit 1 ;;
     esac
+    VALIDATION=$(_validate_font_file "$F")
+    case "$VALIDATION" in
+        *'"ok":true'*) ;;
+        *) printf '{"ok":false,"error":"字体完整性校验失败","detail":%s}\n' "$(jstr "$VALIDATION")"; exit 1 ;;
+    esac
 
     mkdir -p "$MODDIR/config"
 
@@ -296,8 +311,20 @@ import-out)
     case "$N" in ''|*/*|..*) echo '{"ok":false,"error":"非法文件名"}'; exit 1 ;; esac
     SRC="$TOOLSOUT/$N"
     [ -f "$SRC" ] || { echo '{"ok":false,"error":"产物不存在"}'; exit 1; }
-    mkdir -p "$FONTS"
-    cp -f "$SRC" "$FONTS/$N" && chmod 644 "$FONTS/$N" 2>/dev/null
+    for key in current cjk latin; do
+        active=$(cat "$CONFDIR/$key" 2>/dev/null | tr -d ' \r\n')
+        [ "$active" != "$N" ] || { echo '{"ok":false,"error":"不能覆盖正在使用的字体"}'; exit 1; }
+    done
+    mkdir -p "$FONTS" || { echo '{"ok":false,"error":"无法创建字体库"}'; exit 1; }
+    TMP_IMPORT="$FONTS/.import-$.tmp"
+    cp -f "$SRC" "$TMP_IMPORT" 2>/dev/null || { rm -f "$TMP_IMPORT"; echo '{"ok":false,"error":"导入复制失败"}'; exit 1; }
+    VALIDATION=$(_validate_font_file "$TMP_IMPORT")
+    case "$VALIDATION" in
+        *'"ok":true'*) ;;
+        *) rm -f "$TMP_IMPORT" 2>/dev/null; printf '{"ok":false,"error":"导入字体校验失败","detail":%s}\n' "$(jstr "$VALIDATION")"; exit 1 ;;
+    esac
+    chmod 0644 "$TMP_IMPORT" 2>/dev/null
+    mv -f "$TMP_IMPORT" "$FONTS/$N" 2>/dev/null || { rm -f "$TMP_IMPORT"; echo '{"ok":false,"error":"导入提交失败"}'; exit 1; }
     printf '{"ok":true,"imported":%s,"size":%s}\n' "$(jstr "$N")" "$(stat -c %s "$FONTS/$N" 2>/dev/null || echo 0)"
     ;;
 
