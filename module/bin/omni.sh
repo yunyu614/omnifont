@@ -56,6 +56,21 @@ profile-bundle)
 runtime-font-config)
     exec sh "$MODDIR/core/v4/cli.sh" runtime-font-config
     ;;
+boot-probe-enable)
+    exec sh "$MODDIR/core/v4/cli.sh" probe-enable
+    ;;
+boot-probe-disable)
+    exec sh "$MODDIR/core/v4/cli.sh" probe-disable
+    ;;
+boot-probe-status)
+    exec sh "$MODDIR/core/v4/cli.sh" probe-status
+    ;;
+boot-probe-report)
+    exec sh "$MODDIR/core/v4/cli.sh" probe-report-json
+    ;;
+boot-probe-clear)
+    exec sh "$MODDIR/core/v4/cli.sh" probe-clear
+    ;;
 
 # ---------- 首页聚合状态（单次 Root bridge 调用）----------
 home)
