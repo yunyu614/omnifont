@@ -17,6 +17,7 @@ OFV4_ADB_DIR="$tmp" OFV4_MODULES_DIR="$tmp/modules" OFV4_METAMODULE_LINK="$tmp/m
 OFV4_MANAGER=kernelsu
 ofv4_detect_manager_capabilities
 [ "$OFV4_PROVIDER_ID" = meta-overlayfs ]
+[ "$OFV4_PROVIDER_DECLARED_ID" = meta-overlayfs ]
 [ "$OFV4_PROVIDER_NAME" = "Meta OverlayFS" ]
 [ "$OFV4_PROVIDER_VERSION" = 2.0.1 ]
 [ "$OFV4_PROVIDER_VERSION_CODE" = 201 ]
@@ -34,6 +35,13 @@ rm "$tmp/modules/meta-overlayfs/disable"
 touch "$tmp/modules/meta-overlayfs/skip_mount"
 ofv4_detect_manager_capabilities
 [ "$OFV4_PROVIDER_SKIP_MOUNT" = true ]
+[ "$OFV4_MOUNT_PROVIDER" = metamodule-skip-mount-flag ]
+rm "$tmp/modules/meta-overlayfs/skip_mount"
+touch "$tmp/modules/meta-overlayfs/remove"
+ofv4_detect_manager_capabilities
+[ "$OFV4_PROVIDER_REMOVE_PENDING" = true ]
+[ "$OFV4_MOUNT_PROVIDER" = metamodule-remove-pending ]
+rm "$tmp/modules/meta-overlayfs/remove"
 mkdir -p "$tmp/elsewhere"
 rm "$tmp/metamodule"; ln -s "$tmp/elsewhere" "$tmp/metamodule"
 ofv4_detect_manager_capabilities
@@ -45,6 +53,11 @@ printf 'id=not-meta\nname=Not Meta\nversion=1\n' > "$tmp/modules/not-meta/module
 ln -s "$tmp/modules/not-meta" "$tmp/metamodule"
 ofv4_detect_manager_capabilities
 [ "$OFV4_PROVIDER_VALIDATION" = not-marked-metamodule ]
+rm "$tmp/metamodule"
+printf 'id=wrong-id\nname=Wrong ID\nversion=1\nmetamodule=1\n' > "$tmp/modules/not-meta/module.prop"
+ln -s "$tmp/modules/not-meta" "$tmp/metamodule"
+ofv4_detect_manager_capabilities
+[ "$OFV4_PROVIDER_VALIDATION" = module-id-mismatch ]
 rm "$tmp/metamodule"
 OFV4_MANAGER=magisk
 ofv4_detect_manager_capabilities
