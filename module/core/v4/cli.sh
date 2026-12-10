@@ -5,11 +5,12 @@ MODDIR=${0%/*}
 . "$MODDIR/rom-detect.sh"
 . "$MODDIR/manager-capabilities.sh"
 . "$MODDIR/profile-inspect.sh"
+. "$MODDIR/profile-report.sh"
 . "$MODDIR/backend-contract.sh"
 
 ofv4_usage() {
     echo "OmniFont v4"
-    echo "Usage: sh cli.sh {diagnose|inspect|plan|apply}"
+    echo "Usage: sh cli.sh {diagnose|inspect|profile-report|plan|apply}"
 }
 
 case "${1:-diagnose}" in
