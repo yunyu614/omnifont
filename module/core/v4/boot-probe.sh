@@ -7,9 +7,11 @@ OFV4_PROBE_MAX_BYTES=262144
 
 _ofv4_probe_escape() {
     printf '%s' "$1" | awk '{
-        gsub(/\\\\/, "\\\\\\\\");
-        gsub(/"/, "\\\\\""); gsub(/\r/, "\\\\r");
-        gsub(/\t/, "\\\\t"); gsub(/\n/, "\\\\n");
+        gsub(/\\/, "\\\\");
+        gsub(/"/, "\\\"");
+        gsub(/\r/, "\\r");
+        gsub(/\t/, "\\t");
+        gsub(/\n/, "\\n");
         printf "%s", $0
     }'
 }
