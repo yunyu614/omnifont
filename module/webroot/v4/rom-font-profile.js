@@ -61,6 +61,8 @@
             index: f.attrs.index === undefined ? 0 : Number(f.attrs.index),
             weight: f.attrs.weight === undefined ? 400 : Number(f.attrs.weight),
             style: f.attrs.style || 'normal',
+            italic: f.attrs.style === 'italic',
+            resolvedStyle: f.attrs.style === 'italic' ? 'italic' : 'normal',
             postScriptName: f.attrs.postScriptName || null,
             fallbackFor: f.attrs.fallbackFor || null,
             axes: validAxes,
@@ -69,8 +71,7 @@
           };
         });
         const validFonts = fonts.filter(f => f.file && Number.isInteger(f.index) && f.index >= 0 &&
-          Number.isInteger(f.weight) && f.weight >= 1 && f.weight <= 1000 &&
-          ['normal', 'italic'].includes(f.style));
+          Number.isInteger(f.weight) && f.weight >= 1 && f.weight <= 1000);
         const family = {
           name: node.attrs.name || null, lang: node.attrs.lang || null,
           variant: node.attrs.variant || null,
@@ -170,6 +171,7 @@
       if (!f.name) report.warnings.push('FAMILY_WITHOUT_NAME');
       if (!f.fonts.length) report.warnings.push('FAMILY_WITHOUT_VALID_FONT:' + (f.name || 'unnamed'));
       f.fonts.forEach(font => {
+        if (!['normal', 'italic'].includes(font.style)) report.warnings.push('FONT_STYLE_UNRECOGNIZED_AOSP_TREATS_AS_NORMAL:' + (font.file || 'unnamed'));
         if (font.invalidAxisCount) report.warnings.push('INVALID_FONT_AXIS_ENTRY:' + (font.file || 'unnamed'));
       });
     });
