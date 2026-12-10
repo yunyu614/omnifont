@@ -67,9 +67,24 @@ _apply() {
     # 【fail-closed】改任何东西之前先备份原始主题字体
     _backup_once || { echo '{"ok":false,"backend":"theme_copy","error":"备份原始主题字体失败，拒绝修改"}'; return 1; }
 
-    # 复制（临时 → 校验 → rename）
+    # 复制（临时 → 改名 → 校验 → rename）
     if ! cp -f "$FONTS/$src" "$TARGET.tmp" 2>/dev/null; then
         echo '{"ok":false,"backend":"theme_copy","error":"复制失败"}'; return 1
+    fi
+
+    # 【关键】HyperOS / MIUI 的 fonts.xml 用 postScriptName 匹配字体：
+    #   <font weight="100" postScriptName="MiSansVF">MiSansVF_Overlay.ttf
+    # 把任意字体文件替换进去后，如果字体内部 PostScript 名不是 MiSansVF，
+    # minikin 不认它是这个家族的成员，系统继续用回退字体 ——
+    # 表现为「挂载成功、verify 通过，但字体没变」。
+    # 因此复制后必须改内部名称。
+    RENAME_LOG=""
+    if [ -f "$MODDIR/font/rename.sh" ]; then
+        RJ=$(MODDIR="$MODDIR" sh "$MODDIR/font/rename.sh" "$TARGET.tmp" "MiSansVF" 2>/dev/null)
+        case "$RJ" in
+            *'"ok":true'*) RENAME_LOG="renamed" ;;
+            *)             RENAME_LOG="rename-failed:${RJ}" ;;
+        esac
     fi
     S1=$(stat -c %s "$FONTS/$src" 2>/dev/null || echo -1)
     S2=$(stat -c %s "$TARGET.tmp" 2>/dev/null || echo -2)
