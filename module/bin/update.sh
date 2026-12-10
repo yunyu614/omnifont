@@ -84,6 +84,12 @@ _backup() {
             fi
         done
     ) > "$bk/MANIFEST.txt" 2>/dev/null
+    mkdir -p "$bk/safety" 2>/dev/null || return 1
+    if [ -f "$MODDIR/safety/recover-update.sh" ]; then
+        cp -p "$MODDIR/safety/recover-update.sh" "$bk/safety/" 2>/dev/null || return 1
+    else
+        : > "$bk/.no-recover-update"
+    fi
     [ -s "$bk/module.prop" ] && [ -s "$bk/MANIFEST.txt" ]
 }
 
@@ -102,6 +108,12 @@ _restore_from() {
         [ -f "$f" ] || continue
         cp -f "$f" "$MODDIR/$(basename "$f")" 2>/dev/null || return 1
     done
+    if [ -f "$bk/safety/recover-update.sh" ]; then
+        cp -p "$bk/safety/recover-update.sh" "$MODDIR/safety/recover-update.sh.tmp" 2>/dev/null || return 1
+        mv -f "$MODDIR/safety/recover-update.sh.tmp" "$MODDIR/safety/recover-update.sh" 2>/dev/null || return 1
+    elif [ -f "$bk/.no-recover-update" ]; then
+        rm -f "$MODDIR/safety/recover-update.sh" 2>/dev/null
+    fi
     chmod 755 "$MODDIR"/*.sh "$MODDIR"/bin/*.sh 2>/dev/null
     [ -f "$MODDIR/module.prop" ]
 }
@@ -111,6 +123,7 @@ _validate_stage() {
     st="$1"
     problems=""
     [ -f "$st/module.prop" ] || problems="$problems module.prop;"
+    [ -s "$st/safety/recover-update.sh" ] || problems="$problems safety/recover-update.sh;"
     for f in customize.sh post-fs-data.sh post-mount.sh service.sh uninstall.sh; do
         [ -s "$st/$f" ] || problems="$problems $f;"
     done
@@ -224,10 +237,23 @@ install)
     _backup "$BK" || { rm -rf "$STAGE" 2>/dev/null; die "backup" "备份当前程序失败，拒绝更新"; }
     log "已备份到 $BK"
 
-    # 写事务记录（切换前）
+    # 先原子安装不参与在线更新替换的恢复器，再原子更新 post-fs-data 入口。
+    # 这样从写入 switching 标记开始，下一次开机一定有独立恢复代码可执行。
     mkdir -p "$MODDIR/safety" 2>/dev/null
+    cp -p "$STAGE/safety/recover-update.sh" "$MODDIR/safety/recover-update.sh.tmp" 2>/dev/null &&
+        chmod 755 "$MODDIR/safety/recover-update.sh.tmp" 2>/dev/null &&
+        mv -f "$MODDIR/safety/recover-update.sh.tmp" "$MODDIR/safety/recover-update.sh" 2>/dev/null ||
+        { _restore_from "$BK"; die "recovery" "无法安装独立更新恢复器"; }
+    cp -p "$STAGE/post-fs-data.sh" "$MODDIR/post-fs-data.sh.tmp" 2>/dev/null &&
+        chmod 755 "$MODDIR/post-fs-data.sh.tmp" 2>/dev/null &&
+        mv -f "$MODDIR/post-fs-data.sh.tmp" "$MODDIR/post-fs-data.sh" 2>/dev/null ||
+        { _restore_from "$BK"; die "recovery" "无法原子更新 post-fs-data 恢复入口"; }
+
+    # 写事务记录（切换前）；写入失败则不开始切换。
     printf 'phase=switching\nbackup=%s\nfrom=%s\nto=%s\nsha256=%s\ntime=%s\n' \
-        "$BK" "$CUR_VER" "$NEW_VER" "$SUM" "$(date '+%Y-%m-%d %H:%M:%S')" > "$TXN" 2>/dev/null
+        "$BK" "$CUR_VER" "$NEW_VER" "$SUM" "$(date '+%Y-%m-%d %H:%M:%S')" > "$TXN.tmp" 2>/dev/null &&
+        mv -f "$TXN.tmp" "$TXN" 2>/dev/null ||
+        { _restore_from "$BK"; die "transaction" "无法写入更新事务记录"; }
 
     # ---- 6. 切换（mv 交换，同一分区 O(1)，比 rm -rf + cp -a 快且中断点更少）----
     # staging 在 /data/local/tmp，与 $MODDIR 同分区 → mv 是重命名，不是拷贝
@@ -250,7 +276,11 @@ install)
     fi
     if [ "$SW_OK" = "1" ]; then
         for f in "$STAGE"/*.sh; do
-            [ -f "$f" ] && { cp -f "$f" "$MODDIR/$(basename "$f")" 2>/dev/null || SW_OK=0; }
+            [ -f "$f" ] || continue
+            [ "$(basename "$f")" = "post-fs-data.sh" ] && continue
+            base=$(basename "$f")
+            cp -p "$f" "$MODDIR/.$base.tmp" 2>/dev/null &&
+                mv -f "$MODDIR/.$base.tmp" "$MODDIR/$base" 2>/dev/null || SW_OK=0
         done
     fi
 
