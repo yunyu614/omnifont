@@ -14,16 +14,7 @@ MODDIR=${MODDIR:-$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)}
 # 字体目录：全量扫描（8 个分区目录）。
 # 不在这里调 adapter.sh —— 它会 source 全部 ROM 适配器并调用 getprop，
 # 在扫描路径上代价太高。ROM Adapter 的目录差异由下面的「实际存在即扫」覆盖。
-FONT_DIRS="
-/system/fonts
-/system_ext/fonts
-/product/fonts
-/vendor/fonts
-/odm/fonts
-/my_product/fonts
-/my_stock/fonts
-/mi_ext/fonts
-"
+FONT_DIRS=${OMNI_FONT_DIRS:-"/system/fonts /system_ext/fonts /product/fonts /vendor/fonts /odm/fonts /my_product/fonts /my_stock/fonts /mi_ext/fonts"}
 
 # 字体配置文件
 FONT_XMLS="
