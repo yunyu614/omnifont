@@ -31,9 +31,21 @@ chmod 0755 module/*.sh module/bin/*.sh module/engine/*.sh \
 chmod -R 0755 module/webroot
 mkdir -p module/system/fonts && touch module/system/fonts/.gitkeep
 
+# WebView 会缓存 app.js，用时间戳强制重新拉取。
+# 先备份再用占位替换，打包后恢复，否则占位符被永久吃掉，下次打包失效。
+BUILD_TAG=$(date +%s)
+cp -f module/webroot/index.html module/webroot/.index.html.bak 2>/dev/null
+sed -i "s/__BUILD__/$BUILD_TAG/g" module/webroot/index.html 2>/dev/null || true
+echo "build tag: $BUILD_TAG"
+
 # 打包（排除占位与临时）
 ( cd module && zip -r -q "../$OUT" . \
     -x "*.log" -x "*.log.old" -x "__MACOSX/*" )
+
+# 恢复 index.html 里的占位符，保持仓库里是可重复打包的状态
+if [ -f module/webroot/.index.html.bak ]; then
+    mv -f module/webroot/.index.html.bak module/webroot/index.html 2>/dev/null
+fi
 
 # 校验
 unzip -l "$OUT" | tail -3
