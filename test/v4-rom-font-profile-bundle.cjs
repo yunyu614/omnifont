@@ -9,6 +9,8 @@ const bundle = {
     device: { manufacturer: 'Xiaomi', device: 'fixture' },
     manager: { name: 'kernelsu' }, rom: { family: 'hyperos', confidence: 'low' },
     mountinfo_status: 'filtered-target-relevant',
+    mount_namespace: 'mnt:[12345]',
+    collector_pid: 4242,
     mountinfo: '40 1 0:50 / /system rw - overlay overlay rw\n41 40 8:1 /fonts /system/fonts rw - ext4 /dev/block/dm-1 rw',
     font_inventory: [
       { path: '/system/fonts/Roboto-Regular.ttf', exists: true, is_symlink: false, size_bytes: 100 },
@@ -31,6 +33,8 @@ assert.equal(result.sourceStatus.length, 2);
 assert.equal(result.sourceStatus[1].status, 'too-large');
 assert.equal(result.mountObservation.schema, 'omnifont.mountinfo-observation.v1');
 assert.equal(result.mountObservation.mountCount, 2);
+assert.equal(result.mountObservation.mountNamespace, 'mnt:[12345]');
+assert.equal(result.mountObservation.targetObservations.find(x => x.target === '/system/fonts').status, 'exact-mountpoint-observed');
 assert.equal(result.mountObservation.interpretation.mountSuccess, 'not-established');
 const oversized = structuredClone(bundle);
 oversized.profile.mountinfo = 'x'.repeat(2 * 1024 * 1024 + 1);
