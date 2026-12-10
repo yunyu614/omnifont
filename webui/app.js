@@ -122,6 +122,9 @@
     fonts: [],
     selected: '',
     slots: [],
+    slotsLoaded: false,
+    slotsLoading: false,
+    slotError: '',
     query: '',
     update: null,
     logText: '',
@@ -1104,39 +1107,43 @@
     render();
   }
 
+  async function refreshSlots() {
+    if (S.slotsLoading || S.slotsLoaded || !isKsu()) return;
+    S.slotsLoading = true;
+    S.slotError = '';
+    if (S.tab === 'slots') render();
+    try {
+      const sl = await omni('slots-detail');
+      if (!sl || sl.ok === false) throw new Error(sl && sl.error ? sl.error : '槽位扫描失败');
+      S.slots = sl.slots || [];
+      S.rom = sl.rom || (S.status && S.status.rom) || '';
+      S.skipped = sl.skipped || 0;
+      S.slotsLoaded = true;
+      if (S.status) S.status.slots = S.slots.length;
+    } catch (e) {
+      S.slotError = String(e.message || e);
+    } finally {
+      S.slotsLoading = false;
+      if (S.tab === 'slots') render();
+    }
+  }
+
   async function refreshAll() {
+    // 先绘制骨架，不等待 Root 桥接或磁盘扫描。
+    if (!S.status) renderSkeleton();
     if (!isKsu()) {
-      // 没有任何 Root 桥接：进入只读管理模式，明确告知原因
       S.status = { ok: false, noBridge: true, error: '当前环境没有可用的 Root 执行桥接' };
       S.fonts = [];
       render();
       return;
     }
-    if (!S.status) renderSkeleton();
     try {
-      // 优先合并调用；KSU 的 exec 对分号命令个别版本不认，失败就退回分开调
-      let st = null, sl = null;
-      try {
-        const raw = await sh(`sh ${OMNI} status; echo '@@@'; sh ${OMNI} slots-detail`);
-        const parts = String(raw).split('@@@');
-        if (parts.length >= 2) {
-          st = JSON.parse((parts[0] || '').trim() || '{}');
-          sl = JSON.parse((parts[1] || '').trim() || '{}');
-        }
-      } catch (e1) {
-        st = null; sl = null;
-      }
-      if (!st || !st.ok) {
-        st = await omni('status');
-        sl = await omni('slots-detail');
-      }
-      if (!sl || !sl.slots) sl = { slots: [], skipped: 0 };
-
+      // 首屏只加载状态与字体库；完整槽位分类延迟到用户进入“槽位”页。
+      const st = await omni('status');
+      if (!st || st.ok === false) throw new Error(st && st.error ? st.error : '状态读取失败');
       S.status = st;
       S.fonts = st.fonts || [];
-      S.slots = sl.slots || [];
-      S.rom = sl.rom || st.rom || '';
-      S.skipped = sl.skipped || 0;
+      S.slotsLoaded = false;
       if (!S.selected || !S.fonts.some((f) => f.name === S.selected)) {
         S.selected = st.current || (S.fonts[0] && S.fonts[0].name) || '';
       }
@@ -1144,8 +1151,8 @@
       S.status = { ok: false, error: String(e.message || e) };
     }
     render();
+    if (S.tab === 'slots') await refreshSlots();
   }
-
   /* ================= 启动 ================= */
 
   document.addEventListener('click', (e) => {
@@ -1162,6 +1169,7 @@
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === tab));
     $('#view').scrollTop = 0;
     render();
+    if (tab === 'slots') refreshSlots();
   }
 
   document.querySelectorAll('.tab').forEach((t) => {
