@@ -66,6 +66,14 @@ if [ -z "$cur$cjk$latin" ]; then
     exit 0
 fi
 
+# Fail closed before writing a transaction or touching any mount backend.
+preflight=$(MODDIR="$MODDIR" sh "$MODDIR/core/preflight.sh" 2>/dev/null)
+if [ "$?" -ne 0 ]; then
+    _log error "字体应用预检失败: $preflight"
+    printf '{"ok":false,"backend":"preflight","error":%s}\n' "$(sh "$MODDIR/core/jstr.sh" "$preflight")"
+    exit 1
+fi
+
 backend=$(_detect_backend)
 txn="txn-$(date '+%s')-$$"
 
