@@ -103,15 +103,22 @@ _apply() {
         [ -d "$old" ] || continue
         case " $parts_used " in
             *" $p "*)
-                # 本事务会重建这个分区：先清本模块的软链
+                # 本事务会重建这个分区；只清理指向本模块 fonts/ 的软链，
+                # 绝不能删除用户或其它模块放入该分区的链接。
                 for f in "$old"/*.ttf "$old"/*.otf "$old"/*.ttc; do
-                    [ -L "$f" ] && rm -f "$f" 2>/dev/null
+                    [ -L "$f" ] || continue
+                    t=$(readlink "$f" 2>/dev/null)
+                    case "$t" in
+                        "$FONTS"/*) rm -f "$f" 2>/dev/null ;;
+                    esac
                 done
                 ;;
             *)
                 # 本事务不涉及：如果旧目录里还有本模块的软链，说明计划缩小了，清掉
                 for f in "$old"/*.ttf "$old"/*.otf "$old"/*.ttc; do
                     [ -L "$f" ] || continue
+                    t=$(readlink "$f" 2>/dev/null)
+                    case "$t" in "$FONTS"/*) ;; *) continue ;; esac
                     b=$(basename "$f" 2>/dev/null)
                     _plan_has_slot "$b" "$stage/.plan" || rm -f "$f" 2>/dev/null
                 done
