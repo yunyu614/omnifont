@@ -119,3 +119,12 @@ This is a path-coverage calculation, not a claim about the final VFS mount stack
 The collector also records the current process mount-namespace link (for example, `mnt:[402653xxxx]`). This makes separate profile bundles easier to compare and helps detect that two observations came from different mount namespaces. The namespace identifier is not a stable cross-reboot identity; it is only a runtime namespace inode label.
 
 When comparing an app/CLI observation with a system service observation, do not assume they share a namespace. A future collector must obtain mountinfo from the exact process context being evaluated, or explicitly report that the comparison is unavailable. Even a matching namespace label and exact target mountpoint do not establish Android Typeface selection or persistence after reboot.
+
+
+## Font-reference to mount-candidate correlation
+
+The profile inventory now records a resolved target path for an existing symlink when the platform's `readlink -f` can resolve it. A dangling link, unsupported readlink implementation, or unresolved link keeps an empty target and is not guessed.
+
+During bundle analysis, each font-reference inventory candidate is correlated against the same mountinfo snapshot twice where possible: the visible inventory path and the resolved symlink target. The analysis returns the nearest visible covering mountpoint and its mount ID, parent ID, device, root, filesystem type and source. Multiple mount records at the same nearest mountpoint remain ambiguous.
+
+This is deliberately an association, not an attribution. A mountinfo snapshot can show the directory path is covered by a particular mount record, but it cannot prove which stacked mount wins for every lookup, who created the mount, whether a font file's bytes came from the apparent source, or whether Android's Typeface implementation selected that file. Provider identity and font selection remain `unknown` / `not-established`.
