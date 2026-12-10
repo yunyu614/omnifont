@@ -71,6 +71,14 @@
           }))
         };
       }
+      runtimeFontObservation.fontEntries.forEach(entry => {
+        entry.mountEvidence = {
+          path: mountCandidates(entry.path),
+          providerIdentity: 'unknown',
+          fontSelection: 'not-established',
+          mountNamespace: mountObservation.mountNamespace
+        };
+      });
       analysis.fontReferenceAudit.forEach(reference => {
         reference.candidates.forEach(candidate => {
           candidate.mountEvidence = {
