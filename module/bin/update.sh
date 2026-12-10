@@ -106,6 +106,7 @@ _restore_from() {
     [ -f "$bk/module.prop" ] && cp -f "$bk/module.prop" "$MODDIR/module.prop" 2>/dev/null || return 1
     for f in "$bk"/*.sh; do
         [ -f "$f" ] || continue
+        [ "$(basename "$f")" = "post-fs-data.sh" ] && continue
         cp -f "$f" "$MODDIR/$(basename "$f")" 2>/dev/null || return 1
     done
     if [ -f "$bk/safety/recover-update.sh" ]; then
@@ -113,6 +114,10 @@ _restore_from() {
         mv -f "$MODDIR/safety/recover-update.sh.tmp" "$MODDIR/safety/recover-update.sh" 2>/dev/null || return 1
     elif [ -f "$bk/.no-recover-update" ]; then
         rm -f "$MODDIR/safety/recover-update.sh" 2>/dev/null
+    fi
+    if [ -f "$bk/post-fs-data.sh" ]; then
+        cp -p "$bk/post-fs-data.sh" "$MODDIR/post-fs-data.sh.tmp" 2>/dev/null || return 1
+        mv -f "$MODDIR/post-fs-data.sh.tmp" "$MODDIR/post-fs-data.sh" 2>/dev/null || return 1
     fi
     chmod 755 "$MODDIR"/*.sh "$MODDIR"/bin/*.sh 2>/dev/null
     [ -f "$MODDIR/module.prop" ]
