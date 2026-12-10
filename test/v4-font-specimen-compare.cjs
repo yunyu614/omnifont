@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict');
+const {compare}=require('../module/webroot/v4/font-specimen-compare.js');
+const base={schema:'omnifont.font-specimen-evidence.v1',testSurface:'browser-or-webview-css-font-rendering',userAgent:'UA',language:'zh-CN',devicePixelRatio:3,selectedFamily:'sans-serif',testedWeights:[400,700],fontChecks:{400:true,700:false},capturedAt:'before'};
+const after={...base,capturedAt:'after',fontChecks:{400:true,700:true}};
+const result=compare(base,after);
+assert.equal(result.comparable,true);
+assert.deepEqual(result.fontCheckChanges,[{weight:700,before:false,after:true}]);
+assert.equal(result.nativeTypefaceSelection,'not-established');
+const changed=compare(base,{...after,userAgent:'different'});
+assert.equal(changed.comparable,false);
+assert.equal(changed.conditionDifferences[0].field,'userAgent');
+assert.throws(()=>compare({},after),/two font specimen/);
+console.log('v4 font specimen comparison: OK');
