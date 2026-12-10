@@ -29,7 +29,21 @@ if [ -f "$BACKUP/meta.txt" ]; then
     RESTORE_RESULT=$(MODDIR="$MODDIR" sh "$MODDIR/mount/backend/theme_copy.sh" rollback 2>&1)
     case "$RESTORE_RESULT" in
         *'"ok":true'*) log "主题字体恢复已确认: $RESTORE_RESULT" ;;
-        *) log "警告：主题字体恢复未确认成功: $RESTORE_RESULT" ;;
+        *)
+            log "警告：主题字体恢复未确认成功: $RESTORE_RESULT"
+            # Root manager may delete MODDIR immediately after this hook.
+            # Preserve the original snapshot outside the module for manual recovery.
+            RECOVERY_ROOT="/data/adb/omnifont/recovery"
+            RECOVERY_DIR="$RECOVERY_ROOT/theme-orig-$(date '+%s')"
+            if mkdir -p "$RECOVERY_DIR" 2>/dev/null &&
+               cp -p "$BACKUP"/* "$RECOVERY_DIR/" 2>/dev/null; then
+                chmod 0700 "$RECOVERY_ROOT" "$RECOVERY_DIR" 2>/dev/null
+                chmod 0600 "$RECOVERY_DIR"/* 2>/dev/null
+                log "原始主题备份已保留在模块外: $RECOVERY_DIR"
+            else
+                log "严重警告：无法将主题备份复制到模块外，原备份仍位于 $BACKUP"
+            fi
+            ;;
     esac
 else
     log "无主题备份元数据，跳过系统主题文件与 WebView 链修改"
