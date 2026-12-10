@@ -184,7 +184,11 @@ ofx_apply() {
     echo "hash_ttc=$(cksum "$MODDIR/system/fonts/NotoSansCJK-Regular.ttc" 2>/dev/null | awk '{print $1 ":" $2}')"
   } > "$STATE"
   chmod 0600 "$STATE" 2>/dev/null
-  printf '{"ok":true,"backend":"xiaomi-runtime-overlay","targets":3,"latin_font":"%s","cjk_font":"%s","ttc_faces":4,"preserved_faces":[0,1],"replaced_faces":[2,3],"requires_reboot":true,"message":"已生成并校验小米系统字体覆盖文件；请重启后检查 FontManagerService、中文、日文和韩文字形。"}\n' "$_latin" "$_cjk"
+  printf '{"ok":true,"backend":"xiaomi-runtime-overlay","targets":3,"latin_font":'
+  ofx_q "$_latin"
+  printf ',"cjk_font":'
+  ofx_q "$_cjk"
+  printf ',"ttc_faces":4,"preserved_faces":[0,1],"replaced_faces":[2,3],"requires_reboot":true,"message":"已生成并校验小米系统字体覆盖文件；请重启后检查 FontManagerService、中文、日文和韩文字形。"}\n'
 }
 ofx_restore() {
   [ -f "$STATE" ] || { ofx_apply_error "NO_XIAOMI_OVERLAY" "没有由 Xiaomi Runtime Overlay 创建的覆盖记录。"; return 1; }
