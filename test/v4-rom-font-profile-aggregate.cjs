@@ -74,7 +74,7 @@ const audit = agg.aggregate([
  {path:'/system/fonts/Roboto-Regular.ttf',exists:true,is_symlink:false,size_bytes:10},
  {path:'/product/fonts/Roboto-Regular.ttf',exists:true,is_symlink:true,size_bytes:10},
  {path:'/system/fonts/Gone.ttf',exists:false,is_symlink:false,size_bytes:0},
- {path:'/product/fonts/Broken.ttf',exists:false,is_symlink:true,size_bytes:0}
+ {path:'/system/fonts/Broken.ttf',exists:false,is_symlink:true,size_bytes:0}
 ]);
 const byName = Object.fromEntries(audit.fontReferenceAudit.map(x=>[x.file,x]));
 assert.equal(byName['Roboto-Regular.ttf'].status,'present-in-multiple-source-roots');
