@@ -182,6 +182,21 @@ apply)
 
     mkdir -p "$MODDIR/config"
 
+    # 应用配置先做快照。后端返回失败（包括安全管理模式）时恢复旧配置，
+    # 防止“应用失败但 current 已改写”，导致下次开机守卫撤销原有字体。
+    APPLY_SAVE="$CONFDIR/.apply-state.$"
+    mkdir -p "$APPLY_SAVE" || { echo '{"ok":false,"error":"无法创建应用状态快照"}'; exit 1; }
+    for key in current cjk latin previous history; do
+        if [ -f "$CONFDIR/$key" ]; then
+            cp -p "$CONFDIR/$key" "$APPLY_SAVE/$key" 2>/dev/null || {
+                rm -rf "$APPLY_SAVE" 2>/dev/null
+                echo '{"ok":false,"error":"应用状态快照失败"}'; exit 1
+            }
+        else
+            : > "$APPLY_SAVE/.absent-$key"
+        fi
+    done
+
     # 记录上一个全局字体，供回滚
     if [ -f "$CONFDIR/current" ]; then
         PREV=$(cat "$CONFDIR/current" 2>/dev/null | tr -d ' \r\n')
@@ -207,7 +222,23 @@ apply)
             ;;
     esac
 
-    sh "$MODDIR/bin/mount.sh"
+    APPLY_OUT=$(sh "$MODDIR/bin/mount.sh" 2>&1)
+    APPLY_RC=$?
+    if [ "$APPLY_RC" -eq 0 ] && printf '%s' "$APPLY_OUT" | grep -q '"ok":true'; then
+        rm -rf "$APPLY_SAVE" 2>/dev/null
+        printf '%s\n' "$APPLY_OUT"
+    else
+        for key in current cjk latin previous history; do
+            if [ -f "$APPLY_SAVE/.absent-$key" ]; then
+                rm -f "$CONFDIR/$key" 2>/dev/null
+            elif [ -f "$APPLY_SAVE/$key" ]; then
+                cp -p "$APPLY_SAVE/$key" "$CONFDIR/$key" 2>/dev/null
+            fi
+        done
+        rm -rf "$APPLY_SAVE" 2>/dev/null
+        [ -n "$APPLY_OUT" ] && printf '%s\n' "$APPLY_OUT" || echo '{"ok":false,"error":"应用失败且后端无输出"}'
+        exit 1
+    fi
     ;;
 rollback)
     PREV=$(cat "$CONFDIR/previous" 2>/dev/null | tr -d ' \r\n')
