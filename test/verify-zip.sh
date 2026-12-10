@@ -49,7 +49,7 @@ done
 
 sect "引擎与适配器"
 for f in engine/detector.sh engine/scanner.sh engine/classifier.sh engine/planner.sh \
-         engine/mount-engine.sh engine/boot-guard.sh engine/adapter.sh engine/xml-parser.sh; do
+         engine/mount-engine.sh engine/boot-guard.sh engine/adapter.sh engine/xml-parser.sh core/preflight.sh; do
     _has "$f" && ok "$f" || bad "缺 $f"
 done
 MGR=$(printf '%s' "$LIST" | grep -c "adapters/managers/.*\.sh$")
