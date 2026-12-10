@@ -14,6 +14,13 @@ MODDIR=${0%/*}
 export MODDIR
 
 LOG="$MODDIR/omnifont.log"
+# 在线更新中途断电/进程被杀时，先用不参与更新的 safety 恢复器还原程序目录。
+if [ -f "$MODDIR/safety/update-txn" ]; then
+    sh "$MODDIR/safety/recover-update.sh" 2>/dev/null || {
+        echo "[$(date '+%m-%d %H:%M')] update recovery failed; skip font engine this boot" >> "$LOG" 2>/dev/null
+        exit 0
+    }
+fi
 [ -f "$LOG" ] && [ "$(wc -c < "$LOG" 2>/dev/null || echo 0)" -gt 65536 ] && mv -f "$LOG" "$LOG.old" 2>/dev/null
 
 # 1. 上次没提交 → 回滚
