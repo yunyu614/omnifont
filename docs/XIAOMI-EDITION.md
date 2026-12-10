@@ -27,7 +27,8 @@ experimental apply command accepts only the K100PM / songyuan / HyperOS / SDK 37
 profile and the exact runtime paths observed in the supplied profile. It checks
 Latin/CJK cmap thresholds, validates the original four-face NotoSansCJK
 collection, extracts and preserves Japanese/Korean faces 0/1, replaces only
-Chinese faces 2/3 with the same selected CJK source, then writes three files
+Chinese TTC face index 2/3 with the same selected CJK source, while preserving
+Japanese/Korean TTC face index 0/1, then writes three files
 through the existing systemless transaction backend. This does not preserve the
 original SC/TC-specific glyph-outline differences; cmap thresholds are coarse
 filters, not proof of complete character coverage. KSU-family managers must
