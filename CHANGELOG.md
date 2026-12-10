@@ -9,7 +9,9 @@
 
 ### 新增
 - 新增只读小米设备 Profile：设备与系统属性、Root 管理器、metamodule、挂载命名空间、字体配置文件、字体目录和 FontManagerService 运行时配置。
-- 新增结构化运行时字体候选分析，保留 family、weight、slant、路径和 TTC face index。\n- 新增仅限 Redmi K100PM / songyuan / HyperOS / Android 17 的实验性 systemless 覆盖后端：默认 Latin、zh fallback 和 NotoSansCJK TTC face 2/3；保留日文/韩文 face 0/1。\n- 实验性应用需显式确认，具有 Root/provider/runtime map/cmap/TTC 校验和恢复入口；其他设备或未知映射 fail-closed。
+- 新增结构化运行时字体候选分析，保留 family、weight、slant、路径和 TTC face index。
+- 新增仅限 Redmi K100PM / songyuan / HyperOS / Android 17 的实验性 systemless 覆盖后端：默认 Latin、zh fallback 和 NotoSansCJK TTC face 2/3；保留日文/韩文 face 0/1。
+- 实验性应用需显式确认，具有 Root/provider/runtime map/cmap/TTC 校验和恢复入口；其他设备或未知映射 fail-closed。
 - WebUI 增加小米 Profile 和覆盖候选分析入口。
 - 新增 Xiaomi Edition 架构、边界和发布验收说明。
 
