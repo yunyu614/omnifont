@@ -215,24 +215,39 @@ install)
     printf 'phase=switching\nbackup=%s\nfrom=%s\nto=%s\nsha256=%s\ntime=%s\n' \
         "$BK" "$CUR_VER" "$NEW_VER" "$SUM" "$(date '+%Y-%m-%d %H:%M:%S')" > "$TXN" 2>/dev/null
 
-    # ---- 6. 切换 ----
+    # ---- 6. 切换（mv 交换，同一分区 O(1)，比 rm -rf + cp -a 快且中断点更少）----
+    # staging 在 /data/local/tmp，与 $MODDIR 同分区 → mv 是重命名，不是拷贝
     SW_OK=1
+    MOVED=""
     for d in $PROG_DIRS; do
-        if [ -d "$STAGE/$d" ]; then
-            rm -rf "$MODDIR/$d" 2>/dev/null
-            cp -a "$STAGE/$d" "$MODDIR/" 2>/dev/null || { SW_OK=0; break; }
+        [ -d "$STAGE/$d" ] || continue
+        if [ -d "$MODDIR/$d" ]; then
+            mv "$MODDIR/$d" "$MODDIR/.old-$d" 2>/dev/null || { SW_OK=0; break; }
+            MOVED="$MOVED $d"
+        fi
+        if mv "$STAGE/$d" "$MODDIR/$d" 2>/dev/null; then
+            :
+        else
+            SW_OK=0; break
         fi
     done
-    [ "$SW_OK" = "1" ] && { cp -f "$STAGE/module.prop" "$MODDIR/module.prop" 2>/dev/null || SW_OK=0; }
-    [ "$SW_OK" = "1" ] && for f in "$STAGE"/*.sh; do
-        [ -f "$f" ] && { cp -f "$f" "$MODDIR/$(basename "$f")" 2>/dev/null || SW_OK=0; }
-    done
+    if [ "$SW_OK" = "1" ]; then
+        [ -f "$STAGE/module.prop" ] && { cp -f "$STAGE/module.prop" "$MODDIR/module.prop" 2>/dev/null || SW_OK=0; }
+    fi
+    if [ "$SW_OK" = "1" ]; then
+        for f in "$STAGE"/*.sh; do
+            [ -f "$f" ] && { cp -f "$f" "$MODDIR/$(basename "$f")" 2>/dev/null || SW_OK=0; }
+        done
+    fi
 
     # ---- 7. verify ----
     V_VER=$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1 | tr -d ' \r\n')
     if [ "$SW_OK" != "1" ] || [ -z "$V_VER" ] || [ ! -d "$MODDIR/core" ] || [ ! -d "$MODDIR/engine" ]; then
         log "切换失败，开始恢复"
         _restore_from "$BK"
+        for d in $PROG_DIRS; do
+            rm -rf "$MODDIR/.old-$d" 2>/dev/null
+        done
         printf 'phase=failed\nbackup=%s\nfrom=%s\nto=%s\ntime=%s\n' "$BK" "$CUR_VER" "$NEW_VER" "$(date '+%Y-%m-%d %H:%M:%S')" > "$TXN" 2>/dev/null
         rm -rf "$STAGE" 2>/dev/null; rm -f "$TMP" 2>/dev/null
         die "switch" "切换失败，已从备份恢复原程序（备份保留在 $(basename "$BK")）"
@@ -244,6 +259,10 @@ install)
     printf 'phase=committed\nbackup=%s\nfrom=%s\nto=%s\nsha256=%s\ntime=%s\n' \
         "$BK" "$CUR_VER" "$V_VER" "$SUM" "$(date '+%Y-%m-%d %H:%M:%S')" > "$TXN" 2>/dev/null
 
+    # 切换成功：清掉交换留下的旧目录
+    for d in $PROG_DIRS; do
+        rm -rf "$MODDIR/.old-$d" 2>/dev/null
+    done
     rm -rf "$STAGE" 2>/dev/null; rm -f "$TMP" 2>/dev/null
     log "更新完成 $CUR_VER -> $V_VER"
 
