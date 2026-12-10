@@ -32,7 +32,7 @@
     let mountObservation = null;
     if (mountInfoParser && profile.mountinfo_status === 'filtered-target-relevant' && typeof profile.mountinfo === 'string' && profile.mountinfo.length) {
       try {
-        mountObservation = mountInfoParser.parse(profile.mountinfo, options && options.mountInfoLimits);
+        mountObservation = mountInfoParser.parse(profile.mountinfo, Object.assign({}, options && options.mountInfoLimits, { namespaceId: profile.mount_namespace || 'unknown' }));
       } catch (error) {
         mountObservation = {
           schema: 'omnifont.mountinfo-observation.v1', readOnly: true,
