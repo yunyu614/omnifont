@@ -44,53 +44,11 @@ for f in module.prop customize.sh post-fs-data.sh post-mount.sh service.sh unins
 done
 
 sect "ZIP 根目录与重复项"
-printf '%s' "$LIST" | grep -qE '[[:space:]]module/module\.prop
-for d in bin engine adapters/managers adapters/roms webroot fonts config backup system/fonts; do
-    printf '%s' "$LIST" | grep -q " $d/\$" && ok "$d/" || bad "缺目录 $d/"
-done
-
-sect "引擎与适配器"
-for f in engine/detector.sh engine/scanner.sh engine/classifier.sh engine/planner.sh \
-         engine/mount-engine.sh engine/boot-guard.sh engine/adapter.sh engine/xml-parser.sh \
-         core/preflight.sh core/v4/manager-detect.sh core/v4/manager-capabilities.sh \
-         mount/core/apply.sh mount/backend/theme_copy.sh mount/backend/magic_mount.sh \
-         mount/backend/standalone_bind.sh font/rename.sh font/engine.sh; do
-    _has "$f" && ok "$f" || bad "缺 $f"
-done
-MGR=$(printf '%s' "$LIST" | grep -c "adapters/managers/.*\.sh$")
-ROM=$(printf '%s' "$LIST" | grep -c "adapters/roms/.*\.sh$")
-[ "$MGR" -ge 5 ] && ok "管理器适配器 $MGR 个" || bad "管理器适配器只有 $MGR 个"
-[ "$ROM" -ge 8 ] && ok "ROM 适配器 $ROM 个" || bad "ROM 适配器只有 $ROM 个"
-
-sect "权限位"
-PERM=$(unzip -Z "$ZIP" 2>/dev/null)
-printf '%s' "$PERM" | grep -qE "^-rwxr-xr-x.* customize\.sh$" && ok "customize.sh 可执行" || bad "customize.sh 缺执行位"
-printf '%s' "$PERM" | grep -qE "^-rw-r--r--.* module\.prop$" && ok "module.prop 644" || bad "module.prop 权限不对"
-
-sect "WebUI 声明"
-printf '%s' "$LIST" | grep -q " webroot/index.html$" && ok "webroot/index.html" || bad "缺 webroot/index.html"
-printf '%s' "$LIST" | grep -q " webroot/font-specimen.html$" && ok "webroot/font-specimen.html" || bad "缺字体样本测试页"
-printf '%s' "$LIST" | grep -q " webroot/v4/font-specimen-evidence.js$" && ok "font-specimen-evidence.js" || bad "缺字体样本证据解析器"
-printf '%s' "$LIST" | grep -q " webroot/v4/font-specimen-compare.js$" && ok "font-specimen-compare.js" || bad "缺字体样本对照解析器"
-_mp=$(mktemp 2>/dev/null || echo /tmp/.on_mp.$$)
-unzip -p "$ZIP" module.prop 2>/dev/null > "$_mp"
-if grep -q '^webui=' "$_mp" 2>/dev/null; then ok "module.prop 声明 webui=1"; else bad "module.prop 缺 webui 声明"; fi
-rm -f "$_mp" 2>/dev/null
-
-sect "垃圾文件"
-JUNK=$(printf '%s' "$LIST" | grep -E "\.(log|log\.old|tmp|swp|DS_Store)$|__MACOSX|\.git/" | head -5)
-[ -z "$JUNK" ] && ok "无临时/日志/垃圾文件" || { bad "包含垃圾文件:"; printf '%s\n' "$JUNK" | sed 's/^/      /'; }
-
-sect "大小"
-SZ=$(stat -c %s "$ZIP" 2>/dev/null || echo 0)
-if [ "$SZ" -gt 20000 ] && [ "$SZ" -lt 3000000 ]; then ok "包大小 $((SZ/1024)) KB"; else bad "包大小异常: $SZ 字节"; fi
-
-sect "结果"
-printf '  通过 %d，失败 %d\n' "$PASS" "$FAIL"
-[ "$FAIL" = "0" ] && { printf '\n\033[32m结构完整\033[0m\n'; exit 0; }
-printf '\n\033[31m结构有问题\033[0m\n'
-exit 1
- && bad "错误地多包了一层 module/ 目录" || ok "module.prop 位于 ZIP 根目录"
+if printf '%s' "$LIST" | grep -qE '[[:space:]]module/module[.]prop$'; then
+    bad "错误地多包了一层 module/ 目录"
+else
+    ok "module.prop 位于 ZIP 根目录"
+fi
 DUP=$(unzip -Z1 "$ZIP" 2>/dev/null | sort | uniq -d | head -5)
 [ -z "$DUP" ] && ok "无重复 ZIP 条目" || { bad "存在重复 ZIP 条目"; printf '%s\n' "$DUP" | sed 's/^/      /'; }
 
