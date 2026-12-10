@@ -17,6 +17,13 @@
 - `config/update-pubkey.pem`：Ed25519 公钥
 - `bin/update.sh status|recover`：更新事务查询与手动恢复
 
+
+### 槽位语言匹配（本轮新增）
+
+- **中文字体不再覆盖西文槽位**（对应 FontMM issue #6）。原来 planner 的三个分支都回退到 `cur`，`cur` 是纯中文字体时 11 个槽位（含 `Roboto-Regular.ttf`）全被写成中文字体。现在新增 `engine/lang.sh` 按 cmap 覆盖率判定语言，槽位只接受匹配的字体。
+- **unicode 扫描 86s → 0.45s**（190 倍）。原来每组调 `u32`（xxd fork），15284 组太慢；改为 `dd + od` 一次性 dump 后交 awk 解析。
+- **selftest 35 → 38 项**（新增 lang 判定 2 项 + unicode 性能 1 项）。
+
 ### 已知限制
 - 设备无 openssl，签名校验在真机不可用（仅 SHA256 fail-closed）
 - 切换过程 `rm -rf` + `cp -a` 非原子，中断需 `recover`

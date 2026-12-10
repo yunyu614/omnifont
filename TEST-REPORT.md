@@ -4,7 +4,7 @@
 
 | 测试 | 数量 | 通过 | 失败 |
 |---|---|---|---|
-| `test/selftest.sh` | 35 | 35 | 0 |
+| `test/selftest.sh` | 38 | 38 | 0 |
 | `test/verify-zip.sh` | 31 | 31 | 0 |
 | `test/txn.sh`（新增） | 8 | 8 | 0 |
 | `sh -n` 全脚本 | 80 文件 | 全 | 0 |
@@ -46,6 +46,16 @@ _restore_from    2 项：恢复成功内容还原 / 备份不存在拒绝
 ```text
 正常文件验签 → Signature Verified Successfully (exit 0)
 篡改文件验签 → Signature Verification Failure (exit 1)
+```
+
+## 槽位语言匹配实测
+
+```text
+只设中文字体    11 槽位 → 2 槽位（仅 NotoSansCJK / NotoSerifCJK）
+中英都设        2 CJK→中文字体，9 西文→拉丁字体
+lang 判定       拉丁字体=latin，CJK TTC=cjk
+unicode 扫描    NotoSerif 0.05s，NotoSansCJK TTC 0.45s（原 86s）
+缓存命中        0.025s
 ```
 
 ## 未测试
