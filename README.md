@@ -6,6 +6,13 @@
 
 **版本：v3.0.0-r6**（跨分区状态核验与字体应用校验修复版）
 
+## 仓库交付范围
+
+- 本仓库当前包含 Root 模块、Shell 引擎和 WebUI，不包含独立 Android APK 的源码或 APK 构建工程。
+- Root 管理器适配与 WebUI 桥接是两层能力：模块脚本有 Magisk / KernelSU / KernelSU-Next / SukiSU / APatch 适配；WebUI 需要管理器提供 `ksu.exec`、`kernelsu.exec`、`ascend.exec` 或 `ksuApi.exec` 桥接。没有桥接时页面会显示受限提示，仍可通过 Root Shell 使用命令行。
+- HyperOS / MIUI 的“主题字体链已验证”只代表主题文件、字体内部名称和 WebView 链校验通过，不等同于已证明 SystemUI 实际绘制结果。
+
+
 ---
 
 ## 设计原则
