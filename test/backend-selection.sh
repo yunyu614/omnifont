@@ -40,7 +40,7 @@ check_backend() {
     esac
 }
 check_backend theme_copy env MOCK_ROM=HyperOS MOCK_MANAGER=KernelSU
-check_backend magic_mount env MOCK_ROM=AOSP MOCK_MANAGER=Magisk
-check_backend magic_mount env MOCK_ROM=AOSP MOCK_MANAGER=KernelSU MOCK_PROVIDER_VALIDATION=metadata-confirmed
+check_backend unsupported env MOCK_ROM=AOSP MOCK_MANAGER=Magisk
+check_backend unsupported env MOCK_ROM=AOSP MOCK_MANAGER=KernelSU MOCK_PROVIDER_VALIDATION=metadata-confirmed
 check_backend unsupported env MOCK_ROM=AOSP MOCK_MANAGER=KernelSU MOCK_PROVIDER_VALIDATION=missing-module-prop
 echo "backend selection safety: pass"
