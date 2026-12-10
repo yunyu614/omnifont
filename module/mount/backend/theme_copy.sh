@@ -99,7 +99,7 @@ _backup_once() {
         echo "target_perm=$(stat -c '%a' "$TARGET" 2>/dev/null || echo '')"
         echo "target_uid=$(stat -c '%u' "$TARGET" 2>/dev/null || echo '')"
         echo "target_gid=$(stat -c '%g' "$TARGET" 2>/dev/null || echo '')"
-        echo "target_context=$(ls -Z "$TARGET" 2>/dev/null | awk '{print $1}')"
+        echo "target_context=$(ls -Z "$TARGET" 2>/dev/null | awk '$1 ~ /^[A-Za-z0-9_]+:[A-Za-z0-9_]+:[A-Za-z0-9_]+:/ {print $1}')"
         echo "target_sha256=$target_hash"
         echo "target_link=$target_link"
         echo "webview_type=$webview_type"
