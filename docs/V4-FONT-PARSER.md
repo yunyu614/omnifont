@@ -32,3 +32,17 @@ STAT axis-value records are bounds-checked but their individual formats and sema
 Malformed or out-of-bounds structures must fail parsing with a stable error code; callers must treat a parse failure as an invalid/untrusted font and must not attempt installation. Quality warnings are advisory and are not equivalent to a security verdict or a guarantee of compatibility.
 
 This parser is one component of the v4 pipeline. A successful parse is not evidence that a font is compatible with a particular ROM, that its Chinese glyph coverage is sufficient, or that applying it to a device is safe.
+
+
+## Android family, alias and fallback graph
+
+The ROM font XML reader also emits a static `selectionGraph` for each parsed `familyset`:
+
+- Family definitions retain document order and expose their declared name, `lang`, `variant`, and `fallbackFor` attributes.
+- A family with `fallbackFor` is classified as a declared fallback family; other named or unnamed definitions remain ordinary family definitions.
+- Fallback definitions are grouped by their literal `fallbackFor` value. The parser does not reinterpret locale matching, OEM extensions, or framework fallback policy.
+- Alias chains are followed structurally until they reach one uniquely declared family, an unresolved target, a duplicate/ambiguous name, or a cycle.
+- Duplicate family names, duplicate alias names, incomplete aliases, and invalid alias weights are reported as warnings.
+- Alias weight is preserved as configuration metadata. It is not converted into a runtime font matching decision.
+
+The graph is evidence about the XML structure only. Document order is not asserted to be runtime precedence, and an alias resolving to a family does not prove that Android selected that family for a particular text run. Runtime Typeface selection remains `not-established`.
