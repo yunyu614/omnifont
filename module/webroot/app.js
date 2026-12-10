@@ -573,12 +573,16 @@
           </div>
         </div>
         <div class="note">
-          <b>大多数应用跟随系统字体：</b>系统 UI、微信、淘宝、抖音、浏览器、输入法等，
-          它们的文字最终都渲染成 sans-serif，也就是已替换的那个文件。
+          <b>字体覆盖取决于系统实际加载的字体配置。</b>不同 ROM 会使用命名字体、语言 fallback、
+          字重/斜体变体及 TTC 字体集合；应用也可能缓存 Typeface、使用自带字体或自行绘制。
           <br><br>
-          <b>少数不跟随：</b>部分游戏、定制阅读器、把字体打包进 APK 的工具类应用。
-          这类应用自绘文字，不读系统字体配置。
+          当前 HyperOS/MIUI 主题字体后端只处理主题字体入口，不代表已覆盖 FontManager 的全部系统字体家族。
+          请先查看运行时配置，再判断本机实际覆盖范围。
         </div>
+        <div class="actions">
+          <button class="btn ghost sm" id="btnRuntimeMap">读取运行时字体配置</button>
+        </div>
+        <div id="runtimeMapOut"></div>
         <div class="rows" style="margin:8px -16px 0">
           <div class="row" id="rowCoverage">
             <div class="row-ico">📋</div>
@@ -645,7 +649,7 @@
         <div class="result" style="font-family:inherit">
           <b>OmniFont</b> ${esc(st.module || '')}<br>
           全局字体管家 · KernelSU 模块<br>
-          <span style="color:var(--dim-2)">基于 HyperOS 官方 overlay 挂载点</span><br>
+          <span style="color:var(--dim-2)">挂载策略按当前 ROM 与 Root 管理器能力选择</span><br>
           <span style="color:var(--dim-2)">github.com/yunyu614/omnifont</span>
         </div>
       </div>
@@ -1004,6 +1008,42 @@
         const r = await omni('coverage');
         $('#coverageOut').innerHTML = `<div class="result" style="margin-top:12px">${esc(r.text || r.error || '')}</div>`;
       } catch (e) { toast(String(e.message || e), true); }
+    };
+
+    // 读取 FontManagerService 运行时字体配置（只读，不修改系统）
+    const runtimeButton = $('#btnRuntimeMap');
+    if (runtimeButton) runtimeButton.onclick = async () => {
+      busy(true, '读取运行时字体配置…');
+      try {
+        const bundle = await omni('profile-bundle');
+        const snapshot = bundle && bundle.configuration_dump && bundle.configuration_dump.runtime_font_config;
+        const parser = window.OmniFontRuntimeFontEvidence;
+        if (!bundle || bundle.schema !== 'omnifont.profile-bundle.v1') throw new Error(bundle.error || '诊断数据格式不正确');
+        if (!parser || typeof parser.analyze !== 'function') throw new Error('运行时字体解析器未加载');
+        const parsed = parser.analyze(snapshot);
+        const rows = (parsed.fontEntries || []).slice(0, 160).map((entry) => {
+          const family = entry.family || {};
+          const familyLabel = family.kind === 'named' ? '命名：' + (family.name || '未知') :
+            family.kind === 'fallback' ? 'Fallback：' + (family.locale || '未标记') : '未识别家族';
+          const style = (entry.weight == null ? '字重?' : 'W' + entry.weight) +
+            (entry.slant ? ' · 斜体' : ' · 正体') +
+            (entry.ttcIndex ? ' · TTC face ' + entry.ttcIndex : '');
+          return '<tr><td>' + esc(familyLabel) + '</td><td>' + esc(entry.path) + '</td><td>' +
+            esc(style) + '</td><td>' + esc(entry.axes || '—') + '</td></tr>';
+        }).join('');
+        const note = parsed.status === 'unavailable'
+          ? '设备未提供可识别的 FontManagerService dump；这不代表系统没有运行时字体配置。'
+          : parsed.status === 'service-config-observed-truncated'
+            ? '配置已读取，但数据被截断；以下仅显示已解析部分。'
+            : '只读服务配置证据，不等于某个应用实际选中的 Typeface，也不等于字形渲染验证。';
+        $('#runtimeMapOut').innerHTML = '<div class="result" style="margin-top:10px"><b>' +
+          esc(parsed.status) + '</b> · ' + esc(String(parsed.fontEntryCount || 0)) +
+          ' 个字体条目<br>' + esc(note) + '</div>' +
+          (rows ? '<div style="overflow:auto"><table class="table" style="min-width:520px"><thead><tr><th>家族</th><th>运行时路径</th><th>样式</th><th>Axes</th></tr></thead><tbody>' +
+            rows + '</tbody></table></div>' : '');
+      } catch (e) {
+        $('#runtimeMapOut').innerHTML = '<div class="result k-bad">' + esc(String(e.message || e)) + '</div>';
+      } finally { busy(false); }
     };
 
     // 主题切换
