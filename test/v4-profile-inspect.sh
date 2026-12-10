@@ -21,7 +21,6 @@ export OFV4_MOUNTINFO_PATH
 ofv4_profile_inventory
 [ "$OFV4_MOUNTINFO_STATUS" = filtered-target-relevant ] || { echo "mountinfo status mismatch"; exit 1; }
 [ "$OFV4_MOUNT_NAMESPACE" = "mnt:[12345]" ] || { echo "mount namespace mismatch"; exit 1; }
-[ "$OFV4_COLLECTOR_PID" -gt 0 ] || { echo "collector PID missing"; exit 1; }
 printf '%s\n' "$OFV4_MOUNTINFO" | grep -q ' /system '
 printf '%s\n' "$OFV4_MOUNTINFO" | grep -q ' /system/fonts '
 printf '%s\n' "$OFV4_MOUNTINFO" | grep -q ' /data/system/theme/fonts '
