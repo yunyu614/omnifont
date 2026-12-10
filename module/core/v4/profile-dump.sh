@@ -36,6 +36,40 @@ _ofv4_json_file_contents() {
     printf '"'
 }
 
+# Read-only FontManagerService dump. Never invoke update/clear/restart operations.
+# Stream through a strict cap before storing output in shell memory.
+ofv4_runtime_font_config_capture() {
+    limit=${OFV4_RUNTIME_FONT_DUMP_MAX_BYTES:-2097152}
+    case "$limit" in ''|*[!0-9]*) limit=2097152 ;; esac
+    [ "$limit" -le 2097152 ] || limit=2097152
+    if [ -n "${OFV4_RUNTIME_FONT_DUMP_PATH:-}" ]; then
+        [ -r "$OFV4_RUNTIME_FONT_DUMP_PATH" ] || return 1
+        cat "$OFV4_RUNTIME_FONT_DUMP_PATH" 2>/dev/null
+    elif command -v cmd >/dev/null 2>&1; then
+        cmd font dump 2>/dev/null
+    else
+        return 1
+    fi | awk -v max="$limit" '
+      BEGIN { total = 0; truncated = 0; first = 1 }
+      {
+        line = $0
+        need = length(line) + (first ? 0 : 1)
+        if (total >= max) { truncated = 1; exit }
+        available = max - total
+        if (need > available) {
+          if (available > 0) printf "%s", substr(line, 1, available)
+          truncated = 1
+          exit
+        }
+        if (!first) printf "\\n"
+        printf "%s", line
+        total += need
+        first = 0
+      }
+      END { if (truncated) printf "\\n[OMNIFONT_RUNTIME_DUMP_TRUNCATED]" }
+    '
+}
+
 ofv4_profile_dump_json() {
     max_file=${OFV4_PROFILE_DUMP_MAX_FILE_BYTES:-4194304}
     max_total=${OFV4_PROFILE_DUMP_MAX_TOTAL_BYTES:-12582912}
@@ -45,6 +79,13 @@ ofv4_profile_dump_json() {
     [ "$max_total" -le 12582912 ] || max_total=12582912
     total=0
     first=true
+    runtime_dump=$(ofv4_runtime_font_config_capture 2>/dev/null || true)
+    runtime_status=unavailable
+    runtime_truncated=false
+    [ -n "$runtime_dump" ] && runtime_status=service-config-observed
+    case "$runtime_dump" in *"[OMNIFONT_RUNTIME_DUMP_TRUNCATED]"*) runtime_truncated=true ;; esac
+    runtime_bytes=$(printf '%s' "$runtime_dump" | wc -c | tr -d ' ')
+    case "$runtime_bytes" in ''|*[!0-9]*) runtime_bytes=0 ;; esac
     printf '{"schema":"omnifont.profile-dump.v1","read_only":true,"sources":['
     old_ifs=$IFS
     IFS=';'
