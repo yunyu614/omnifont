@@ -41,3 +41,16 @@ The normal profile report deliberately does not include full XML contents or has
 ## Safety
 
 The command is read-only. It does not edit configuration files, change permissions, create mounts, install fonts, or execute an apply operation. `plan` and `apply` remain fail-closed.
+
+## Runtime FontManagerService evidence
+
+The opt-in `profile-dump` and `profile-bundle` commands also attempt the read-only AOSP shell command `cmd font dump`. OmniFont never invokes `update`, `update-family`, `clear`, or `restart`. Captured output is streamed through a 2 MiB hard cap before being retained. Unsupported services, permission failures, empty output, and vendor-specific output formats remain unavailable or unrecognized evidence; they are not treated as proof that runtime font management is absent.
+
+The offline runtime evidence parser recognizes AOSP named-family, fallback-family, font path, TTC index, variation-axis, and updated-from records. It reports the current FontManagerService configuration returned by the service command. This is stronger than merely reading a static XML file, but it does **not** prove that a particular application process, Typeface request, or text run selected or rendered a given font. Runtime paths are cross-referenced against the shallow file inventory without claiming the inventory is exhaustive.
+
+Android 12 introduced FontManagerService-managed updatable fonts. AOSP stores managed font files under `/data/fonts` (including `/data/fonts/files`) and keeps a guarded configuration under `/data/fonts/config`. OmniFont inventories file metadata under `/data/fonts/files`; it does not read private service configuration files or modify the updatable-font store. Android 15+ `font_fallback.xml` is included among configuration candidates alongside legacy `fonts.xml`.
+
+AOSP references:
+- FontManagerService and current configuration serialization: https://android.googlesource.com/platform/frameworks/base/+/main/services/core/java/com/android/server/graphics/fonts/FontManagerService.java
+- FontManager shell dump output and read-only command: https://android.googlesource.com/platform/frameworks/base/+/main/services/core/java/com/android/server/graphics/fonts/FontManagerShellCommand.java
+- Android custom font fallback and Android 12/15 behavior: https://source.android.com/docs/core/fonts/custom-font-fallback
