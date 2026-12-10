@@ -44,9 +44,7 @@ _detect_backend() {
             ;;
     esac
 
-    # Standalone bind is an explicit opt-in fallback and must pass its own SELinux/runtime probe.
-    r=$(sh "$MT/backend/standalone_bind.sh" detect 2>/dev/null)
-    case "$r" in *'"available":true'*) echo "standalone_bind"; return ;; esac
+    # standalone_bind is probe-only: it cannot replace the real font slots safely.
     echo "unsupported"
 }
 _gen_plan() {
