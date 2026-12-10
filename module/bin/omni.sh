@@ -168,7 +168,9 @@ slots-detail)
     END { printf "]}\n" }
     '
     rm -f "$GEN_MAP_FILE" 2>/dev/null
-    ;;apply)
+    ;;
+
+apply)
     N="$1"; MODE="${2:-global}"
     case "$N" in ''|*/*|..*) echo '{"ok":false,"error":"非法字体名"}'; exit 1 ;; esac
     F="$FONTS/$N"
