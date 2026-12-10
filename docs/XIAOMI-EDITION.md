@@ -24,7 +24,7 @@ The profile records:
 
 The planner intentionally returns `writable:false`. It does not convert a
 runtime path list into a blind replacement list. A writable backend must prove
-font cmap coverage, weight/slant compatibility, TTC face-index preservation,
+font cmap coverage, weight/slant compatibility, TTC face index preservation,
 shared-file references, mount visibility at boot, SELinux behavior and a
 tested rollback path for the exact device/ROM profile.
 
