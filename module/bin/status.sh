@@ -36,30 +36,38 @@ APPLIED=false
 # linkGenerated  模块内已生成挂载结构
 # mapped         系统路径确实有对应映射（magic mount / 主题链指向我们）
 # visible        系统进程能看到（此处只做弱判断，无法可靠验证）
-NGEN=$(ls "$MODDIR/system/fonts" 2>/dev/null | grep -cE '\.(ttf|otf|ttc)$')
+PARTS="system system_ext product vendor odm my_product my_stock mi_ext"
+NGEN=0
+for part in $PARTS; do
+    d="$MODDIR/$part/fonts"
+    for f in "$d"/*.ttf "$d"/*.otf "$d"/*.ttc; do
+        [ -e "$f" ] || [ -L "$f" ] || continue
+        NGEN=$((NGEN + 1))
+    done
+done
 LINK_GEN=false
-[ "${NGEN:-0}" -gt 0 ] && LINK_GEN=true
+[ "$NGEN" -gt 0 ] && LINK_GEN=true
 
 MAPPED=false
-# 关键：不能只看 /proc/mounts 有没有 /system/fonts —— 每台 Android 都有这个挂载点。
-# 必须证明系统路径下的文件内容确实与模块目标一致，不能只比文件名或大小。
-if [ "$LINK_GEN" = "true" ]; then
-    for f in "$MODDIR/system/fonts"/*.ttf "$MODDIR/system/fonts"/*.otf "$MODDIR/system/fonts"/*.ttc; do
+# 跨分区核对模块生成项与系统当前可见文件，不能只检查 /system/fonts。
+for part in $PARTS; do
+    d="$MODDIR/$part/fonts"
+    sysdir="/$part/fonts"
+    for f in "$d"/*.ttf "$d"/*.otf "$d"/*.ttc; do
         [ -e "$f" ] || [ -L "$f" ] || continue
         base=$(basename "$f" 2>/dev/null)
         [ -n "$base" ] || continue
-        sys="/system/fonts/$base"
+        sys="$sysdir/$base"
         [ -f "$sys" ] || continue
         src="$f"
         [ -L "$src" ] && src=$(readlink -f "$src" 2>/dev/null)
         [ -n "$src" ] && [ -f "$src" ] || continue
-        # 真正验证系统当前可见文件与模块目标内容一致；仅比较大小会误判同尺寸字体。
         if cmp -s "$src" "$sys" 2>/dev/null; then
             MAPPED=true
-            break
+            break 2
         fi
     done
-fi
+done
 
 # HyperOS 主题链：必须是 theme/fonts 下真实存在的文件
 # 只有本模块写过 theme 目标（applied 或存在备份）时才认 theme 链。
@@ -76,8 +84,6 @@ fi
 if [ "$APPLIED" != "true" ] && [ "$LINK_GEN" != "true" ] && [ ! -f "$CONFDIR/mount-txn" ]; then
     MAPPED=false
 fi
-
-MOUNTED=$MAPPED
 
 # visible：SystemUI 进程是否能看到目标（弱判断，无法做系统级证明）
 VISIBLE=false
@@ -102,6 +108,10 @@ fi
 if [ -f "$CONFDIR/manual" ] && [ "$MAPPED" = "true" ]; then
     VERIFIED=true
 fi
+
+# mounted 必须同时满足系统可见映射与后端验证；mapped 仅作为弱证据单独展示。
+MOUNTED=false
+[ "$MAPPED" = "true" ] && [ "$VERIFIED" = "true" ] && MOUNTED=true
 
 # 开机保护状态
 PROTECT=false; PHASE=""
