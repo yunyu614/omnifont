@@ -21,5 +21,12 @@ assert.ok(result.reports[1].warnings.includes('OEM_CUSTOMIZATION_SEMANTICS_UNRES
 assert.equal(agg.inspectFontFile('../Roboto.ttf',inventory).status,'rejected-unsafe-path');
 assert.equal(agg.inspectFontFile('/system/fonts/Roboto.ttf',inventory).status,'rejected-unsafe-path');
 assert.equal(agg.inspectFontFile('missing.ttf',inventory).status,'not-in-inventory');
+const reportStyleInventory = [
+ {path:'/system/fonts/Report.ttf',basename:'Report.ttf',exists:true,is_symlink:true,size_bytes:789}
+];
+const reportStyle = agg.inspectFontFile('Report.ttf',reportStyleInventory);
+assert.equal(reportStyle.status,'symlink');
+assert.equal(reportStyle.candidates[0].size,789);
+assert.equal(reportStyle.candidates[0].symlink,true);
 assert.throws(()=>agg.aggregate([]),e=>e.code==='PROFILE_SOURCES');
 console.log('v4 ROM font profile aggregation tests: PASS');
