@@ -31,7 +31,15 @@
     const romFingerprint = romRules.evaluate({ profile, configuration_dump: dump, _parsedSources: analysis.reports }, options && options.romProfileRules ? options.romProfileRules : { schema: romRules.schema, rules: [] });
     let mountObservation = null;
     if (mountInfoParser && profile.mountinfo_status === 'filtered-target-relevant' && typeof profile.mountinfo === 'string' && profile.mountinfo.length) {
-      mountObservation = mountInfoParser.parse(profile.mountinfo, options && options.mountInfoLimits);
+      try {
+        mountObservation = mountInfoParser.parse(profile.mountinfo, options && options.mountInfoLimits);
+      } catch (error) {
+        mountObservation = {
+          schema: 'omnifont.mountinfo-observation.v1', readOnly: true,
+          status: 'rejected', errorCode: error && error.code ? error.code : 'MOUNTINFO_PARSE_FAILED',
+          providerIdentity: 'unknown', mountSuccess: 'not-established'
+        };
+      }
     }
     return {
       ok: true,
