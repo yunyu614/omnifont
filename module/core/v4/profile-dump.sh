@@ -70,6 +70,27 @@ ofv4_runtime_font_config_capture() {
     '
 }
 
+# Compact read-only endpoint for WebUI. Avoid returning the full XML inventory
+# when the caller only needs the current FontManagerService dump.
+ofv4_runtime_font_config_json() {
+    runtime_dump=$(ofv4_runtime_font_config_capture 2>/dev/null || true)
+    runtime_status=unavailable
+    runtime_truncated=false
+    [ -n "$runtime_dump" ] && runtime_status=service-config-observed
+    case "$runtime_dump" in *"[OMNIFONT_RUNTIME_DUMP_TRUNCATED]"*) runtime_truncated=true ;; esac
+    runtime_bytes=$(printf '%s' "$runtime_dump" | wc -c | tr -d ' ')
+    case "$runtime_bytes" in ''|*[!0-9]*) runtime_bytes=0 ;; esac
+    printf '{"schema":"omnifont.runtime-font-config.v1","read_only":true,"status":'
+    _ofv4_json_string "$runtime_status"
+    printf ',"truncated":%s,"size_bytes":%s,"text":' "$runtime_truncated" "$runtime_bytes"
+    if [ "$runtime_status" = service-config-observed ]; then
+        _ofv4_json_string "$runtime_dump"
+    else
+        printf 'null'
+    fi
+    printf '}\\n'
+}
+
 ofv4_profile_dump_json() {
     max_file=${OFV4_PROFILE_DUMP_MAX_FILE_BYTES:-4194304}
     max_total=${OFV4_PROFILE_DUMP_MAX_TOTAL_BYTES:-12582912}
