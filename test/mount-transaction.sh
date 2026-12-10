@@ -23,6 +23,14 @@ MODDIR="$TMP" sh "$MM" apply "$TMP/plan.tsv" >/dev/null
 [ ! -e "$TMP/product/fonts/B.ttf" ]
 [ -L "$TMP/vendor/fonts/External.ttf" ]
 
+# 目标被其它组件占用时必须拒绝覆盖，并恢复当前 OmniFont 结构。
+printf 'External.ttf\tnew.ttf\tvendor\n' > "$TMP/plan-conflict.tsv"
+OUT=$(MODDIR="$TMP" sh "$MM" apply "$TMP/plan-conflict.tsv" 2>/dev/null || true)
+case "$OUT" in *'"ok":false'*) ;; *) echo "expected slot conflict rejection"; exit 1 ;; esac
+[ -L "$TMP/system/fonts/C.ttf" ]
+[ -L "$TMP/product/fonts/D.ttf" ]
+[ -L "$TMP/vendor/fonts/External.ttf" ]
+
 # 在正式结构切换后、事务记录写入前强制杀进程。
 printf 'E.ttf\tnew.ttf\tsystem\n' > "$TMP/plan2.tsv"
 set +e
