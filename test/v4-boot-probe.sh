@@ -83,7 +83,7 @@ chmod 0755 "$tmp/fakebin/cmd"
 ofv4_probe_font_snapshot service-fail
 node - "$OFV4_PROBE_LOG" <<'NODE'
 const fs=require('node:fs');
-const rows=fs.readFileSync(process.argv[2],'utf8').trim().split('\\n').map(x=>JSON.parse(x));
+const rows=fs.readFileSync(process.argv[2],'utf8').trim().split('\n').map(x=>JSON.parse(x));
 const row=rows.find(x=>x.event==='runtime-font-snapshot-service-fail');
 if(!row || !row.detail.includes('runtime_status=timeout-or-command-failed')) throw Error('failed command must be marked unavailable');
 if(!row.detail.includes('exit_code=7')) throw Error('failed command exit code missing');
