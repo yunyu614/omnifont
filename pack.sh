@@ -10,7 +10,8 @@ rm -f "$OUT"
 mkdir -p dist
 
 # 同步 WebUI 到模块
-rm -rf module/webroot && cp -r webui module/webroot
+# module/webroot 是唯一源，webui/ 是历史副本，不再覆盖
+[ -d module/webroot ] || { echo "module/webroot 不存在"; exit 1; }
 
 # 确保运行时目录存在（缺一个就可能让 magic mount 静默失效）
 mkdir -p module/fonts module/config module/backup module/system/fonts \
