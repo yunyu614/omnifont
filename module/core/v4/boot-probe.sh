@@ -76,7 +76,7 @@ ofv4_probe_font_snapshot() {
         line = $0
         if (bytes + length(line) + 1 <= limit) { print line; bytes += length(line) + 1; count++ } else exit
       }
-      END { if (count == 0) exit 3 }
+      END { }
     ' 2>/dev/null)
     if [ -z "$_summary" ]; then
         ofv4_probe_record "runtime-font-snapshot-$_stage" "runtime_status=unavailable-or-unrecognized"
