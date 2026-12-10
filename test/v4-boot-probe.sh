@@ -65,13 +65,13 @@ export PATH
 ofv4_probe_font_snapshot post-mount
 node - "$OFV4_PROBE_LOG" <<'NODE'
 const fs=require('node:fs');
-const rows=fs.readFileSync(process.argv[2],'utf8').trim().split('\\n').map(x=>JSON.parse(x));
+const rows=fs.readFileSync(process.argv[2],'utf8').trim().split('\n').map(x=>JSON.parse(x));
 const row=rows.find(x=>x.event==='runtime-font-snapshot-post-mount');
 if(!row) throw Error('runtime snapshot event missing');
 if(!row.detail.includes('runtime_status=observed')) throw Error('runtime snapshot not observed: '+row.detail);
 if(!row.detail.includes('/data/fonts/files/Roboto-Regular.ttf')) throw Error('named sans-serif path missing');
-if(!row.detail.includes('lang=\\\\\\"zh-Hans\\\\\\"')) throw Error('zh-Hans fallback missing');
-if(row.detail.includes('lang=\\\\\\"ja\\\\\\"')) throw Error('unrelated Japanese fallback leaked into snapshot');
+if(!row.detail.includes('lang="zh-Hans"')) throw Error('zh-Hans fallback missing');
+if(row.detail.includes('lang="ja"')) throw Error('unrelated Japanese fallback leaked into snapshot');
 if(!row.detail.includes('summary_cksum=')) throw Error('snapshot checksum missing');
 NODE
 ofv4_probe_disable >/dev/null
