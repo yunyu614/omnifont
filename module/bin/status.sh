@@ -49,7 +49,9 @@ LINK_GEN=false
 [ "$NGEN" -gt 0 ] && LINK_GEN=true
 
 MAPPED=false
+NMAP=0
 # 跨分区核对模块生成项与系统当前可见文件，不能只检查 /system/fonts。
+# 必须所有已生成槽位都在系统路径可见，不能用“命中一个”冒充整套字体生效。
 for part in $PARTS; do
     d="$MODDIR/$part/fonts"
     sysdir="/$part/fonts"
@@ -63,11 +65,11 @@ for part in $PARTS; do
         [ -L "$src" ] && src=$(readlink -f "$src" 2>/dev/null)
         [ -n "$src" ] && [ -f "$src" ] || continue
         if cmp -s "$src" "$sys" 2>/dev/null; then
-            MAPPED=true
-            break 2
+            NMAP=$((NMAP + 1))
         fi
     done
 done
+[ "$NGEN" -gt 0 ] && [ "$NMAP" -eq "$NGEN" ] && MAPPED=true
 
 # HyperOS 主题链：必须是 theme/fonts 下真实存在的文件
 # 只有本模块写过 theme 目标（applied 或存在备份）时才认 theme 链。
