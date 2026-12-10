@@ -33,6 +33,47 @@ for(const k of ['detail','boot_guard_phase','epoch','uptime_seconds','boot_id','
   if(!(k in d)) throw Error('missing '+k);
 }
 NODE
+# A runtime snapshot is captured only after explicit opt-in and is bounded
+# to sans-serif plus Chinese fallback families (not every ROM font family).
+mkdir -p "$tmp/fakebin"
+cat > "$tmp/fakebin/cmd" <<'SH'
+#!/system/bin/sh
+[ "$1" = font ] && [ "$2" = dump ] || exit 2
+cat "$OFV4_PROBE_FONT_FIXTURE"
+SH
+chmod 0755 "$tmp/fakebin/cmd"
+cat > "$tmp/font-dump.txt" <<'DUMP'
+Named Family (sans-serif)
+  Family
+    style = FontStyle {weight=400, slant=0}, path = /data/fonts/files/Roboto-Regular.ttf
+      Font is updated from /system/fonts/Roboto-Regular.ttf
+Named Family (serif)
+  Family
+    style = FontStyle {weight=400, slant=0}, path = /system/fonts/NotoSerif-Regular.ttf
+Dump Fallback Families
+  Fallback Family [0]: lang="zh"
+    style = FontStyle {weight=400, slant=0}, path = /system/fonts/MiSansL3.otf
+  Fallback Family [1]: lang="zh-Hans"
+    style = FontStyle {weight=400, slant=0}, path = /system/fonts/NotoSansCJK-Regular.ttc, index = 2
+  Fallback Family [2]: lang="ja"
+    style = FontStyle {weight=400, slant=0}, path = /system/fonts/NotoSansCJK-Regular.ttc, index = 0
+DUMP
+OFV4_PROBE_FONT_FIXTURE="$tmp/font-dump.txt"
+export OFV4_PROBE_FONT_FIXTURE
+PATH="$tmp/fakebin:$PATH"
+export PATH
+ofv4_probe_font_snapshot post-mount
+node - "$OFV4_PROBE_LOG" <<'NODE'
+const fs=require('node:fs');
+const rows=fs.readFileSync(process.argv[2],'utf8').trim().split('\\n').map(x=>JSON.parse(x));
+const row=rows.find(x=>x.event==='runtime-font-snapshot-post-mount');
+if(!row) throw Error('runtime snapshot event missing');
+if(!row.detail.includes('runtime_status=observed')) throw Error('runtime snapshot not observed: '+row.detail);
+if(!row.detail.includes('/data/fonts/files/Roboto-Regular.ttf')) throw Error('named sans-serif path missing');
+if(!row.detail.includes('lang=\\\\\\"zh-Hans\\\\\\"')) throw Error('zh-Hans fallback missing');
+if(row.detail.includes('lang=\\\\\\"ja\\\\\\"')) throw Error('unrelated Japanese fallback leaked into snapshot');
+if(!row.detail.includes('summary_cksum=')) throw Error('snapshot checksum missing');
+NODE
 ofv4_probe_disable >/dev/null
 ofv4_probe_record must-not-be-recorded
 [ "$(wc -l < "$OFV4_PROBE_LOG" | tr -d ' ')" = 1 ]
