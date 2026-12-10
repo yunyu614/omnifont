@@ -43,6 +43,9 @@ case "${1:-diagnose}" in
         ofv4_profile_inventory
         ofv4_profile_dump_json
         ;;
+    runtime-font-config)
+        ofv4_runtime_font_config_json
+        ;;
     boot-evidence)
         ofv4_detect_manager
         ofv4_profile_inventory
