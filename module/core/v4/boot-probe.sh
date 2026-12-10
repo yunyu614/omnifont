@@ -4,6 +4,7 @@ OFV4_PROBE_STATE_DIR=${OFV4_PROBE_STATE_DIR:-/data/adb/omnifont/boot-probe}
 OFV4_PROBE_ENABLED_FILE="$OFV4_PROBE_STATE_DIR/boot-probe.enabled"
 OFV4_PROBE_LOG="$OFV4_PROBE_STATE_DIR/boot-probe.jsonl"
 OFV4_PROBE_MAX_BYTES=262144
+OFV4_PROBE_SYSTEM_FONTS_DIR=${OFV4_PROBE_SYSTEM_FONTS_DIR:-/system/fonts}
 
 _ofv4_probe_escape() {
     printf '%s' "$1" | awk '{
@@ -18,6 +19,29 @@ _ofv4_probe_escape() {
 _ofv4_probe_q() { printf '"%s"' "$(_ofv4_probe_escape "$1")"; }
 _ofv4_probe_prop() {
     if command -v getprop >/dev/null 2>&1; then getprop "$1" 2>/dev/null; else printf ''; fi
+}
+_ofv4_probe_file_cksum() {
+    [ -f "$1" ] || { printf 'missing'; return 0; }
+    cksum "$1" 2>/dev/null | awk '{print $1 ":" $2}'
+}
+ofv4_probe_overlay_evidence() {
+    _moddir=${MODDIR:-/data/adb/modules/omnifont}
+    _state="$_moddir/config/xiaomi-runtime-overlay.state"
+    [ -f "$_state" ] || { printf 'overlay_state=absent'; return 0; }
+    _items=
+    for _spec in latin:Roboto-Regular.ttf cjk:MiSansL3.otf ttc:NotoSansCJK-Regular.ttc; do
+        _key=${_spec%%:*}
+        _file=${_spec#*:}
+        _expected=$(sed -n "s/^hash_$_key=//p" "$_state" 2>/dev/null | head -1)
+        _actual=$(_ofv4_probe_file_cksum "$OFV4_PROBE_SYSTEM_FONTS_DIR/$_file")
+        if [ -z "$_expected" ]; then _status=no-expected
+        elif [ "$_actual" = missing ]; then _status=missing
+        elif [ "$_actual" = "$_expected" ]; then _status=match
+        else _status=mismatch
+        fi
+        _items="${_items}${_items:+,}$_file:$_status"
+    done
+    printf 'overlay_state=present;active_files=%s' "$_items"
 }
 ofv4_probe_enable() {
     mkdir -p "$OFV4_PROBE_STATE_DIR" 2>/dev/null || return 1
@@ -69,12 +93,13 @@ ofv4_probe_status() {
 ofv4_probe_font_snapshot() {
     _stage=${1:-unknown}
     [ -f "$OFV4_PROBE_ENABLED_FILE" ] || return 0
+    _overlay_evidence=$(ofv4_probe_overlay_evidence)
     if ! command -v cmd >/dev/null 2>&1; then
-        ofv4_probe_record "runtime-font-snapshot-$_stage" "runtime_status=cmd-unavailable"
+        ofv4_probe_record "runtime-font-snapshot-$_stage" "runtime_status=cmd-unavailable;$_overlay_evidence"
         return 0
     fi
     if ! command -v timeout >/dev/null 2>&1; then
-        ofv4_probe_record "runtime-font-snapshot-$_stage" "runtime_status=timeout-command-unavailable"
+        ofv4_probe_record "runtime-font-snapshot-$_stage" "runtime_status=timeout-command-unavailable;$_overlay_evidence"
         return 0
     fi
     if _raw=$(timeout 2 cmd font dump 2>/dev/null); then
@@ -83,7 +108,7 @@ ofv4_probe_font_snapshot() {
         _dump_rc=$?
     fi
     if [ "$_dump_rc" -ne 0 ]; then
-        ofv4_probe_record "runtime-font-snapshot-$_stage" "runtime_status=timeout-or-command-failed;exit_code=$_dump_rc"
+        ofv4_probe_record "runtime-font-snapshot-$_stage" "runtime_status=timeout-or-command-failed;exit_code=$_dump_rc;$_overlay_evidence"
         return 0
     fi
     _summary=$(printf '%s\n' "$_raw" | awk '
@@ -105,12 +130,12 @@ ofv4_probe_font_snapshot() {
       END { }
     ' 2>/dev/null)
     if [ -z "$_summary" ]; then
-        ofv4_probe_record "runtime-font-snapshot-$_stage" "runtime_status=unavailable-or-unrecognized"
+        ofv4_probe_record "runtime-font-snapshot-$_stage" "runtime_status=unavailable-or-unrecognized;$_overlay_evidence"
         return 0
     fi
     _summary_bytes=$(printf '%s' "$_summary" | wc -c | tr -d ' ')
     _summary_hash=$(printf '%s' "$_summary" | cksum 2>/dev/null | awk '{print $1 ":" $2}')
-    ofv4_probe_record "runtime-font-snapshot-$_stage" "runtime_status=observed;summary_bytes=$_summary_bytes;summary_cksum=$_summary_hash;summary=$_summary"
+    ofv4_probe_record "runtime-font-snapshot-$_stage" "runtime_status=observed;summary_bytes=$_summary_bytes;summary_cksum=$_summary_hash;$_overlay_evidence;summary=$_summary"
     return 0
 }
 
