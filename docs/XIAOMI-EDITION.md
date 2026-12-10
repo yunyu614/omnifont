@@ -1,0 +1,68 @@
+# OmniFont Xiaomi Edition v4.1
+
+## Product boundary
+
+OmniFont v4.1 is scoped to Xiaomi and Redmi devices running MIUI or HyperOS.
+Other Android ROMs are unsupported. Root-manager compatibility is a separate
+axis: Magisk, KernelSU, KernelSU Next, SukiSU Ultra and APatch are detected
+through the existing manager adapter, but a detected manager is not proof that
+its mount provider is active or compatible.
+
+## Current implementation boundary
+
+This branch preserves the existing font library, parser, WebUI, transaction
+lock, backup/recovery code, runtime FontManagerService reader and opt-in boot
+probe. It adds a Xiaomi-specific read-only profile and advisory plan.
+
+The profile records:
+- Xiaomi/Redmi device and ROM properties;
+- Root manager identity and confidence;
+- metamodule link and current mount namespace evidence;
+- existing font XML/config files and SHA-256;
+- available font directories;
+- bounded `cmd font dump` output, status, byte count and checksum.
+
+The planner intentionally returns `writable:false`. It does not convert a
+runtime path list into a blind replacement list. A writable backend must prove
+font cmap coverage, weight/slant compatibility, TTC face-index preservation,
+shared-file references, mount visibility at boot, SELinux behavior and a
+tested rollback path for the exact device/ROM profile.
+
+## Why this is strict
+
+A static `fonts.xml` file may differ from the FontManagerService runtime dump.
+A theme font copy is not proof of system-wide FontManager coverage. TTC files
+can be shared by multiple fallback families with different face indexes.
+Replacing a TTC container with one TTF can break language fallback. Root
+manager detection and a metamodule marker do not prove that a mount happened
+in the process namespace used by system services.
+
+## CLI
+
+- `sh module/core/xiaomi/profile.sh detect`
+- `sh module/core/xiaomi/profile.sh report`
+- `sh module/core/xiaomi/profile.sh plan`
+
+The report and plan are read-only. Share the profile JSON only after reviewing
+device identifiers and build fingerprint for privacy.
+
+## Validation matrix
+
+| Area | Current state |
+|---|---|
+| Xiaomi / Redmi detection | Implemented, read-only |
+| MIUI / HyperOS identification | Implemented, read-only |
+| Root manager detection | Existing adapter retained |
+| Runtime font config | Existing reader retained; Xiaomi profile wraps it |
+| Advisory target report | Implemented; non-writable |
+| Full system-family replacement | Not implemented / not certified |
+| Chinese fallback and TTC face-preserving replacement | Not implemented / not certified |
+| Root-manager mount timing on each supported manager | Requires device testing |
+| Actual Typeface and glyph rendering | Requires device testing |
+| Recovery and uninstall | Existing mechanisms retained; Xiaomi backend audit required |
+
+## Release gate
+
+Do not mark a backend or manager as fully supported until install, apply,
+reboot persistence, SystemUI stability, language fallback, rollback and
+uninstall have been tested on a real Xiaomi device with that manager.
