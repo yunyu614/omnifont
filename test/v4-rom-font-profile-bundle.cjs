@@ -9,7 +9,7 @@ const bundle = {
     device: { manufacturer: 'Xiaomi', device: 'fixture' },
     manager: { name: 'kernelsu' }, rom: { family: 'hyperos', confidence: 'low' },
     mountinfo_status: 'filtered-target-relevant',
-    mountinfo: '40 1 0:50 / /system rw - overlay overlay rw\\n41 40 8:1 /fonts /system/fonts rw - ext4 /dev/block/dm-1 rw',
+    mountinfo: '40 1 0:50 / /system rw - overlay overlay rw\n41 40 8:1 /fonts /system/fonts rw - ext4 /dev/block/dm-1 rw',
     font_inventory: [
       { path: '/system/fonts/Roboto-Regular.ttf', exists: true, is_symlink: false, size_bytes: 100 },
       { path: '/product/fonts/Roboto-Regular.ttf', exists: true, is_symlink: true, size_bytes: 100 },
