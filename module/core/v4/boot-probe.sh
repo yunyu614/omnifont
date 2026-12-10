@@ -54,6 +54,12 @@ ofv4_probe_record() {
     [ -n "${APATCH:-}" ] && manager=apatch
     [ -n "${KSU:-}" ] && [ "$manager" = unknown ] && manager=kernelsu
     [ -n "${MAGISK_VER:-}" ] && manager=magisk
+    guard_phase=unknown
+    if [ -n "${OFV4_PROBE_GUARD_STATE_PATH:-}" ] && [ -r "$OFV4_PROBE_GUARD_STATE_PATH" ]; then
+        guard_phase=$(sed -n 's/^phase=//p' "$OFV4_PROBE_GUARD_STATE_PATH" 2>/dev/null | head -1)
+        [ -n "$guard_phase" ] || guard_phase=state-present-phase-unknown
+    fi
+    detail=${2:-}
     # Keep only a tiny, path-filtered mount summary; never dump the full mount table.
     mount_summary=unavailable
     if [ -r /proc/self/mountinfo ]; then
@@ -67,7 +73,7 @@ ofv4_probe_record() {
         rm -f "$OFV4_PROBE_LOG.1" 2>/dev/null
         mv "$OFV4_PROBE_LOG" "$OFV4_PROBE_LOG.1" 2>/dev/null || : > "$OFV4_PROBE_LOG"
     fi
-    line="{\"schema\":\"omnifont.boot-probe.v1\",\"event\":$(_ofv4_probe_q "$stage"),\"epoch\":$epoch,\"uptime_seconds\":$(_ofv4_probe_q "$uptime"),\"boot_id\":$(_ofv4_probe_q "$boot_id"),\"mount_namespace\":$(_ofv4_probe_q "$namespace"),\"manager_hint\":$(_ofv4_probe_q "$manager"),\"sys_boot_completed\":$(_ofv4_probe_q "$boot_completed"),\"bootanim\":$(_ofv4_probe_q "$bootanim"),\"font_mountpoints\":$(_ofv4_probe_q "$mount_summary")}"
+    line="{\"schema\":\"omnifont.boot-probe.v1\",\"event\":$(_ofv4_probe_q "$stage"),\"detail\":$(_ofv4_probe_q "$detail"),\"boot_guard_phase\":$(_ofv4_probe_q "$guard_phase"),\"epoch\":$epoch,\"uptime_seconds\":$(_ofv4_probe_q "$uptime"),\"boot_id\":$(_ofv4_probe_q "$boot_id"),\"mount_namespace\":$(_ofv4_probe_q "$namespace"),\"manager_hint\":$(_ofv4_probe_q "$manager"),\"sys_boot_completed\":$(_ofv4_probe_q "$boot_completed"),\"bootanim\":$(_ofv4_probe_q "$bootanim"),\"font_mountpoints\":$(_ofv4_probe_q "$mount_summary")}"
     printf '%s\n' "$line" >> "$OFV4_PROBE_LOG" 2>/dev/null || return 0
     chmod 0600 "$OFV4_PROBE_LOG" 2>/dev/null || true
     return 0
