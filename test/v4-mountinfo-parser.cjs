@@ -28,4 +28,7 @@ assert.equal(result.interpretation.mountSuccess, 'not-established');
 assert.equal(result.malformedRecordCount, 1);
 assert.throws(() => parser.parse('x'.repeat(2 * 1024 * 1024 + 1)), e => e.code === 'MOUNTINFO_TOO_LARGE');
 assert.throws(() => parser.parse(null), e => e.code === 'MOUNTINFO_INPUT');
+const truncated = parser.parse('OMNIFONT_MOUNTINFO_CAPTURE_TRUNCATED');
+assert.equal(truncated.complete, false);
+assert.equal(truncated.errors[0].code, 'CAPTURE_TRUNCATED');
 console.log('v4 mountinfo parser tests: PASS');
