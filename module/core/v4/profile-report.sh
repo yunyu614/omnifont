@@ -74,8 +74,13 @@ ofv4_font_inventory_json() {
                 case "$size" in ''|*[!0-9]*) size=0 ;; esac
             fi
             [ "$first" = true ] || printf ','
+            resolved_path=
+            if [ "$is_link" = true ] && [ "$exists" = true ] && command -v readlink >/dev/null 2>&1; then
+                resolved_path=$(readlink -f "$file" 2>/dev/null)
+            fi
             printf '{"path":'; _ofv4_json_string "$file"
             printf ',"basename":'; _ofv4_json_string "$basename"
+            printf ',"resolved_path":'; _ofv4_json_string "$resolved_path"
             printf ',"exists":%s,"is_symlink":%s,"size_bytes":%s}' "$exists" "$is_link" "$size"
             first=false
         done
