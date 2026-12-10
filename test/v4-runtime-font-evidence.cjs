@@ -43,7 +43,7 @@ const deviceLike = api.analyze({
     '    style = FontStyle { weight=400, slant=0}, path = /system/fonts/NotoSansCJK-Regular.ttc, index = 2, rev=2.004',
     '  Fallback Family [3]: lang="ja"',
     '    style = FontStyle { weight=400, slant=0}, path = /system/fonts/NotoSansCJK-Regular.ttc, index = 0, rev=2.004'
-  ].join('\\n')
+  ].join('\n')
 });
 assert.equal(deviceLike.status, 'service-config-observed');
 assert.equal(deviceLike.fontEntryCount, 5);
