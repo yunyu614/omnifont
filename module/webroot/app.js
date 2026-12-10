@@ -1015,10 +1015,9 @@
     if (runtimeButton) runtimeButton.onclick = async () => {
       busy(true, '读取运行时字体配置…');
       try {
-        const bundle = await omni('profile-bundle');
-        const snapshot = bundle && bundle.configuration_dump && bundle.configuration_dump.runtime_font_config;
+        const snapshot = await omni('runtime-font-config');
         const parser = window.OmniFontRuntimeFontEvidence;
-        if (!bundle || bundle.schema !== 'omnifont.profile-bundle.v1') throw new Error(bundle.error || '诊断数据格式不正确');
+        if (!snapshot || snapshot.schema !== 'omnifont.runtime-font-config.v1') throw new Error(snapshot.error || '运行时配置数据格式不正确');
         if (!parser || typeof parser.analyze !== 'function') throw new Error('运行时字体解析器未加载');
         const parsed = parser.analyze(snapshot);
         const rows = (parsed.fontEntries || []).slice(0, 160).map((entry) => {
