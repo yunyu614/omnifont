@@ -81,6 +81,8 @@ jobs:
         run: |
           node --check module/webroot/v4/font-specimen-evidence.js
           node test/v4-font-specimen-evidence.cjs
+          node --check module/webroot/v4/font-specimen-compare.js
+          node test/v4-font-specimen-compare.cjs
           test -s module/webroot/font-specimen.html
           grep -q 'nativeTypefaceSelection' module/webroot/v4/font-specimen-evidence.js
       - name: Build module ZIP
