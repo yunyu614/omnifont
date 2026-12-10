@@ -52,7 +52,7 @@
         continue;
       }
       const mountId = fields[0], parentId = fields[1], device = fields[2];
-      if (!/^\\d+$/.test(mountId) || !/^\\d+$/.test(parentId) || !/^\\d+:\\d+$/.test(device)) {
+      if (!/^\d+$/.test(mountId) || !/^\d+$/.test(parentId) || !/^\d+:\d+$/.test(device)) {
         errors.push({ line: index + 1, code: 'INVALID_IDENTITY_FIELDS' });
         continue;
       }
