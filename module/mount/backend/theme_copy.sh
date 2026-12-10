@@ -15,6 +15,7 @@
 MODDIR=${MODDIR:-$(cd -- "$(dirname -- "$0")/../.." 2>/dev/null && pwd)}
 FONTS="$MODDIR/fonts"
 CONFDIR="$MODDIR/config"
+. "$MODDIR/bin/lib-sfnt.sh" 2>/dev/null
 
 BACKUP="$MODDIR/backup/theme-orig"
 THEME_DIR=/data/system/theme/fonts
@@ -67,9 +68,20 @@ _apply() {
     # 【fail-closed】改任何东西之前先备份原始主题字体
     _backup_once || { echo '{"ok":false,"backend":"theme_copy","error":"备份原始主题字体失败，拒绝修改"}'; return 1; }
 
-    # 复制（临时 → 改名 → 校验 → rename）
-    if ! cp -f "$FONTS/$src" "$TARGET.tmp" 2>/dev/null; then
-        echo '{"ok":false,"backend":"theme_copy","error":"复制失败"}'; return 1
+    # TTC 不能直接按单个 SFNT 解析。主题后端是单文件入口，因此明确提取
+    # TTC 第 0 面作为常规字重；其余面不拼接进同一个 Roboto 槽位。
+    if is_ttc "$FONTS/$src"; then
+        EX=$(sh "$MODDIR/bin/ttc.sh" first "$FONTS/$src" 0 "$TARGET.tmp" 2>/dev/null)
+        [ -s "$TARGET.tmp" ] || {
+            rm -f "$TARGET.tmp" 2>/dev/null
+            printf '{"ok":false,"backend":"theme_copy","error":"TTC 第 0 面提取失败","detail":%s}\n' \
+                "$(sh "$MODDIR/core/jstr.sh" "$EX" 2>/dev/null)"
+            return 1
+        }
+    else
+        if ! cp -f "$FONTS/$src" "$TARGET.tmp" 2>/dev/null; then
+            echo '{"ok":false,"backend":"theme_copy","error":"复制失败"}'; return 1
+        fi
     fi
 
     # 【关键】HyperOS / MIUI 的 fonts.xml 用 postScriptName 匹配字体：
@@ -95,7 +107,6 @@ _apply() {
             ;;
     esac
     # 独立复核 nameID=6，不能只相信子脚本的成功标志。
-    . "$MODDIR/bin/lib-sfnt.sh" 2>/dev/null
     POST=$(name_field "$TARGET.tmp" 6 2>/dev/null)
     [ "$POST" = "MiSansVF" ] || {
         rm -f "$TARGET.tmp" 2>/dev/null
