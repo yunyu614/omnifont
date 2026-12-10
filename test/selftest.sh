@@ -225,7 +225,7 @@ if [ "$MGR" = "Generic" ]; then
     done
 fi
 [ -n "$ROM" ] && ok "rom = $ROM" || bad "rom 为空"
-case "$STR" in theme-copy|module-mount|none) ok "strategy = $STR" ;; *) bad "strategy 非法: $STR" ;; esac
+case "$STR" in theme-copy|unsupported|none) ok "strategy = $STR" ;; *) bad "strategy 非法: $STR" ;; esac
 
 # ---------- 汇总 ----------
 sect "结果"
