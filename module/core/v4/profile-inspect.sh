@@ -21,6 +21,8 @@ ofv4_profile_inventory() {
     OFV4_FONT_LINKS=""
     OFV4_MOUNTINFO=""
     OFV4_MOUNTINFO_STATUS=unavailable
+    OFV4_MOUNT_NAMESPACE=unknown
+    OFV4_COLLECTOR_PID=$
     OFV4_METAMODULE=none
     OFV4_BUILD_DEVICE=$(getprop ro.product.device 2>/dev/null)
     OFV4_BUILD_MANUFACTURER=$(getprop ro.product.manufacturer 2>/dev/null)
@@ -57,11 +59,17 @@ ofv4_profile_inventory() {
         OFV4_METAMODULE=directory
     fi
 
+    namespace_path=${OFV4_MOUNT_NAMESPACE_PATH:-/proc/self/ns/mnt}
+    if [ -r "$namespace_path" ] || [ -L "$namespace_path" ]; then
+        namespace_id=$(readlink "$namespace_path" 2>/dev/null)
+        [ -n "$namespace_id" ] && OFV4_MOUNT_NAMESPACE=$namespace_id
+    fi
+
     mountinfo_path=${OFV4_MOUNTINFO_PATH:-/proc/self/mountinfo}
     if [ -r "$mountinfo_path" ]; then
         OFV4_MOUNTINFO=$(awk '$5 == "/" || $5 ~ "^/(system|system_ext|product|vendor|odm)(/|$)" || $5 ~ "^/data/system/theme(/|$)" { if (++matched <= 20000) print; else { print "OMNIFONT_MOUNTINFO_CAPTURE_TRUNCATED"; exit; } }' "$mountinfo_path" 2>/dev/null)
         OFV4_MOUNTINFO_STATUS=filtered-target-relevant
     fi
     export OFV4_FONT_CONFIGS OFV4_FONT_CONFIG_HASHES OFV4_FONT_DIRS OFV4_FONT_LINKS
-    export OFV4_METAMODULE OFV4_MOUNTINFO OFV4_MOUNTINFO_STATUS OFV4_BUILD_DEVICE OFV4_BUILD_MANUFACTURER OFV4_BUILD_INCREMENTAL
+    export OFV4_METAMODULE OFV4_MOUNTINFO OFV4_MOUNTINFO_STATUS OFV4_MOUNT_NAMESPACE OFV4_COLLECTOR_PID OFV4_BUILD_DEVICE OFV4_BUILD_MANUFACTURER OFV4_BUILD_INCREMENTAL
 }
