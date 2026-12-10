@@ -92,3 +92,19 @@ The resulting state is deliberately conservative: an enabled-looking active link
 - APatch metamodule guide: https://apatch.dev/meta-module.html
 
 All behavior above is scoped to the cited documentation snapshot. Runtime versions, provider builds, device kernel configuration, ROM mount namespaces and OEM boot behavior still require direct inspection and testing.
+
+
+## Read-only mountinfo observation parser
+
+The v4 profile collector now preserves newline-delimited, target-relevant records from `/proc/self/mountinfo` instead of flattening them into a semicolon-delimited string. It filters to the root mount and mountpoints under `/system`, `/system_ext`, `/product`, `/vendor`, `/odm`, and `/data/system/theme`. The capture is read-only and limited to the first 20,000 source lines.
+
+The WebUI analysis adapter parses those records into `omnifont.mountinfo-observation.v1`. It records mount ID, parent ID, major:minor, filesystem root, mountpoint, mount options, optional propagation fields, filesystem type, source and super options. It decodes the kernel's octal path escapes (including space, tab, newline and backslash), filters relevant target relationships, and applies a 2 MiB / 20,000-line parser limit.
+
+Interpretation remains deliberately narrow:
+- `overlay-filesystem` means only that the observed filesystem type is `overlay`.
+- A non-root filesystem root is a `bind-or-subtree-candidate`, not proof of a bind mount or provider ownership.
+- Mountinfo belongs to the current process's mount namespace; it may differ from Android system_server or another app's namespace.
+- Provider identity and successful Android font selection remain `unknown` / `not-established`.
+- Malformed records are reported and make the parsed observation incomplete; limits fail closed.
+
+The kernel documentation defines mountinfo as per-process mount-namespace data and specifies the mount ID, parent ID, device, root, mountpoint, options, filesystem type and source fields. It also documents the octal escapes. See https://docs.kernel.org/filesystems/proc.html and https://man7.org/linux/man-pages/man5/proc_pid_mountinfo.5.html.
