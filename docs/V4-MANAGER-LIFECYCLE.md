@@ -53,3 +53,31 @@
 ## 明确不承诺的事项
 
 “支持 Magisk / KernelSU / APatch”不是只要能安装 ZIP 就算支持。每个 manager × ROM × Android SDK 组合都要分别通过安装、启动阶段、挂载可见性、字体加载、回滚和卸载测试。
+
+## OmniFont boot evidence snapshot
+
+OmniFont now has a strictly read-only `boot-evidence` command and embeds the same snapshot in `profile-report` / `profile-bundle`. It records:
+
+- Manager classification already established by the existing detector.
+- Point-in-time `sys.boot_completed`, `dev.bootcomplete`, `init.svc.bootanim`, boot reason, boot mode, and SDK properties.
+- Kernel boot ID, `/proc/uptime`, this process's mount namespace, current filtered mountinfo status, and detected metamodule marker.
+- A documented lifecycle sequence for the detected manager.
+
+The phase label is intentionally conservative: `boot-completed-property-observed`, `boot-animation-observed`, or `boot-phase-indeterminate`. It is a low-confidence property-derived estimate, not a record that a module hook ran. The lifecycle sequence is labeled `documented-sequence-only-not-execution-proof`. The collector does not install lifecycle hooks, create marker files, invoke services, inspect or execute third-party module scripts, mount anything, or alter font state.
+
+### Lifecycle distinctions retained by the model
+
+| Manager | Documented sequence represented | Important caveat |
+|---|---|---|
+| Magisk | `post-fs-data` before module mounts; `late_start service` later | Do not assume a Magisk `post-mount` module hook. |
+| KernelSU | `post-fs-data`; optional metamodule `metamount.sh`; `post-mount`; `service`; `boot-completed` | `post-mount` visibility depends on the actual installed manager/metamodule path. |
+| APatch | `post-fs-data`; `post-mount`; `late_start service`; `boot-completed` | APatch compatibility mode can expose KernelSU-compatible flags; manager identity remains separately detected. |
+
+Run `sh cli.sh boot-evidence` from the extracted module directory to obtain the standalone snapshot. For the complete correlated report, use `sh cli.sh profile-bundle`. Neither command changes device state.
+
+Official references:
+- Magisk boot scripts: https://magisk.readthedocs.io/en/latest/developers/guides.html
+- Magisk boot process: https://magisk.readthedocs.io/en/latest/developers/internaldetails.html
+- KernelSU module boot scripts: https://kernelsu.org/guide/module.html
+- KernelSU metamodule execution order: https://kernelsu.org/guide/metamodule.html
+- APatch module lifecycle: https://apatch.dev/apm-guide
