@@ -59,7 +59,9 @@ else
     log "webview 已移除（无原始记录）"
 fi
 
-# ---- 4. 清理生成目录与临时产物 ----
+# ---- 4. 清理所有分区的模块挂载结构与临时产物 ----
+# 必须先走后端 rollback；仅删除 system/ 会把 product/system_ext 等软链留在模块中。
+sh "$MODDIR/mount/backend/magic_mount.sh" rollback >/dev/null 2>&1
 rm -rf "$MODDIR/system" "$MODDIR/tools-out" 2>/dev/null
 rm -f "$MODDIR/webroot/preview"/* 2>/dev/null
 
