@@ -68,10 +68,15 @@ ofx_manager() {
 ofx_runtime_dump() {
   OFX_RUNTIME_STATUS=unavailable
   OFX_RUNTIME_DUMP=
-  command -v cmd >/dev/null 2>&1 || { OFX_RUNTIME_STATUS=cmd-unavailable; return; }
-  command -v timeout >/dev/null 2>&1 || { OFX_RUNTIME_STATUS=timeout-unavailable; return; }
-  _d=$(timeout 3 cmd font dump 2>/dev/null)
-  _rc=$?
+  if [ -n "${OFX_RUNTIME_DUMP_FILE:-}" ] && [ -r "$OFX_RUNTIME_DUMP_FILE" ]; then
+    _d=$(cat "$OFX_RUNTIME_DUMP_FILE" 2>/dev/null)
+    _rc=$?
+  else
+    command -v cmd >/dev/null 2>&1 || { OFX_RUNTIME_STATUS=cmd-unavailable; return; }
+    command -v timeout >/dev/null 2>&1 || { OFX_RUNTIME_STATUS=timeout-unavailable; return; }
+    _d=$(timeout 3 cmd font dump 2>/dev/null)
+    _rc=$?
+  fi
   [ "$_rc" -eq 0 ] || { OFX_RUNTIME_STATUS=command-failed; return; }
   _bytes=$(printf '%s' "$_d" | wc -c | tr -d ' ')
   case "$_bytes" in ''|*[!0-9]*) _bytes=0 ;; esac
@@ -181,6 +186,7 @@ ofx_plan() {
       weight="400"; if (match(line,/weight=[0-9]+/)) { weight=substr(line,RSTART,RLENGTH); sub(/^weight=/,"",weight) }
       slant="0"; if (match(line,/slant=[0-9]+/)) { slant=substr(line,RSTART,RLENGTH); sub(/^slant=/,"",slant) }
       path=line; sub(/^.*path = /,"",path); sub(/, (axes|index|fallback|rev).*/,"",path)
+      if (path !~ /^\/(system|product|system_ext|vendor|odm|mi_ext)\/fonts\//) next
       idx="-"; if (match(line,/index = [0-9]+/)) { idx=substr(line,RSTART,RLENGTH); sub(/^index = /,"",idx) }
       axes="-"; if (match(line,/axes = [^,]+/)) { axes=substr(line,RSTART,RLENGTH); sub(/^axes = /,"",axes) }
       print group "\t" family "\t" weight "\t" slant "\t" path "\t" idx "\t" axes
@@ -209,9 +215,11 @@ ofx_plan() {
   done
   printf ']}\n'
 }
-case "${1:-report}" in
-  detect) ofx_detect; printf '%s\n' "$OFX_ROM" ;;
-  report) ofx_report ;;
-  plan) ofx_plan ;;
-  *) echo '{"ok":false,"error":"usage: profile.sh detect|report|plan"}'; exit 2 ;;
-esac
+if [ "${OFX_TEST_SOURCE_ONLY:-0}" != 1 ]; then
+  case "${1:-report}" in
+    detect) ofx_detect; printf '%s\n' "$OFX_ROM" ;;
+    report) ofx_report ;;
+    plan) ofx_plan ;;
+    *) echo '{"ok":false,"error":"usage: profile.sh detect|report|plan"}'; exit 2 ;;
+  esac
+fi
