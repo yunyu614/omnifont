@@ -36,6 +36,10 @@ jobs:
         run: sh test/update-recovery.sh
       - name: Check multi-partition mount transaction
         run: sh test/mount-transaction.sh
+      - name: Check v4 font parser
+        run: |
+          node --check module/webroot/v4/font-parser.js
+          node test/v4-font-parser.cjs
       - name: Check WebUI JavaScript syntax
         run: node --check module/webroot/app.js
       - name: Build module ZIP
