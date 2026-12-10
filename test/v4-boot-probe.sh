@@ -91,8 +91,9 @@ NODE
 # Xiaomi runtime overlay evidence compares active system paths with the
 # checksums persisted by the apply transaction. This is read-only.
 MODDIR="$tmp/module"
+OFV4_PROBE_MODULE_DIR="$tmp/module"
 OFV4_PROBE_SYSTEM_FONTS_DIR="$tmp/system/fonts"
-export MODDIR OFV4_PROBE_SYSTEM_FONTS_DIR
+export MODDIR OFV4_PROBE_MODULE_DIR OFV4_PROBE_SYSTEM_FONTS_DIR
 mkdir -p "$MODDIR/config" "$OFV4_PROBE_SYSTEM_FONTS_DIR"
 printf 'latin-payload' > "$OFV4_PROBE_SYSTEM_FONTS_DIR/Roboto-Regular.ttf"
 printf 'cjk-payload' > "$OFV4_PROBE_SYSTEM_FONTS_DIR/MiSansL3.otf"
