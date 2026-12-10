@@ -268,8 +268,21 @@ _rollback() {
     [ -f "$BACKUP/applied.sha256" ] && applied_hash=$(cat "$BACKUP/applied.sha256" 2>/dev/null)
     current_hash=""
     [ -f "$TARGET" ] && current_hash=$(_hash_file "$TARGET" 2>/dev/null)
-    if [ -n "$applied_hash" ] && [ "$current_hash" = "$applied_hash" ]; then
-        ttype=$(sed -n 's/^target_type=//p' "$BACKUP/meta.txt" | head -1)
+    ttype=$(sed -n 's/^target_type=//p' "$BACKUP/meta.txt" | head -1)
+    already_original=0
+    case "$ttype" in
+        file)
+            original_hash=$(sed -n 's/^target_sha256=//p' "$BACKUP/meta.txt" | head -1)
+            [ -n "$original_hash" ] && [ "$current_hash" = "$original_hash" ] && already_original=1 ;;
+        link)
+            original_link=$(cat "$BACKUP/target-link.txt" 2>/dev/null)
+            [ -n "$original_link" ] && [ "$(readlink "$TARGET" 2>/dev/null)" = "$original_link" ] && already_original=1 ;;
+        none)
+            [ ! -e "$TARGET" ] && [ ! -L "$TARGET" ] && already_original=1 ;;
+    esac
+    if [ "$already_original" = "1" ]; then
+        restored=already-restored
+    elif [ -n "$applied_hash" ] && [ "$current_hash" = "$applied_hash" ]; then
         case "$ttype" in
             file)
                 cp -p "$BACKUP/Roboto-Regular.ttf" "$TARGET.restore.$$" 2>/dev/null &&
