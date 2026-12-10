@@ -173,6 +173,7 @@ slots-detail)
 apply)
     N="$1"; MODE="${2:-global}"
     case "$N" in ''|*/*|..*) echo '{"ok":false,"error":"非法字体名"}'; exit 1 ;; esac
+    case "$MODE" in global|cjk|latin) ;; *) echo '{"ok":false,"error":"应用模式只能是 global / cjk / latin"}'; exit 1 ;; esac
     ROM_NOW=$(sh "$MODDIR/engine/detector.sh" rom 2>/dev/null)
     case "$ROM_NOW:$MODE" in
         HyperOS:cjk|HyperOS:latin|MIUI:cjk|MIUI:latin)
@@ -251,9 +252,42 @@ rollback)
     PREV=$(cat "$CONFDIR/previous" 2>/dev/null | tr -d ' \r\n')
     [ -n "$PREV" ] || { echo '{"ok":false,"error":"没有可回退的字体"}'; exit 1; }
     [ -f "$FONTS/$PREV" ] || { echo '{"ok":false,"error":"上一个字体已从库中删除"}'; exit 1; }
-    printf '%s' "$PREV" > "$CONFDIR/current.new" && mv -f "$CONFDIR/current.new" "$CONFDIR/current"
+
+    ROLLBACK_SAVE="$CONFDIR/.rollback-state.$"
+    mkdir -p "$ROLLBACK_SAVE" || { echo '{"ok":false,"error":"无法创建回退状态快照"}'; exit 1; }
+    for key in current cjk latin previous; do
+        if [ -f "$CONFDIR/$key" ]; then
+            cp -p "$CONFDIR/$key" "$ROLLBACK_SAVE/$key" 2>/dev/null || {
+                rm -rf "$ROLLBACK_SAVE" 2>/dev/null
+                echo '{"ok":false,"error":"回退状态快照失败"}'; exit 1
+            }
+        else
+            : > "$ROLLBACK_SAVE/.absent-$key"
+        fi
+    done
+
+    printf '%s' "$PREV" > "$CONFDIR/current.new" && mv -f "$CONFDIR/current.new" "$CONFDIR/current" || {
+        rm -rf "$ROLLBACK_SAVE" 2>/dev/null
+        echo '{"ok":false,"error":"写入回退字体失败"}'; exit 1
+    }
     rm -f "$CONFDIR/cjk" "$CONFDIR/latin" "$CONFDIR/previous" 2>/dev/null
-    sh "$MODDIR/bin/mount.sh"
+    ROLLBACK_OUT=$(sh "$MODDIR/bin/mount.sh" 2>&1)
+    ROLLBACK_RC=$?
+    if [ "$ROLLBACK_RC" -eq 0 ] && printf '%s' "$ROLLBACK_OUT" | grep -q '"ok":true'; then
+        rm -rf "$ROLLBACK_SAVE" 2>/dev/null
+        printf '%s\n' "$ROLLBACK_OUT"
+    else
+        for key in current cjk latin previous; do
+            if [ -f "$ROLLBACK_SAVE/.absent-$key" ]; then
+                rm -f "$CONFDIR/$key" 2>/dev/null
+            elif [ -f "$ROLLBACK_SAVE/$key" ]; then
+                cp -p "$ROLLBACK_SAVE/$key" "$CONFDIR/$key" 2>/dev/null
+            fi
+        done
+        rm -rf "$ROLLBACK_SAVE" 2>/dev/null
+        [ -n "$ROLLBACK_OUT" ] && printf '%s\n' "$ROLLBACK_OUT" || echo '{"ok":false,"error":"回退失败且后端无输出"}'
+        exit 1
+    fi
     ;;
 
 # 把 tools-out 里的产物导入字体库
