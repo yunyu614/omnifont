@@ -109,9 +109,24 @@ _apply() {
     fi
     mv -f "$TARGET.tmp" "$TARGET" 2>/dev/null || { echo '{"ok":false,"backend":"theme_copy","error":"替换失败"}'; return 1; }
 
-    # 修链
+    # 修链；链接失败必须恢复目标文件，不能返回假成功。
     [ -L "$WEBVIEW" ] && rm -f "$WEBVIEW" 2>/dev/null
-    ln -sf "$TARGET" "$WEBVIEW" 2>/dev/null
+    if ! ln -sf "$TARGET" "$WEBVIEW" 2>/dev/null; then
+        _rollback >/dev/null 2>&1
+        echo '{"ok":false,"backend":"theme_copy","error":"WebView 字体链接创建失败，已尝试恢复"}'; return 1
+    fi
+
+    # 应用后立即走同一套 verify 逻辑，确保返回成功前目标与字体链均有效。
+    V=$(_verify)
+    case "$V" in
+        *'"ok":true'*) ;;
+        *)
+            _rollback >/dev/null 2>&1
+            printf '{"ok":false,"backend":"theme_copy","error":"应用后校验失败，已尝试恢复","detail":%s}\n' \
+                "$(sh "$MODDIR/core/jstr.sh" "$V" 2>/dev/null)"
+            return 1
+            ;;
+    esac
 
     printf '{"ok":true,"backend":"theme_copy","applied":"%s","target":"%s"}\n' "$src" "$TARGET"
 }
@@ -124,10 +139,18 @@ _verify() {
         cur=$(readlink "$WEBVIEW" 2>/dev/null)
         [ "$cur" = "$TARGET" ] || ok=0
     fi
+    # 仅有文件和软链并不代表 Android 能按目标家族加载字体。
+    # HyperOS/MIUI 目标槽位要求 PostScript name=MiSansVF。
     if [ "$ok" = "1" ]; then
-        printf '{"ok":true,"backend":"theme_copy","size":%s}\n' "$(stat -c %s "$TARGET" 2>/dev/null || echo 0)"
+        . "$MODDIR/bin/lib-sfnt.sh" 2>/dev/null
+        psname=$(name_field "$TARGET" 6 2>/dev/null)
+        [ "$psname" = "MiSansVF" ] || ok=0
+    fi
+    if [ "$ok" = "1" ]; then
+        printf '{"ok":true,"backend":"theme_copy","size":%s,"postscript":"MiSansVF","webview":"%s"}\n' \
+            "$(stat -c %s "$TARGET" 2>/dev/null || echo 0)" "$cur"
     else
-        echo '{"ok":false,"backend":"theme_copy"}'
+        echo '{"ok":false,"backend":"theme_copy","error":"目标文件、PostScript 名称或 WebView 链校验失败"}'
     fi
 }
 
