@@ -41,13 +41,11 @@ ofx_detect() {
     *) OFX_ROM=unsupported; OFX_ROM_EVIDENCE=not-xiaomi-device ;;
   esac
   if [ "$OFX_ROM_EVIDENCE" != not-xiaomi-device ]; then
-    if [ -n "$OFX_HYPEROS" ] && [ -n "$OFX_MIUI" ]; then
-      OFX_ROM=ambiguous
-      OFX_ROM_EVIDENCE=conflicting-hyperos-and-miui-properties
-    elif [ -n "$OFX_HYPEROS" ]; then
+    if [ -n "$OFX_HYPEROS" ]; then
       OFX_ROM=hyperos
       OFX_ROM_VERSION=$OFX_HYPEROS
       OFX_ROM_EVIDENCE=ro.mi.os.version.name
+      [ -n "$OFX_MIUI" ] && OFX_ROM_EVIDENCE=ro.mi.os.version.name+legacy-miui-compat-property
     elif [ -n "$OFX_MIUI" ]; then
       OFX_ROM=miui
       OFX_ROM_VERSION=$OFX_MIUI
