@@ -8,6 +8,8 @@ const bundle = {
     schema: 'omnifont.profile-report.v1',
     device: { manufacturer: 'Xiaomi', device: 'fixture' },
     manager: { name: 'kernelsu' }, rom: { family: 'hyperos', confidence: 'low' },
+    mountinfo_status: 'filtered-target-relevant',
+    mountinfo: '40 1 0:50 / /system rw - overlay overlay rw\\n41 40 8:1 /fonts /system/fonts rw - ext4 /dev/block/dm-1 rw',
     font_inventory: [
       { path: '/system/fonts/Roboto-Regular.ttf', exists: true, is_symlink: false, size_bytes: 100 },
       { path: '/product/fonts/Roboto-Regular.ttf', exists: true, is_symlink: true, size_bytes: 100 },
@@ -27,6 +29,9 @@ assert.equal(result.ok, true);
 assert.equal(result.device.device, 'fixture');
 assert.equal(result.sourceStatus.length, 2);
 assert.equal(result.sourceStatus[1].status, 'too-large');
+assert.equal(result.mountObservation.schema, 'omnifont.mountinfo-observation.v1');
+assert.equal(result.mountObservation.mountCount, 2);
+assert.equal(result.mountObservation.interpretation.mountSuccess, 'not-established');
 const audit = Object.fromEntries(result.analysis.fontReferenceAudit.map(x => [x.file, x]));
 assert.equal(audit['Roboto-Regular.ttf'].status, 'multiple-candidates');
 assert.equal(audit['Broken.ttf'].status, 'dangling-symlink');
