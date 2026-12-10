@@ -167,6 +167,13 @@ _verify() {
 
 _rollback() {
     restored="none"; problems=""
+    # 无元数据意味着模块从未成功备份，不能推断系统原文件原本不存在。
+    # fail-safe：不碰系统目标和 WebView 链，避免“首次安装前点恢复”误删系统文件。
+    if [ ! -f "$BACKUP/meta.txt" ]; then
+        rm -f "$TARGET.tmp" 2>/dev/null
+        echo '{"ok":true,"backend":"theme_copy","restored":"unknown","note":"无备份记录，未修改系统主题文件"}'
+        return 0
+    fi
     # 1. 恢复原始主题字体（按类型恢复）
     ttype=""
     [ -f "$BACKUP/meta.txt" ] && ttype=$(sed -n 's/^target_type=//p' "$BACKUP/meta.txt" 2>/dev/null)
