@@ -33,7 +33,8 @@ ofv4_detect_manager() {
     if [ "$OFV4_MANAGER" = unknown ]; then
         _adb_dir=${OFV4_ADB_DIR:-/data/adb}
         _has_ksu=0 _has_apatch=0 _has_magisk=0
-        if [ -d "$_adb_dir/ksu" ] || [ -d "$_adb_dir/ksud" ]; then _has_ksu=1; fi
+        if [ -d "$_adb_dir/ksu" ] || [ -d "$_adb_dir/ksud" ] ||
+           [ -e "$_adb_dir/ksunext" ] || [ -e "$_adb_dir/sukisu" ]; then _has_ksu=1; fi
         if [ -d "$_adb_dir/ap" ] || [ -d "$_adb_dir/apatch" ]; then _has_apatch=1; fi
         if [ -d "$_adb_dir/magisk" ] || [ -x "$_adb_dir/magisk/magisk" ]; then _has_magisk=1; fi
         _count=$((_has_ksu + _has_apatch + _has_magisk))
