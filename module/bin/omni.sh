@@ -53,6 +53,9 @@ case "$CMD" in
 profile-bundle)
     exec sh "$MODDIR/core/v4/cli.sh" profile-bundle
     ;;
+runtime-font-config)
+    exec sh "$MODDIR/core/v4/cli.sh" runtime-font-config
+    ;;
 
 # ---------- 首页聚合状态（单次 Root bridge 调用）----------
 home)
