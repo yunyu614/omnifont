@@ -9,7 +9,12 @@ MODDIR=${0%/*}
 export MODDIR
 
 (
-    sh "$MODDIR/engine/boot-guard.sh" commit 2>/dev/null
+    # 部分 Root 管理器不保证调用 post-mount.sh。
+    # 在 late_start 再做一次幂等 verify，避免 boot-state 永远停在 booting。
+    if [ -f "$MODDIR/config/boot-state" ]; then
+        sh "$MODDIR/engine/boot-guard.sh" verify 2>/dev/null
+        sh "$MODDIR/engine/boot-guard.sh" commit 2>/dev/null
+    fi
 ) &
 
 exit 0
