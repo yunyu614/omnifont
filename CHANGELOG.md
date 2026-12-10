@@ -10,6 +10,8 @@
 - 状态查询覆盖 system/system_ext/product/vendor/odm/my_product/my_stock/mi_ext，不再只检查 system 分区。
 - 槽位明细改用临时 TSV 文件传递映射，修复旧代码把字面量 `\\t`/`\\n` 当成真实分隔符的问题；状态键增加分区，避免跨分区同名字体冲突。
 - `mounted` 必须同时满足所有生成槽位的系统可见映射和后端验证；HyperOS/MIUI 界面显示“主题字体链已验证”，不冒称已验证 SystemUI 实际绘制。
+- Boot Guard、手动恢复和卸载流程统一调用 magic-mount rollback，清除 system_ext/product/vendor 等全部分区登记的模块软链，不再只删除 `system/`。
+- HyperOS manual 模式要求每一个手动覆盖字体都与 `/system/fonts` 对应文件一致，单个命中不能通过启动提交。
 
 ## v3.0.0-r5 (2026-12-10)
 
