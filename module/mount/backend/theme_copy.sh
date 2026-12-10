@@ -34,9 +34,9 @@ _backup_once() {
 
     # 原始 webview 指向
     if [ -L "$WEBVIEW" ]; then
-        readlink "$WEBVIEW" > "$BACKUP/webview-link.txt" 2>/dev/null
+        readlink "$WEBVIEW" > "$BACKUP/webview-link.txt" 2>/dev/null || return 1
     elif [ -f "$WEBVIEW" ]; then
-        cp -f "$WEBVIEW" "$BACKUP/webview-file.bak" 2>/dev/null
+        cp -f "$WEBVIEW" "$BACKUP/webview-file.bak" 2>/dev/null || return 1
     fi
 
     # 权限与 SELinux 上下文
@@ -53,7 +53,10 @@ _backup_once() {
         echo "created_by=omnifont"
         echo "version=$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1)"
         echo "time=$(date '+%Y-%m-%d %H:%M:%S')"
-    } > "$BACKUP/meta.txt" 2>/dev/null
+    } > "$BACKUP/meta.txt" 2>/dev/null || {
+        rm -f "$BACKUP/meta.txt" "$BACKUP/webview-link.txt" "$BACKUP/webview-file.bak" 2>/dev/null
+        return 1
+    }
 
     return 0
 }
