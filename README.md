@@ -1,155 +1,110 @@
 # OmniFont
 
-> 全局字体替换引擎 · 跨 Root 管理器 · 跨 Android ROM · 自带 WebUI
+> Android 全局字体管理与替换模块｜多 Root 管理器适配｜跨分区字体分析｜WebUI｜备份与故障恢复
 
-把兼容的 TTF / OTF / TTC 字体设成系统字体。不改系统分区、不装 APK。
+OmniFont 面向 Android Root 设备，提供系统字体扫描、字体文件解析、替换计划、字体应用、状态核验与恢复能力。项目采用 Shell 核心引擎与 WebUI 管理界面，目标是在不同 Root 管理器和 Android ROM 上，以可检测、可验证、可回滚的方式管理系统字体。
 
-**版本：v3.0.0-r6**（跨分区状态核验与字体应用校验修复版）
+<image alt="OmniFont" />
 
-## 仓库交付范围
+## 当前版本
 
-- 本仓库当前包含 Root 模块、Shell 引擎和 WebUI，不包含独立 Android APK 的源码或 APK 构建工程。
-- Root 管理器适配与 WebUI 桥接是两层能力：模块脚本有 Magisk / KernelSU / KernelSU-Next / SukiSU / APatch 适配；WebUI 需要管理器提供 `ksu.exec`、`kernelsu.exec`、`ascend.exec` 或 `ksuApi.exec` 桥接。没有桥接时页面会显示受限提示，仍可通过 Root Shell 使用命令行。
-- HyperOS / MIUI 的“主题字体链已验证”只代表主题文件、字体内部名称和 WebView 链校验通过，不等同于已证明 SystemUI 实际绘制结果。
+**v4.0.0-rc.1 · Release Candidate**
 
+当前候选包已完成 GitHub Actions 自动化测试和 ZIP 结构校验。自动化测试通过不等于已在所有设备上验证字体实际生效；HyperOS / Android 17 真机验证仍待完成。
 
----
+- [下载 v4.0.0-rc.1 候选包（GitHub Actions Artifact）](https://github.com/yunyu614/omnifont/actions/runs/48532625680)
+- [查看本次构建与测试记录](https://github.com/yunyu614/omnifont/actions/runs/48532625680)
+- [查看 v4 重构分支 PR](https://github.com/yunyu614/omnifont/pull/1)
 
-## 设计原则
+> 下载 Actions Artifact 后，需要先解压外层下载包，再取出其中的 `OmniFont-v4.0.0-rc.1.zip` 交给 Root 管理器安装。不要直接刷写外层 Artifact 压缩包。
 
-1. **单一挂载来源**：扫描 → 分类 → 计划 → 挂载，四个环节解耦，WebUI 和开机脚本调同一套引擎。
-2. **不假设管理器生命周期**：Magisk / KernelSU / KernelSU-Next / SukiSU / APatch 各有 adapter，不共用未验证的假设。
-3. **不假设 ROM 字体链**：由 ROM adapter 选择经过验证的路径；HyperOS / MIUI 走主题字体链：只把主题目标文件、PostScript 名称与 `theme_webview` 链校验通过标记为“主题字体链已验证”，不宣称已验证 SystemUI 的实际绘制结果；其它 ROM 则核对系统分区映射内容。
-4. **启动安全优先**：任何字体操作失败都不影响开机；连续失败自动回滚。
-5. **不知道就不动**：未识别的管理器/ROM 走 Generic adapter，只做已验证的最小操作。
+## 核心能力
 
-## 架构
+- **字体分析**：解析 TTF、OTF、TTC 的名称、字重、字宽、字符映射与可变字体轴等元数据。
+- **跨分区检测**：检查 Android 字体配置、字体目录、软链接和挂载信息，覆盖 system、system_ext、product、vendor、odm 等常见位置。
+- **字体应用安全流程**：应用前执行字体与目标环境预检，避免不完整字体或不明确的目标进入写入流程。
+- **备份与恢复**：保存原始字体对象和指纹；恢复后重新核对文件或软链接状态。
+- **开机保护**：记录启动阶段证据，在挂载或校验异常时进入回滚保护流程。
+- **WebUI 管理**：提供字体库、状态、诊断和字体样本检查等界面能力。
 
-```
-engine/
-  detector.sh      管理器 / ROM / 挂载能力探测
-  adapter.sh       Adapter 调度（按 ID 分发）
-  scanner.sh       跨分区字体扫描（保留真实绝对路径）
-  xml-parser.sh    fonts.xml 解析（family → 文件引用）
-  classifier.sh    槽位角色 / 风险分类
-  planner.sh       生成挂载计划
-  mount-engine.sh  原子执行（临时文件 → 校验 → 替换）
-  boot-guard.sh    开机守卫（start / verify / commit / check / rollback）
+## Root 管理器适配目标
 
-adapters/
-  managers/        magisk / kernelsu / ksunext / sukisu / apatch / generic
-  roms/            hyperos / miui / aosp / pixel / oneui / coloros / oxygenos / originos / flyme / generic
-```
+| 管理器 | 项目适配状态 |
+|---|---|
+| Magisk | 已有适配代码，仍需设备验证 |
+| KernelSU / KernelSU Next | 已有适配代码，仍需设备验证 |
+| SukiSU Ultra | 已有适配代码，仍需设备验证 |
+| APatch | 已有适配代码，仍需设备验证 |
 
-### 开机流程
+OmniFont 会检查管理器类型、挂载能力和相关组件。检测到管理器不代表其挂载后端已在当前设备验证成功；无法确认的环境应拒绝执行高风险操作。
 
-```
-post-fs-data.sh
-  ├─ boot-guard check    上次没提交 → 回滚（清生成目录、恢复 theme 链）
-  ├─ boot-guard start    记录 boot_id + config_hash
-  └─ mount-engine        按计划挂载
+## Android ROM 适配目标
 
-post-mount.sh（管理器 magic mount 之后）
-  └─ boot-guard verify   校验挂载结果，失败立即回滚
+| ROM / 平台 | 当前说明 |
+|---|---|
+| HyperOS / MIUI | 包含主题字体链相关处理与备份恢复逻辑；SystemUI 实际绘制效果仍需真机验证 |
+| AOSP / Pixel | 包含配置识别与通用适配基础；未完成全设备验证 |
+| One UI | 适配识别基础，未完成真机验证 |
+| ColorOS / OxygenOS | 适配识别基础，未完成真机验证 |
+| OriginOS | 适配识别基础，未完成真机验证 |
+| Flyme | 适配识别基础，未完成真机验证 |
 
-service.sh
-  └─ boot-guard commit   等 boot_completed + SystemUI 存活 → 标记成功
-```
+ROM 识别、配置解析、挂载点可见和字体最终被 Android 应用加载，是不同层级的证据。项目不会仅凭 ROM 名称或挂载记录宣称字体已经生效。
 
-**救援逻辑**：`boot-guard check` 发现上次 `phase != committed`，直接回滚并禁用当前配置（`current` → `current.disabled`），用户下次开机一定能进系统。
+## 安全设计
 
-## 槽位分类
+1. **先检测，再计划，再应用**：目标字体、目标路径、挂载能力和备份状态必须通过预检。
+2. **备份可核验**：对关键原始文件记录指纹，备份不完整或校验失败时拒绝继续。
+3. **原子替换**：优先使用临时对象完成准备和校验，再切换目标，降低中途失败留下半成品的风险。
+4. **恢复后复核**：恢复操作结束后重新检查文件哈希、软链接目标和原始不存在状态。
+5. **保护外部变更**：检测到目标被其他组件修改时，不盲目覆盖。
+6. **启动失败保护**：字体应用异常不得以牺牲设备正常启动为代价；无法确认安全时应停止或回滚。
 
-扫描范围：`/system/fonts`、`/system_ext/fonts`、`/product/fonts`、`/vendor/fonts`、`/odm/fonts`、`/my_product/fonts`、`/my_stock/fonts`、`/mi_ext/fonts`。
+## 项目结构
 
-分类依据（按可靠度）：
-
-1. fonts.xml 的 `family` / `lang` 引用
-2. 文件名特征（严格模式：`-SC.` 而非任意 `sc`）
-3. 文件体积兜底
-
-角色：`core-cjk` / `core-latin` / `emoji` / `mono` / `serif` / `symbol` / `icon` / `clock` / `fallback`
-
-风险：`safe`（可自动替换）/ `low` / `medium` / `protected`（永不自动替换）
-
-**默认保护**：emoji、symbol、icon、时钟字体、日韩及其他语言字体。
-
-## 兼容性（如实标注）
-
-| 平台 | 等级 | 说明 |
-|---|---|---|
-| HyperOS + KernelSU | **C** | 主题字体链代码已适配；本轮静态 CI 通过，但未做真实 SystemUI 渲染验证 |
-| MIUI + KernelSU | **C** | 主题字体链代码已适配，未做真实设备验证 |
-| AOSP + KernelSU | **C** | module-mount 代码已实现；当前 CI 未覆盖真实 Root 挂载行为 |
-| AOSP + Magisk | **C** | 理论兼容，未实机 |
-| Pixel | **C** | 仅探测 |
-| OneUI / ColorOS / OxygenOS / OriginOS / Flyme | **C** | 独立 adapter + 探测规则，未实机 |
-| APatch | **C** | 仅探测 |
-| KernelSU-Next / SukiSU | **C** | adapter 分支存在，未实机 |
-
-等级定义：
-
-- **A**：真实设备完整验证
-- **B**：结构适配 + 后端功能自动化测试通过（当前版本尚未达到）
-- **C**：理论兼容，未实机验证
-
-## 使用
-
-1. 刷入 `OmniFont-v3.0.0-r5.zip`，重启
-2. 把字体放进 `/data/adb/modules/omnifont/fonts/`
-3. 打开模块 WebUI 或执行 `sh bin/omni.sh apply <字体名>`
-4. 重启生效
-
-## 命令
-
-```sh
-sh bin/omni.sh status        # 状态
-sh bin/omni.sh scan          # 跨分区扫描
-sh bin/omni.sh classify      # 槽位分类
-sh bin/omni.sh plan          # 挂载计划
-sh bin/omni.sh apply <字体>  # 应用
-sh bin/omni.sh restore       # 恢复原字体
-sh bin/omni.sh doctor        # 完整诊断
-sh bin/omni.sh force-rollback # 强制回滚
+```text
+module/
+  core/       预检、管理器/ROM 检测、诊断与报告
+  engine/     扫描、分类、计划、挂载与开机保护
+  font/       字体处理
+  mount/      挂载后端、备份与恢复
+  webroot/    WebUI 与字体分析/样本工具
+test/         Shell、JavaScript、事务、回滚与打包测试
+docs/         架构、证据边界与测试说明
+.github/      CI 自动化工作流
 ```
 
-## 故障恢复
+## 安装与使用
 
-如果开机后字体没生效或系统异常：
+1. 下载上方 GitHub Actions 中的 `OmniFont-v4.0.0-rc.1.zip`（先解压外层 Artifact）。
+2. 在 Root 管理器中选择真正的模块 ZIP 安装。
+3. 按管理器提示完成重启。
+4. 进入 OmniFont WebUI 查看设备识别、字体状态和诊断信息。
+5. 首次使用前保留原始字体备份；如果状态无法确认，不要强制应用。
 
-1. 关机，用文件管理器删除 `/data/adb/modules/omnifont/disable` 之外的一切不需要 —— 更简单的方法是创建 `disable` 空文件禁用模块
-2. 或执行 `sh bin/omni.sh force-rollback`
-3. 连续两次开机失败后，`boot-guard` 会自动回滚并禁用配置
+**重要：** v4.0.0-rc.1 是候选测试版本，不是已完成所有 ROM 真机认证的稳定版。尤其是 Redmi K100PM / HyperOS / Android 17 的字体实际应用、重启持久性和故障恢复，仍需设备实测。请勿将 CI 通过理解为所有设备均已验证。
 
-## 更新日志
+## 测试
 
-### v3.0.0-r5
+CI 当前覆盖：
 
-- WebUI 首屏立即显示骨架屏；状态与字体库并行读取。
-- 槽位全量分类延迟到用户打开「槽位」页时执行，避免启动阶段阻塞。
-- HyperOS manual 模式加入 boot-guard 真文件校验，只有系统可见字体与模块字体逐字节一致才允许提交开机事务。
-- 状态页改为按内容校验真实字体映射，不再仅凭文件大小或模块目录中的链接误判。
-- 槽位状态只在系统实际可见字体与目标字体一致时显示「已生效」；重启后不再残留虚假的「待重启」。
+- Shell 脚本语法检查与模块安装前关键文件检查
+- 管理器、ROM 与挂载能力检测
+- 字体解析、ROM 字体配置解析和挂载信息解析
+- 多分区事务与预检
+- 主题字体对象备份、恢复和恢复后校验
+- ZIP 根目录、重复条目、关键文件与模块结构验证
 
-### v2.1.0
+## 参与与反馈
 
-- 重构为 engine + adapters 架构
-- 新增 5 个管理器 adapter、7 个 ROM adapter
-- 跨分区字体扫描（保留真实绝对路径）
-- fonts.xml 解析（支持 `<axis/>` 嵌套标签）
-- 槽位角色分类 + 风险分级
-- 原子挂载（临时文件 → 校验 → 替换）
-- boot-guard 开机守卫（boot_id + 健康检查 + 自动回滚）
-- 新增 post-mount.sh
-- 卸载恢复 theme_webview 链
-- 修复 classifier 的两个误判：`CarroisGothicSC` 被当中文、`sans-serif` 被当衬线
+欢迎提交 Issue，建议附上：
 
-### v2.0.0
+- Android 版本、ROM 名称与版本
+- Root 管理器名称及版本
+- `diagnose` / `profile-report` 输出（提交前请删除个人隐私信息）
+- 操作步骤、预期结果与实际结果
+- 相关日志及是否能够稳定复现
 
-- 去掉管理 APK
-- 多槽位扫描
-- WebUI 重做
+## 许可证
 
-## 许可
-
-见 LICENSE（如有）。
+仓库当前未提供明确的 LICENSE 文件。未经许可，不应默认将本项目视为可自由再分发或二次发布。
