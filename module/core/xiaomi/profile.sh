@@ -36,21 +36,26 @@ ofx_detect() {
   OFX_ROM=unsupported
   OFX_ROM_VERSION=unknown
   OFX_ROM_EVIDENCE=none
-  if [ -n "$OFX_HYPEROS" ] && [ -n "$OFX_MIUI" ]; then
-    OFX_ROM=ambiguous
-    OFX_ROM_EVIDENCE=conflicting-hyperos-and-miui-properties
-  elif [ -n "$OFX_HYPEROS" ]; then
-    OFX_ROM=hyperos
-    OFX_ROM_VERSION=$OFX_HYPEROS
-    OFX_ROM_EVIDENCE=ro.mi.os.version.name
-  elif [ -n "$OFX_MIUI" ]; then
-    OFX_ROM=miui
-    OFX_ROM_VERSION=$OFX_MIUI
-    OFX_ROM_EVIDENCE=ro.miui.ui.version.name
-  elif { [ "$OFX_BRAND" = xiaomi ] || [ "$OFX_BRAND" = redmi ] || [ "$OFX_MANUFACTURER" = xiaomi ]; } &&
-       [ -f /system/etc/fonts.xml ]; then
-    OFX_ROM=unknown-xiaomi
-    OFX_ROM_EVIDENCE=xiaomi-brand-without-known-rom-property
+  case "$OFX_BRAND:$OFX_MANUFACTURER" in
+    xiaomi:*|redmi:*|*:xiaomi) ;;
+    *) OFX_ROM=unsupported; OFX_ROM_EVIDENCE=not-xiaomi-device ;;
+  esac
+  if [ "$OFX_ROM_EVIDENCE" != not-xiaomi-device ]; then
+    if [ -n "$OFX_HYPEROS" ] && [ -n "$OFX_MIUI" ]; then
+      OFX_ROM=ambiguous
+      OFX_ROM_EVIDENCE=conflicting-hyperos-and-miui-properties
+    elif [ -n "$OFX_HYPEROS" ]; then
+      OFX_ROM=hyperos
+      OFX_ROM_VERSION=$OFX_HYPEROS
+      OFX_ROM_EVIDENCE=ro.mi.os.version.name
+    elif [ -n "$OFX_MIUI" ]; then
+      OFX_ROM=miui
+      OFX_ROM_VERSION=$OFX_MIUI
+      OFX_ROM_EVIDENCE=ro.miui.ui.version.name
+    elif [ -f /system/etc/fonts.xml ]; then
+      OFX_ROM=unknown-xiaomi
+      OFX_ROM_EVIDENCE=xiaomi-brand-without-known-rom-property
+    fi
   fi
   case "$OFX_SDK" in ''|*[!0-9]*) OFX_SDK=0 ;; esac
 }
@@ -60,6 +65,7 @@ ofx_manager() {
   OFX_MANAGER=${OFV4_MANAGER:-unknown}
   OFX_MANAGER_VERSION=${OFV4_MANAGER_VERSION:-unknown}
   OFX_MANAGER_CONFIDENCE=${OFV4_MANAGER_CONFIDENCE:-none}
+  OFX_MANAGER_CAPABILITY=$(MODDIR="$MODDIR" sh "$MODDIR/engine/adapter.sh" capability 2>/dev/null)
 }
 ofx_runtime_dump() {
   OFX_RUNTIME_STATUS=unavailable
