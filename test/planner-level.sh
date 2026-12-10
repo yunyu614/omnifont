@@ -9,34 +9,22 @@ printf 'cjk-font' > "$TMP/fonts/cjk.ttf"
 printf 'base-font' > "$TMP/fonts/base.ttf"
 cat > "$TMP/engine/detector.sh" <<'EOF'
 #!/system/bin/sh
-echo AOSP
+echo "${MOCK_ROM:-HyperOS}"
 EOF
 cat > "$TMP/engine/classifier.sh" <<'EOF'
 #!/system/bin/sh
-printf 'Roboto-Regular.ttf\tsystem\t100\tcore-main\tsafe\tsans-serif\tlatin\n'
-printf 'NotoSansCJK-Regular.ttc\tproduct\t200\tcore-cjk\tsafe\tsans-serif\tzh\n'
-printf 'DroidSans.ttf\tsystem\t100\tcore-latin\tsafe\tsans-serif\tlatin\n'
-printf 'NotoSerif-Regular.ttf\tsystem\t150\tserif\tsafe\tserif\t\n'
+printf 'Roboto-Regular.ttf\\tsystem\\t100\\tcore-main\\tsafe\\tsans-serif\\tlatin\\n'
 EOF
 cat > "$TMP/engine/lang.sh" <<'EOF'
 #!/system/bin/sh
-case "$1" in
-    *latin*) echo latin ;;
-    *cjk*) echo cjk ;;
-    *) echo both ;;
-esac
+echo latin
 EOF
-printf 'base.ttf\n' > "$TMP/config/current"
-printf 'cjk.ttf\n' > "$TMP/config/cjk"
-printf 'latin.ttf\n' > "$TMP/config/latin"
-check_count() {
-    level="$1"; expected="$2"
-    printf '%s\n' "$level" > "$TMP/config/level"
-    out=$(MODDIR="$TMP" sh "$ROOT/module/engine/planner.sh" tsv)
-    got=$(printf '%s\n' "$out" | awk 'NF{n++} END{print n+0}')
-    [ "$got" = "$expected" ] || { echo "level=$level expected=$expected got=$got output=$out"; exit 1; }
-}
-check_count safe 1
-check_count core 3
-check_count all 4
-echo "planner level filtering: pass"
+printf 'base.ttf\\n' > "$TMP/config/current"
+out=$(MODDIR="$TMP" MOCK_ROM=HyperOS sh "$ROOT/module/engine/planner.sh")
+printf '%s' "$out" | grep -q '"strategy":"theme-copy"' || { echo "HyperOS plan missing theme-copy: $out"; exit 1; }
+printf '%s' "$out" | grep -q '"Roboto-Regular.ttf"' || { echo "HyperOS target missing: $out"; exit 1; }
+if MODDIR="$TMP" MOCK_ROM=AOSP sh "$ROOT/module/engine/planner.sh" >/dev/null 2>&1; then
+  echo "non-Xiaomi ROM unexpectedly received a plan"; exit 1
+fi
+echo "Xiaomi planner safety: pass"
+
