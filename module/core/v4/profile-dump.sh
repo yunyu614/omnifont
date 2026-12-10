@@ -66,7 +66,7 @@ ofv4_runtime_font_config_capture() {
         total += need
         first = 0
       }
-      END { if (truncated) printf "\\n[OMNIFONT_RUNTIME_DUMP_TRUNCATED]" }
+      END { if (truncated) printf "\n[OMNIFONT_RUNTIME_DUMP_TRUNCATED]" }
     '
 }
 
