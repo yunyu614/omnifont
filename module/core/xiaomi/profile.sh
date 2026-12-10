@@ -1,6 +1,8 @@
 #!/system/bin/sh
 # OmniFont Xiaomi Edition - read-only device/profile and runtime font inventory.
 # This script never changes system fonts, XML, mounts, or theme state.
+MODDIR=${MODDIR:-$(cd -- "$(dirname -- "$0")/../.." 2>/dev/null && pwd)}
+export MODDIR
 
 OFX_ROOT=${OFX_ROOT:-/data/adb/omnifont}
 OFX_MAX_DUMP_BYTES=${OFX_MAX_DUMP_BYTES:-1048576}
