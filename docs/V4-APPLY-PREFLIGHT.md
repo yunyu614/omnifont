@@ -12,7 +12,7 @@ the transaction marker or invokes a mount backend.
   library, not a symlink, and no larger than 128 MiB.
 - TTF/OTF table bounds and TTC face tables are checked by the existing font
   engine. A parser failure or non-zero parser exit rejects the operation.
-- A supported root manager must be positively identified.
+- A supported root manager must be positively identified by both the legacy adapter and the v4 detector; conflicting results are rejected.\n- KernelSU-family and APatch installations must expose a metadata-confirmed, enabled metamodule link. A manager signature alone is not treated as proof of a usable system overlay.
 - HyperOS/MIUI require the theme-copy backend and font-name rewrite component.
 - The generated slot plan is checked for safe names, known partitions, and
   existing source files; an empty plan is rejected.
