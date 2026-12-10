@@ -60,7 +60,7 @@ done
 sect "引擎与适配器"
 for f in engine/detector.sh engine/scanner.sh engine/classifier.sh engine/planner.sh \
          engine/mount-engine.sh engine/boot-guard.sh engine/adapter.sh engine/xml-parser.sh \
-         core/preflight.sh core/jstr.sh core/log.sh core/v4/manager-detect.sh core/v4/manager-capabilities.sh \
+         core/preflight.sh core/jstr.sh core/log.sh core/v4/manager-detect.sh core/v4/manager-capabilities.sh core/xiaomi/profile.sh core/xiaomi/plan.sh \
          mount/core/apply.sh mount/backend/theme_copy.sh mount/backend/magic_mount.sh \
          mount/backend/standalone_bind.sh font/rename.sh font/engine.sh \
          engine/detector.sh engine/planner.sh engine/classifier.sh engine/lang.sh \
@@ -70,7 +70,7 @@ done
 MGR=$(printf '%s' "$LIST" | grep -c "adapters/managers/.*\.sh$")
 ROM=$(printf '%s' "$LIST" | grep -c "adapters/roms/.*\.sh$")
 [ "$MGR" -ge 5 ] && ok "管理器适配器 $MGR 个" || bad "管理器适配器只有 $MGR 个"
-[ "$ROM" -ge 8 ] && ok "ROM 适配器 $ROM 个" || bad "ROM 适配器只有 $ROM 个"
+[ "$ROM" -ge 2 ] && ok "小米 ROM 适配器 $ROM 个" || bad "小米 ROM 适配器只有 $ROM 个"
 
 sect "权限位"
 PERM=$(unzip -Z "$ZIP" 2>/dev/null)
