@@ -41,6 +41,23 @@ ofv4_probe_report() {
         echo "No boot probe records."
     fi
 }
+ofv4_probe_status_json() {
+    enabled=false
+    [ -f "$OFV4_PROBE_ENABLED_FILE" ] && enabled=true
+    records=0
+    [ -f "$OFV4_PROBE_LOG" ] && records=$(wc -l < "$OFV4_PROBE_LOG" 2>/dev/null | tr -d ' ')
+    case "$records" in ''|*[!0-9]*) records=0 ;; esac
+    printf '{"schema":"omnifont.boot-probe-status.v1","enabled":%s,"records":%s}\\n' "$enabled" "$records"
+}
+ofv4_probe_report_json() {
+    enabled=false
+    [ -f "$OFV4_PROBE_ENABLED_FILE" ] && enabled=true
+    printf '{"schema":"omnifont.boot-probe-report.v1","enabled":%s,"events":[' "$enabled"
+    if [ -f "$OFV4_PROBE_LOG" ]; then
+        awk 'NF { if (!first) printf ","; printf "%s", $0; first = 0 }' "$OFV4_PROBE_LOG" 2>/dev/null
+    fi
+    printf ']}'
+}
 ofv4_probe_status() {
     if [ -f "$OFV4_PROBE_ENABLED_FILE" ]; then echo "enabled=true"; else echo "enabled=false"; fi
     echo "log=$OFV4_PROBE_LOG"
