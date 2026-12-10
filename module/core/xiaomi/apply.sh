@@ -179,6 +179,9 @@ ofx_apply() {
     echo "ttc_faces=4"
     echo "replaced_chinese_faces=2,3"
     echo "preserved_japanese_korean_faces=0,1"
+    echo "hash_latin=$(cksum "$MODDIR/system/fonts/Roboto-Regular.ttf" 2>/dev/null | awk '{print $1 ":" $2}')"
+    echo "hash_cjk=$(cksum "$MODDIR/system/fonts/MiSansL3.otf" 2>/dev/null | awk '{print $1 ":" $2}')"
+    echo "hash_ttc=$(cksum "$MODDIR/system/fonts/NotoSansCJK-Regular.ttc" 2>/dev/null | awk '{print $1 ":" $2}')"
   } > "$STATE"
   chmod 0600 "$STATE" 2>/dev/null
   printf '{"ok":true,"backend":"xiaomi-runtime-overlay","targets":3,"latin_font":"%s","cjk_font":"%s","ttc_faces":4,"preserved_faces":[0,1],"replaced_faces":[2,3],"requires_reboot":true,"message":"已生成并校验小米系统字体覆盖文件；请重启后检查 FontManagerService、中文、日文和韩文字形。"}\n' "$_latin" "$_cjk"
