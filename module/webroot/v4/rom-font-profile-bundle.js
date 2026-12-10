@@ -24,8 +24,7 @@
     if (!included.length) fail('PROFILE_BUNDLE_NO_XML', 'No configuration XML source was included in this bundle');
     const sources = included.map(x => ({
       path: x.path, sha256: typeof x.sha256 === 'string' ? x.sha256 : null,
-      xml: x.xml,
-      customizationType: /customization/i.test(x.path) ? 'oem-customization' : null
+      xml: x.xml
     }));
     const analysis = aggregator.aggregate(sources, profile.font_inventory, options);
     const romFingerprint = romRules.evaluate({ profile, configuration_dump: dump, _parsedSources: analysis.reports }, options && options.romProfileRules ? options.romProfileRules : { schema: romRules.schema, rules: [] });
