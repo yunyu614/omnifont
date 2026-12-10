@@ -166,15 +166,26 @@ ofx_plan() {
   # This planner is intentionally advisory until target paths, face indexes,
   # cmap/weight compatibility, provider mount timing and rollback are verified.
   _entries=$(printf '%s\n' "$OFX_RUNTIME_DUMP" | awk '
-    /Named Family / { fam=$0 }
-    /Fallback Family / { fam=$0 }
-    /FontFile:/ || /path =/ || /file =/ {
-      if (fam ~ /sans-serif|zh|ja|ko|Named Family/) {
-        line=$0
-        if (line ~ /\/system\/fonts\// || line ~ /\/product\/fonts\// || line ~ /\/system_ext\/fonts\//)
-          print fam " :: " line
-      }
-    }' | head -100)
+    /^  Named Family / { family=$0; next }
+    /^  Fallback Family / { family=$0; next }
+    /style = FontStyle/ {
+      group=""
+      if (family ~ /Named Family \(sans-serif\)/) group="latin-default"
+      else if (family ~ /lang="zh"/) group="cjk-generic"
+      else if (family ~ /lang="zh-Hans"/) group="cjk-simplified"
+      else if (family ~ /lang="zh-Hant/) group="cjk-traditional"
+      else if (family ~ /lang="ja"/) group="japanese"
+      else if (family ~ /lang="ko"/) group="korean"
+      if (group == "") next
+      line=$0
+      weight="400"; if (match(line,/weight=[0-9]+/)) { weight=substr(line,RSTART,RLENGTH); sub(/^weight=/,"",weight) }
+      slant="0"; if (match(line,/slant=[0-9]+/)) { slant=substr(line,RSTART,RLENGTH); sub(/^slant=/,"",slant) }
+      path=line; sub(/^.*path = /,"",path); sub(/, (axes|index|fallback|rev).*/,"",path)
+      idx="-"; if (match(line,/index = [0-9]+/)) { idx=substr(line,RSTART,RLENGTH); sub(/^index = /,"",idx) }
+      axes="-"; if (match(line,/axes = [^,]+/)) { axes=substr(line,RSTART,RLENGTH); sub(/^axes = /,"",axes) }
+      print group "\t" family "\t" weight "\t" slant "\t" path "\t" idx "\t" axes
+    }
+  ' | head -100)
   _count=$(printf '%s\n' "$_entries" | awk 'NF{n++}END{print n+0}')
   printf '{"schema":"omnifont.xiaomi-plan.v1","ok":true,"writable":false,"code":"ADVISORY_ONLY",'
   printf '"rom":'; ofx_q "$OFX_ROM"; printf ',"runtime_status":'; ofx_q "$OFX_RUNTIME_STATUS"
@@ -182,10 +193,18 @@ ofx_plan() {
   ofx_q "尚未证明候选字体的 cmap、字重、斜体、TTC face index、共享引用关系及当前管理器的启动挂载时序；当前版本只生成建议，不执行写入。"
   printf ',"candidates":['
   _first=1
-  printf '%s\n' "$_entries" | while IFS= read -r _line; do
-    [ -n "$_line" ] || continue
+  _tab=$(printf '\t')
+  printf '%s\n' "$_entries" | while IFS="$_tab" read -r _group _family _weight _slant _path _idx _axes; do
+    [ -n "$_path" ] || continue
     [ "$_first" = 1 ] || printf ','
-    printf '{"evidence":'; ofx_q "$_line"; printf ',"status":"needs-validation"}'
+    printf '{"group":'; ofx_q "$_group"
+    printf ',"family":'; ofx_q "$_family"
+    printf ',"weight":%s,"slant":%s' "${_weight:-400}" "${_slant:-0}"
+    printf ',"path":'; ofx_q "$_path"
+    printf ',"ttc_index":'
+    case "$_idx" in ''|-) printf 'null' ;; *[!0-9]*) printf 'null' ;; *) printf '%s' "$_idx" ;; esac
+    printf ',"axes":'; ofx_q "$_axes"
+    printf ',"status":"needs-validation"}'
     _first=0
   done
   printf ']}\n'
