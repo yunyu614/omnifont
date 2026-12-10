@@ -234,10 +234,12 @@
         <button class="btn ghost" id="btnPath">字体放哪</button>
         <button class="btn primary" id="btnApply" ${!S.selected || (!st.split && S.selected === st.current) ? 'disabled' : ''}>应用全局</button>
       </div>
+      ${themeBackend ? `
+      <div class="card-sub" style="margin-top:8px">当前 ROM 使用单一主题字体入口，暂不支持中文 / 英文分别应用。</div>` : `
       <div class="actions">
         <button class="btn ghost" id="btnSetCjk" ${!S.selected ? 'disabled' : ''}>设为中文</button>
         <button class="btn ghost" id="btnSetLatin" ${!S.selected ? 'disabled' : ''}>设为英文</button>
-      </div>
+      </div>`}
       ${st.previous ? `<div class="actions">
         <button class="btn ghost" id="btnRollback">回退到 ${esc(st.previous)}</button>
       </div>` : ''}
