@@ -28,7 +28,7 @@ sha256sum "$TMP/system/theme/fonts/Roboto-Regular.ttf" | awk '{print $1}' > "$TM
 rm "$TMP/system/fonts/theme_webview/Roboto-Regular.ttf"
 ln -s "$TMP/system/theme/fonts/Roboto-Regular.ttf" "$TMP/system/fonts/theme_webview/Roboto-Regular.ttf"
 OUT=$(run rollback)
-case "$OUT" in *'"ok":true'*) ;; *) echo "rollback failed: $OUT"; exit 1 ;; esac
+case "$OUT" in *'"ok":true'*'"verified":true'*) ;; *) echo "rollback failed or restore was not verified: $OUT"; exit 1 ;; esac
 [ "$(cat "$TMP/system/theme/fonts/Roboto-Regular.ttf")" = "original-theme-font" ] || { echo "theme target not restored"; exit 1; }
 [ "$(readlink "$TMP/system/fonts/theme_webview/Roboto-Regular.ttf")" = "$TMP/system/fonts/original.ttf" ] || { echo "webview link not restored"; exit 1; }
 
@@ -91,5 +91,33 @@ ln -s "$TMP/absent/system/theme/fonts/Roboto-Regular.ttf" "$TMP/absent/system/fo
 OUT=$(run_absent rollback) || { echo "absent-state rollback failed: $OUT"; exit 1; }
 [ ! -e "$TMP/absent/system/theme/fonts/Roboto-Regular.ttf" ] && [ ! -L "$TMP/absent/system/theme/fonts/Roboto-Regular.ttf" ] || { echo "originally absent target was not removed"; exit 1; }
 [ ! -e "$TMP/absent/system/fonts/theme_webview/Roboto-Regular.ttf" ] && [ ! -L "$TMP/absent/system/fonts/theme_webview/Roboto-Regular.ttf" ] || { echo "originally absent WebView was not removed"; exit 1; }
+
+
+# If the WebView object was independently changed after apply, rollback must
+# report failure rather than claiming a fully restored state.
+mkdir -p "$TMP/webview-changed/mod/bin" "$TMP/webview-changed/system/theme/fonts" "$TMP/webview-changed/system/fonts/theme_webview" "$TMP/webview-changed/backup"
+cp "$SRC" "$TMP/webview-changed/mod/theme_copy.sh"
+: > "$TMP/webview-changed/mod/bin/lib-sfnt.sh"
+printf 'original-target' > "$TMP/webview-changed/system/theme/fonts/Roboto-Regular.ttf"
+printf 'original-webview' > "$TMP/webview-changed/system/fonts/theme_webview/Roboto-Regular.ttf"
+run_webview_changed() {
+    MODDIR="$TMP/webview-changed/mod" OMNI_THEME_BACKUP="$TMP/webview-changed/backup/theme-orig" \
+    OMNI_THEME_DIR="$TMP/webview-changed/system/theme/fonts" \
+    OMNI_THEME_TARGET="$TMP/webview-changed/system/theme/fonts/Roboto-Regular.ttf" \
+    OMNI_THEME_WEBVIEW="$TMP/webview-changed/system/fonts/theme_webview/Roboto-Regular.ttf" \
+    sh "$TMP/webview-changed/mod/theme_copy.sh" "$@"
+}
+OUT=$(run_webview_changed backup) || { echo "webview-changed backup failed: $OUT"; exit 1; }
+printf 'applied-target' > "$TMP/webview-changed/system/theme/fonts/Roboto-Regular.ttf"
+sha256sum "$TMP/webview-changed/system/theme/fonts/Roboto-Regular.ttf" | awk '{print $1}' > "$TMP/webview-changed/backup/theme-orig/applied.sha256"
+rm -f "$TMP/webview-changed/system/fonts/theme_webview/Roboto-Regular.ttf"
+ln -s "$TMP/webview-changed/system/theme/fonts/Roboto-Regular.ttf" "$TMP/webview-changed/system/fonts/theme_webview/Roboto-Regular.ttf"
+printf 'third-party-webview' > "$TMP/webview-changed/system/fonts/theme_webview/third-party.tmp"
+rm -f "$TMP/webview-changed/system/fonts/theme_webview/Roboto-Regular.ttf"
+mv "$TMP/webview-changed/system/fonts/theme_webview/third-party.tmp" "$TMP/webview-changed/system/fonts/theme_webview/Roboto-Regular.ttf"
+if run_webview_changed rollback >/dev/null 2>&1; then
+    echo "rollback claimed success with a third-party WebView modification"; exit 1
+fi
+[ "$(cat "$TMP/webview-changed/system/fonts/theme_webview/Roboto-Regular.ttf")" = "third-party-webview" ] || { echo "third-party WebView object was overwritten"; exit 1; }
 
 echo "theme backup and rollback: pass"
