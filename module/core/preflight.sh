@@ -80,7 +80,6 @@ if [ "${OMNI_PREFLIGHT_SKIP_MANAGER:-0}" != "1" ]; then
 fi
 
 case "$rom" in
-case "$rom" in
     HyperOS|MIUI)
         [ -x "$MODDIR/font/rename.sh" ] || [ -f "$MODDIR/font/rename.sh" ] || _fail THEME_BACKEND_MISSING "主题字体名称改写引擎缺失"
         [ -f "$MODDIR/mount/backend/theme_copy.sh" ] || _fail THEME_BACKEND_MISSING "主题字体后端缺失"
