@@ -6,9 +6,13 @@
 #   不用 exit 终止父进程（同 customize.sh 的理由）。
 
 if [ -z "$MODDIR" ] || [ ! -d "$MODDIR" ]; then
-    MODDIR=${0%/*}
-    [ -d "$MODDIR" ] || MODDIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
-    [ -d "$MODDIR" ] || MODDIR=$(pwd)
+    if [ -n "$MODPATH" ] && [ -d "$MODPATH" ]; then
+        MODDIR="$MODPATH"
+    else
+        MODDIR=${0%/*}
+        [ -d "$MODDIR" ] || MODDIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
+        [ -d "$MODDIR" ] || MODDIR=$(pwd)
+    fi
 fi
 
 CONFDIR="$MODDIR/config"
