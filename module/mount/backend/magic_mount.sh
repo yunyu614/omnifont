@@ -198,25 +198,40 @@ _apply() {
     # 测试钩子：OMNI_TEST_KILL_BEFORE_TXN=1 在写事务记录前自杀
     [ "${OMNI_TEST_KILL_BEFORE_TXN:-0}" = "1" ] && { kill -9 $$ 2>/dev/null; }
 
-    # ---- 4. 写事务记录 ----
+    # ---- 4. 原子写入事务记录 ----
     mkdir -p "$CONFDIR" 2>/dev/null
-    cp -f "$stage/.plan" "$TXN" 2>/dev/null || true
-    # stage 已删，直接重写一次
-    {
+    TXN_TMP="$TXN.tmp.$"
+    recorded=0
+    if ! {
         echo "txn=$txn"
         echo "parts=$parts_used"
         echo "count=$n"
         echo "time=$(date '+%Y-%m-%d %H:%M:%S')"
         echo "---"
-        # 重新枚举实际生成的结构
         for p in $parts_used; do
             for f in "$MODDIR/$p/fonts"/*.ttf "$MODDIR/$p/fonts"/*.otf "$MODDIR/$p/fonts"/*.ttc; do
                 [ -L "$f" ] || continue
+                t=$(readlink "$f" 2>/dev/null)
+                case "$t" in "$FONTS"/*) ;; *) continue ;; esac
                 printf '%s\t%s\n' "$p" "$(basename "$f" 2>/dev/null)"
+                recorded=$((recorded + 1))
             done
         done
-    } > "$TXN" 2>/dev/null
+    } > "$TXN_TMP" 2>/dev/null; then
+        rm -f "$TXN_TMP" 2>/dev/null
+        _restore_backup "$backup"
+        rm -rf "$stage" 2>/dev/null
+        echo '{"ok":false,"backend":"magic_mount","error":"事务记录写入失败，旧结构已恢复"}'; return 1
+    fi
+    if [ "$recorded" -ne "$n" ] || ! mv -f "$TXN_TMP" "$TXN" 2>/dev/null; then
+        rm -f "$TXN_TMP" 2>/dev/null
+        _restore_backup "$backup"
+        rm -rf "$stage" 2>/dev/null
+        echo '{"ok":false,"backend":"magic_mount","error":"事务记录校验失败，旧结构已恢复"}'; return 1
+    fi
 
+    # 事务记录已经原子提交，删除临时备份与暂存区。
+    rm -rf "$backup" "$stage" 2>/dev/null
     printf '{"ok":true,"backend":"magic_mount","txn":"%s","applied":%d,"skipped":%d,"partitions":"%s"}\n' \
         "$txn" "$n" "$skip" "$(printf '%s' "$parts_used" | sed 's/^ //')"
 }
@@ -306,6 +321,8 @@ _rollback() {
             esac
         done
     done
+    # 若正式目录切换中断，先恢复备份的旧软链结构。
+    _recover_backups
     rm -rf "$MODDIR"/.staging_* 2>/dev/null
     printf '{"ok":true,"backend":"magic_mount","rolledBack":true,"removed":%d}\n' "$n"
 }
