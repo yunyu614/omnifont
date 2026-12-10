@@ -128,6 +128,8 @@
     fonts: [],
     selected: '',
     slots: [],
+    slotsLoaded: false,
+    slotsLoading: false,
     query: '',
     update: null,
     logText: '',
@@ -1132,57 +1134,56 @@
     render();
   }
 
+  async function loadSlots(force) {
+    if (S.slotsLoading || (S.slotsLoaded && !force)) return;
+    S.slotsLoading = true;
+    try {
+      const sl = await omni('slots-detail');
+      if (sl && Array.isArray(sl.slots)) {
+        S.slots = sl.slots;
+        S.skipped = sl.skipped || 0;
+        S.rom = sl.rom || (S.status && S.status.rom) || '';
+        S.slotsLoaded = true;
+      }
+    } catch (e) {
+      console.warn('[omnifont] 槽位明细加载失败', e);
+    } finally {
+      S.slotsLoading = false;
+      if (S.tab === 'slots') render();
+    }
+  }
+
   async function refreshAll() {
+    // 先绘制骨架，避免 Root 命令和槽位扫描期间出现整页白屏。
+    if (!S.status) renderSkeleton();
     if (!isKsu()) {
-      // 没有任何 Root 桥接：进入只读管理模式，明确告知原因
       S.status = { ok: false, noBridge: true, error: '当前环境没有可用的 Root 执行桥接' };
       S.fonts = [];
       render();
       return;
     }
-    if (!S.status) renderSkeleton();
     try {
-      // 优先合并调用；KSU 的 exec 对分号命令个别版本不认，失败就退回分开调
-      let st = null, sl = null;
-      try {
-        const raw = await sh(`sh ${OMNI} status; echo '@@@'; sh ${OMNI} slots-detail`);
-        const parts = String(raw).split('@@@');
-        if (parts.length >= 2) {
-          st = JSON.parse((parts[0] || '').trim() || '{}');
-          sl = JSON.parse((parts[1] || '').trim() || '{}');
-        }
-      } catch (e1) {
-        st = null; sl = null;
-      }
-      if (!st || !st.ok) {
-        st = await omni('status');
-        sl = await omni('slots-detail');
-      }
-      if (!sl || !sl.slots) sl = { slots: [], skipped: 0 };
-
+      // 首页只取状态和字体库；昂贵的全量槽位分类延迟到用户打开「槽位」页时再执行。
+      const results = await Promise.all([omni('status'), omni('fonts')]);
+      const st = results[0] || { ok: false };
+      const fl = results[1] || {};
       S.status = st;
-      // 【关键】st.fonts 是字符串数组（不含 size），
-      // 直接赋值会让 f.size 变 undefined，界面显示 0kb 且无法应用。
-      // refreshFonts 里的修复会被这里覆盖，所以必须在同一处修。
-      let fl2 = null;
-      try { fl2 = await omni('fonts'); } catch (e) { fl2 = null; }
-      if (fl2 && Array.isArray(fl2.list)) {
-        S.fonts = fl2.list;
+      if (Array.isArray(fl.list)) {
+        S.fonts = fl.list;
       } else if (Array.isArray(st.fonts) && st.fonts.length && typeof st.fonts[0] === 'object') {
         S.fonts = st.fonts;
       } else {
         S.fonts = (st.fonts || []).map((n) => ({ name: String(n), size: -1 }));
       }
-      S.slots = sl.slots || [];
-      S.rom = sl.rom || st.rom || '';
-      S.skipped = sl.skipped || 0;
       if (!S.selected || !S.fonts.some((f) => f.name === S.selected)) {
         S.selected = st.current || (S.fonts[0] && S.fonts[0].name) || '';
       }
+      render();
+      if (S.tab === 'slots') loadSlots();
     } catch (e) {
       S.status = { ok: false, error: String(e.message || e) };
+      render();
     }
-    render();
   }
 
   /* ================= 全局防白屏 ================= */
@@ -1224,6 +1225,7 @@
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === tab));
     $('#view').scrollTop = 0;
     render();
+    if (tab === 'slots') loadSlots();
   }
 
   document.querySelectorAll('.tab').forEach((t) => {
