@@ -4,7 +4,7 @@
 # regular files labeled system_file, never symlinks back into /data/adb.
 
 if [ -z "$MODDIR" ]; then MODDIR=$(cd -- "$(dirname -- "$0")/../.." 2>/dev/null && pwd); fi
-FONTS="$MODDIR/fonts"
+FONTS=${OFX_MOUNT_FONTS_DIR:-"$MODDIR/fonts"}
 CONFDIR="$MODDIR/config"
 TXN="$CONFDIR/mount-txn"
 TAB=$(printf '\t')
