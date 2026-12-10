@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 
 VER=$(sed -n 's/^version=//p' module/module.prop | head -1)
 [ -n "$VER" ] || { echo "无法读取 module.prop 版本"; exit 1; }
-OUT="dist/OmniFont-\${VER}.zip"
+OUT="dist/OmniFont-${VER}.zip"
 
 rm -f "$OUT"
 mkdir -p dist
@@ -30,20 +30,20 @@ touch module/system/fonts/.gitkeep
 
 # 使用系统临时目录备份，避免把备份文件本身打进 ZIP。
 INDEX="module/webroot/index.html"
-INDEX_BACKUP=$(mktemp "\${TMPDIR:-/tmp}/omnifont-index.XXXXXX")
+INDEX_BACKUP=$(mktemp "${TMPDIR:-/tmp}/omnifont-index.XXXXXX")
 cp -f "$INDEX" "$INDEX_BACKUP"
 restore_index() {
     if [ -f "$INDEX_BACKUP" ]; then
         cp -f "$INDEX_BACKUP" "$INDEX" 2>/dev/null || true
         rm -f "$INDEX_BACKUP"
     fi
-    rm -f "\${INDEX}.tmp.$$" 2>/dev/null || true
+    rm -f "${INDEX}.tmp.$$" 2>/dev/null || true
 }
 trap restore_index EXIT INT TERM
 
 BUILD_TAG=$(date +%s)
-sed "s/__BUILD__/$BUILD_TAG/g" "$INDEX_BACKUP" > "\${INDEX}.tmp.$$"
-mv -f "\${INDEX}.tmp.$$" "$INDEX"
+sed "s/__BUILD__/$BUILD_TAG/g" "$INDEX_BACKUP" > "${INDEX}.tmp.$$"
+mv -f "${INDEX}.tmp.$$" "$INDEX"
 echo "build tag: $BUILD_TAG"
 
 ( cd module && zip -r -q "../$OUT" . \
