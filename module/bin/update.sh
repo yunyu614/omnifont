@@ -58,6 +58,7 @@ ver_gt() {
     [ "$a3" -lt "$b3" ] 2>/dev/null && return 1
     [ "$ar" -gt "$br" ] 2>/dev/null && return 0
     return 1
+}
 
 fetch_api() {
     for M in $MIRRORS; do
