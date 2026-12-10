@@ -139,17 +139,24 @@ case "$1" in
         # 0) HyperOS manual 模式：直接验证 /system/fonts 中的真文件是否与模块文件逐字节一致。
         # 该模式没有 mount-txn，也不走 theme_copy；必须在这里完成 verify，才能允许 service commit。
         if [ -f "$CONFDIR/manual" ]; then
+            manual_total=0
+            manual_bad=0
             for f in "$MODDIR/system/fonts"/*.ttf "$MODDIR/system/fonts"/*.otf "$MODDIR/system/fonts"/*.ttc; do
-                [ -e "$f" ] || continue
+                [ -e "$f" ] || [ -L "$f" ] || continue
+                manual_total=$((manual_total + 1))
                 base=$(basename "$f")
                 sys="/system/fonts/$base"
-                [ -f "$sys" ] || continue
-                if cmp -s "$f" "$sys" 2>/dev/null; then
-                    ok=1
-                    detail="manual:$base"
-                    break
+                if [ -f "$sys" ] && cmp -s "$f" "$sys" 2>/dev/null; then
+                    :
+                else
+                    manual_bad=$((manual_bad + 1))
+                    detail="manual-mismatch:$base"
                 fi
             done
+            if [ "$manual_total" -gt 0 ] && [ "$manual_bad" -eq 0 ]; then
+                ok=1
+                detail="manual:$manual_total"
+            fi
         fi
 
         # 1) 有 magic mount 事务记录 → 交给后端做真实校验
