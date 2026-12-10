@@ -26,6 +26,12 @@ OUT="$3"
 
 [ -f "$SRC" ] || { echo '{"ok":false,"error":"源文件不存在"}'; exit 1; }
 [ -n "$NEW" ] || { echo '{"ok":false,"error":"缺少新名称"}'; exit 1; }
+# TTC 是集合容器，不能把 TTC 头部当成单个 SFNT 的表目录处理。
+# 当前改名器只安全支持独立 TTF/OTF；拒绝不完整处理，避免假成功。
+if is_ttc "$SRC"; then
+    echo '{"ok":false,"error":"暂不支持直接改写 TTC，请先转换为独立 TTF/OTF"}'
+    exit 1
+fi
 [ -n "$OUT" ] || OUT="$SRC"
 
 # 目标名只允许 ASCII 可见字符（PostScript 名规范）
@@ -46,7 +52,11 @@ else
 fi
 
 # ---- 定位 name 表 ----
-r=$(find_table "$F" "name" 0 2>/dev/null) || { echo '{"ok":false,"error":"无 name 表"}'; exit 1; }
+r=$(find_table "$F" "name" 0 2>/dev/null) || {
+    [ "$INPLACE" = "1" ] && rm -f "$TMP" 2>/dev/null
+    [ "$INPLACE" = "0" ] && rm -f "$OUT" 2>/dev/null
+    echo '{"ok":false,"error":"无 name 表"}'; exit 1
+}
 set -- $r
 NOFF=$1
 NLEN=$2
@@ -128,18 +138,27 @@ done
 
 if [ "$changed" -eq 0 ]; then
     [ "$INPLACE" = "1" ] && rm -f "$TMP" 2>/dev/null
+    [ "$INPLACE" = "0" ] && rm -f "$OUT" 2>/dev/null
     printf '{"ok":false,"error":"没有可改写的 name 记录","skipped":%d}\n' "$skipped"
     exit 1
 fi
 
-# 原地模式：临时文件转正
+# 必须验证 nameID=6（PostScript name）确实改成目标名。
+# 仅改 family/full name 而未改 PostScript name，系统仍可能回退到默认字体。
+AFTER=$(name_field "$F" 6 2>/dev/null)
+if [ "$AFTER" != "$NEW" ]; then
+    [ "$INPLACE" = "1" ] && rm -f "$TMP" 2>/dev/null
+    [ "$INPLACE" = "0" ] && rm -f "$OUT" 2>/dev/null
+    printf '{"ok":false,"error":"PostScript 名称校验失败","expected":"%s","actual":"%s","changed":%d,"skipped":%d}\n' "$NEW" "$AFTER" "$changed" "$skipped"
+    exit 1
+fi
+
+# 原地模式：只有校验通过后才用临时文件转正
 if [ "$INPLACE" = "1" ]; then
-    mv -f "$TMP" "$SRC" 2>/dev/null || { echo '{"ok":false,"error":"替换原文件失败"}'; exit 1; }
+    mv -f "$TMP" "$SRC" 2>/dev/null || { rm -f "$TMP" 2>/dev/null; echo '{"ok":false,"error":"替换原文件失败"}'; exit 1; }
     F="$SRC"
 fi
 
-# 校验：改完再读一次
-AFTER=$(name_field "$F" 6 2>/dev/null)
 printf '{"ok":true,"file":"%s","newName":"%s","changed":%d,"skipped":%d,"postscriptAfter":"%s"}\n' \
     "$(printf '%s' "$OUT" | sed 's/\\/\\\\/g; s/"/\\"/g')" "$NEW" "$changed" "$skipped" \
     "$(printf '%s' "$AFTER" | sed 's/\\/\\\\/g; s/"/\\"/g')"
