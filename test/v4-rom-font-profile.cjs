@@ -1,0 +1,16 @@
+'use strict';
+const assert = require('node:assert/strict');
+const parser = require('../module/webroot/v4/rom-font-profile.js');
+const xml = '<?xml version="1.0"?><familyset><family name="sans-serif" lang="und"><font weight="400">Roboto-Regular.ttf</font><font weight="700" style="normal">Roboto-Bold.ttf</font></family><family name="serif"><font> NotoSerif-Regular.ttf </font></family><alias name="sans" to="sans-serif"/></familyset>';
+const result = parser.parse(xml, '/system/etc/fonts.xml');
+assert.equal(result.ok, true);
+assert.equal(result.report.familyCount, 2);
+assert.equal(result.report.fontEntryCount, 3);
+assert.equal(result.report.aliases[0].to, 'sans-serif');
+assert.equal(result.report.families[0].fonts[1].weight, 700);
+assert.equal(result.report.source, '/system/etc/fonts.xml');
+assert.throws(() => parser.parse('<!DOCTYPE x><familyset/>'), e => e.code === 'XML_DTD_DISABLED');
+assert.throws(() => parser.parse('<familyset><family></familyset>'), e => e.code === 'XML_NESTING');
+assert.throws(() => parser.parse('<familyset><family name="x" name="y"/></familyset>'), e => e.code === 'XML_ATTRIBUTE');
+assert.throws(() => parser.parse('<wrong/>'), e => e.code === 'FONT_CONFIG_ROOT');
+console.log('v4 ROM font profile tests: PASS');
