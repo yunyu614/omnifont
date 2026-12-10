@@ -72,7 +72,7 @@ ofv4_detect_manager_capabilities() {
 EOF
 OUT=$(MODDIR="$TMP" sh "$TMP/core-preflight.sh")
 case "$OUT" in *'"ok":true'*) ;; *) echo "valid KSU provider rejected: $OUT"; exit 1 ;; esac
-# Explicit standalone bind is allowed only when its own probe reports available.
+# A probe-only standalone bind must never be accepted as a global font backend.
 cat > "$TMP/core/v4/manager-capabilities.sh" <<'EOF'
 ofv4_detect_manager_capabilities() {
     OFV4_PROVIDER_VALIDATION=missing-module-prop
@@ -86,12 +86,10 @@ cat > "$TMP/mount/backend/standalone_bind.sh" <<'EOF'
 echo '{"ok":true,"available":true}'
 EOF
 : > "$TMP/config/standalone-enabled"
-OUT=$(MODDIR="$TMP" sh "$TMP/core-preflight.sh")
-case "$OUT" in *'"ok":true'*) ;; *) echo "valid standalone fallback rejected: $OUT"; exit 1 ;; esac
-rm -f "$TMP/config/standalone-enabled"
 if MODDIR="$TMP" sh "$TMP/core-preflight.sh" >/dev/null 2>&1; then
-    echo "standalone fallback was accepted without explicit opt-in"; exit 1
+    echo "probe-only standalone bind was accepted as a global backend"; exit 1
 fi
+rm -f "$TMP/config/standalone-enabled"
 
 # HyperOS theme-copy does not use a system overlay provider.
 cat > "$TMP/engine/detector.sh" <<'EOF'
