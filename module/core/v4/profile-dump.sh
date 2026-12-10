@@ -83,3 +83,12 @@ ofv4_profile_dump_json() {
     IFS=$old_ifs
     printf '],"included_bytes":%s,"limits":{"per_file_bytes":%s,"total_bytes":%s}}\n' "$total" "$max_file" "$max_total"
 }
+
+# One-shot evidence bundle: profile metadata/inventory plus explicitly requested XML.
+ofv4_profile_bundle_json() {
+    printf '{"schema":"omnifont.profile-bundle.v1","read_only":true,"profile":'
+    ofv4_profile_report_json
+    printf ',"configuration_dump":'
+    ofv4_profile_dump_json
+    printf '}\n'
+}
