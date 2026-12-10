@@ -22,20 +22,33 @@ TXNDIR="$CONFDIR/txn"
 _log() { sh "$MODDIR/core/log.sh" "$1" "$2" mount 2>/dev/null; }
 
 _detect_backend() {
-    # theme_copy 优先：HyperOS/MIUI 的字体链只认主题目录
     rom=$(sh "$MODDIR/engine/detector.sh" rom 2>/dev/null)
     case "$rom" in
         HyperOS|MIUI) echo "theme_copy"; return ;;
     esac
-    # magic mount：模块 system 目录存在 + 管理器支持
-    magic=$(sh "$MODDIR/engine/adapter.sh" magic 2>/dev/null)
-    [ "$magic" = "1" ] && { echo "magic_mount"; return; }
-    # 独立挂载：需显式开启
+
+    manager=$(sh "$MODDIR/engine/adapter.sh" manager 2>/dev/null)
+    case "$manager" in
+        Magisk)
+            magic=$(sh "$MODDIR/engine/adapter.sh" magic 2>/dev/null)
+            [ "$magic" = "1" ] && { echo "magic_mount"; return; }
+            ;;
+        KernelSU|KernelSU-Next|SukiSU|APatch)
+            . "$MODDIR/core/v4/manager-detect.sh" 2>/dev/null
+            . "$MODDIR/core/v4/manager-capabilities.sh" 2>/dev/null
+            ofv4_detect_manager
+            ofv4_detect_manager_capabilities
+            case "$OFV4_PROVIDER_VALIDATION:$OFV4_PROVIDER_DISABLED:$OFV4_PROVIDER_SKIP_MOUNT:$OFV4_PROVIDER_REMOVE_PENDING" in
+                metadata-confirmed:false:false:false) echo "magic_mount"; return ;;
+            esac
+            ;;
+    esac
+
+    # Standalone bind is an explicit opt-in fallback and must pass its own SELinux/runtime probe.
     r=$(sh "$MT/backend/standalone_bind.sh" detect 2>/dev/null)
     case "$r" in *'"available":true'*) echo "standalone_bind"; return ;; esac
     echo "unsupported"
 }
-
 _gen_plan() {
     # 输出 tab：slot<TAB>src<TAB>partition
     plan="$TXNDIR/plan.tsv"
