@@ -4,8 +4,6 @@
 
 OmniFont 面向 Android Root 设备，提供系统字体扫描、字体文件解析、替换计划、字体应用、状态核验与恢复能力。项目采用 Shell 核心引擎与 WebUI 管理界面，目标是在不同 Root 管理器和 Android ROM 上，以可检测、可验证、可回滚的方式管理系统字体。
 
-<image alt="OmniFont" />
-
 ## 当前版本
 
 **v4.0.0-rc.1 · Release Candidate**
