@@ -71,9 +71,9 @@ service.sh
 
 | 平台 | 等级 | 说明 |
 |---|---|---|
-| HyperOS + KernelSU | **B** | 结构适配完成，theme_webview 复制链基于真机目录结构，容器内验证 |
-| MIUI + KernelSU | **B** | 同 HyperOS 链 |
-| AOSP + KernelSU | **B** | module-mount 路径容器内验证，软链生成正确 |
+| HyperOS + KernelSU | **C** | 主题字体链代码已适配；本轮静态 CI 通过，但未做真实 SystemUI 渲染验证 |
+| MIUI + KernelSU | **C** | 主题字体链代码已适配，未做真实设备验证 |
+| AOSP + KernelSU | **C** | module-mount 代码已实现；当前 CI 未覆盖真实 Root 挂载行为 |
 | AOSP + Magisk | **C** | 理论兼容，未实机 |
 | Pixel | **C** | 仅探测 |
 | OneUI / ColorOS / OxygenOS / OriginOS / Flyme | **C** | 独立 adapter + 探测规则，未实机 |
@@ -83,7 +83,7 @@ service.sh
 等级定义：
 
 - **A**：真实设备完整验证
-- **B**：结构适配 + 自动化测试通过
+- **B**：结构适配 + 后端功能自动化测试通过（当前版本尚未达到）
 - **C**：理论兼容，未实机验证
 
 ## 使用
