@@ -46,6 +46,48 @@ ofv4_probe_status() {
     echo "log=$OFV4_PROBE_LOG"
     if [ -f "$OFV4_PROBE_LOG" ]; then wc -l < "$OFV4_PROBE_LOG" | awk '{print "records="$1}'; else echo "records=0"; fi
 }
+# Opt-in, bounded FontManagerService snapshot. This is diagnostic only:
+# it never changes font configuration or files. A timeout is mandatory so
+# lifecycle hooks cannot wait indefinitely on cmd font dump.
+ofv4_probe_font_snapshot() {
+    _stage=${1:-unknown}
+    [ -f "$OFV4_PROBE_ENABLED_FILE" ] || return 0
+    if ! command -v cmd >/dev/null 2>&1; then
+        ofv4_probe_record "runtime-font-snapshot-$_stage" "runtime_status=cmd-unavailable"
+        return 0
+    fi
+    if ! command -v timeout >/dev/null 2>&1; then
+        ofv4_probe_record "runtime-font-snapshot-$_stage" "runtime_status=timeout-command-unavailable"
+        return 0
+    fi
+    _summary=$(timeout 2 cmd font dump 2>/dev/null | awk '
+      BEGIN { keep = 0; bytes = 0; count = 0; limit = 4096 }
+      /^[[:space:]]*Named Family / {
+        keep = ($0 ~ /\\(sans-serif\\)/)
+        if (keep) { line = $0; if (bytes + length(line) + 1 <= limit) { print line; bytes += length(line) + 1; count++ } else exit }
+        next
+      }
+      /^[[:space:]]*Fallback Family / {
+        keep = ($0 ~ /lang="(zh|zh-Hans|zh-Hant)"/)
+        if (keep) { line = $0; if (bytes + length(line) + 1 <= limit) { print line; bytes += length(line) + 1; count++ } else exit }
+        next
+      }
+      keep && /style =|Font is updated from/ {
+        line = $0
+        if (bytes + length(line) + 1 <= limit) { print line; bytes += length(line) + 1; count++ } else exit
+      }
+      END { if (count == 0) exit 3 }
+    ' 2>/dev/null)
+    if [ -z "$_summary" ]; then
+        ofv4_probe_record "runtime-font-snapshot-$_stage" "runtime_status=unavailable-or-unrecognized"
+        return 0
+    fi
+    _summary_bytes=$(printf '%s' "$_summary" | wc -c | tr -d ' ')
+    _summary_hash=$(printf '%s' "$_summary" | cksum 2>/dev/null | awk '{print $1 ":" $2}')
+    ofv4_probe_record "runtime-font-snapshot-$_stage" "runtime_status=observed;summary_bytes=$_summary_bytes;summary_cksum=$_summary_hash;summary=$_summary"
+    return 0
+}
+
 ofv4_probe_record() {
     _ofv4_probe_stage=${1:-unknown}
     # The default path is deliberately absent unless the user explicitly enables it.
