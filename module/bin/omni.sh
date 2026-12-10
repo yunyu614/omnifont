@@ -501,24 +501,34 @@ update-install) sh "$MODDIR/bin/update.sh" install ;;
 
 # ---------- 字体覆盖范围 ----------
 coverage)
-    TXT="系统字体替换覆盖范围
-
-跟随系统字体（大多数）
-· 系统 UI —— 桌面、设置、通知、状态栏
-· 微信 / QQ / 淘宝 / 京东 / 抖音 —— 正文文字
-· 浏览器、输入法、短信
-· 几乎所有用标准 TextView 的应用
-
-不跟随（应用自带字体）
-· 部分游戏 —— 引擎自己渲染文字
-· 定制阅读器 —— 内置排版字体
-· 少数工具类 —— 把字体打包进 APK
-
-原理：前者最终都渲染成 sans-serif family，
-而 sans-serif 已经指向你的字体；后者不读系统
-字体配置，所以换不到。"
-
-    printf '{"ok":true,"text":%s}\n' "$(jstr "$TXT")"
+    ROM_NOW=$(sh "$MODDIR/engine/detector.sh" rom 2>/dev/null)
+    LEVEL=$(cat "$CONFDIR/level" 2>/dev/null | tr -d '\r\n')
+    [ -n "$LEVEL" ] || LEVEL=core
+    PLAN=$(sh "$MODDIR/engine/planner.sh" tsv 2>/dev/null)
+    TARGETS=$(printf '%s\n' "$PLAN" | awk -F '\t' 'NF >= 3 && $1 != "" {n++} END {print n+0}')
+    PARTS=$(printf '%s\n' "$PLAN" | awk -F '\t' 'NF >= 3 && $1 != "" {c[$3]++} END {for (p in c) printf "%s:%d ",p,c[p]}')
+    case "$ROM_NOW" in
+        HyperOS|MIUI)
+            TXT="ROM：$ROM_NOW
+当前策略：主题字体单入口（theme-copy）
+当前计划目标：$TARGETS 个（主题链入口）
+覆盖等级：实验性 / 部分覆盖，不能认定为完整系统字体覆盖
+写入位置：/data/system/theme/fonts/Roboto-Regular.ttf
+验证边界：文件与 theme_webview 链校验通过，只能证明主题字体链文件已替换；不能证明所有系统 family、各字重、fallback、SystemUI 原生文本及第三方应用均已使用新字体。
+说明：HyperOS/MIUI 的真实字体配置由设备版本决定。必须先读取本机 fonts.xml、hyper_fonts.xml、fonts_customization.xml 和运行时 FontManagerService 配置，再生成分区级覆盖计划。"
+            ;;
+        *)
+            TXT="ROM：$ROM_NOW
+当前策略：Root 管理器 systemless overlay
+当前覆盖等级：$LEVEL
+计划目标：$TARGETS 个字体槽位
+分区分布：$PARTS
+验证边界：计划目标仅代表当前扫描与分类命中的槽位；不代表每个应用的 Typeface 请求或实际字形渲染均已验证。应用内置字体、游戏自绘文字及未纳入系统配置的字体不受保证。"
+            ;;
+    esac
+    printf '{"ok":true,"rom":%s,"strategy":%s,"targets":%s,"level":%s,"text":%s}\n' \
+        "$(jstr "$ROM_NOW")" "$(jstr "$([ "$ROM_NOW" = HyperOS ] || [ "$ROM_NOW" = MIUI ] && echo theme-copy || echo module-overlay)")" \
+        "$TARGETS" "$(jstr "$LEVEL")" "$(jstr "$TXT")"
     ;;
 
 # ---------- 一键诊断 ----------
