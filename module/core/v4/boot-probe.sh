@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # Optional, opt-in lifecycle probe. No font changes and no third-party script execution.
-OFV4_PROBE_STATE_DIR=${OFV4_PROBE_STATE_DIR:-/data/adb/omnifont}
+OFV4_PROBE_STATE_DIR=${OFV4_PROBE_STATE_DIR:-/data/adb/omnifont/boot-probe}
 OFV4_PROBE_ENABLED_FILE="$OFV4_PROBE_STATE_DIR/boot-probe.enabled"
 OFV4_PROBE_LOG="$OFV4_PROBE_STATE_DIR/boot-probe.jsonl"
 OFV4_PROBE_MAX_BYTES=262144
