@@ -58,6 +58,27 @@
       }
       return report;
     });
+    const baseFamilies = parsed.filter(report => report.rootKind === 'familyset')
+      .flatMap(report => report.families.filter(family => family.name).map(family => ({ source: report.source, family })));
+    const customizationReports = parsed.filter(report => report.rootKind === 'fonts-modification');
+    const oemNamedFamilies = customizationReports.flatMap(report =>
+      report.families.filter(family => family.customizationType === 'new-named-family' && family.name)
+        .map(family => ({ source: report.source, family })));
+    const oemNames = new Set(oemNamedFamilies.map(entry => entry.family.name));
+    const baseNames = new Set(baseFamilies.map(entry => entry.family.name));
+    const customizationMergePlan = {
+      status: 'candidate-only',
+      baseFamilyDefinitions: baseFamilies.length,
+      oemNamedFamilyDefinitions: oemNamedFamilies.length,
+      baseFamiliesPotentiallyOverridden: baseFamilies.filter(entry => oemNames.has(entry.family.name)),
+      oemNamedFamiliesPotentiallyAdded: oemNamedFamilies.filter(entry => !baseNames.has(entry.family.name)),
+      oemAliases: customizationReports.flatMap(report => report.aliases.map(alias => ({ source: report.source, alias }))),
+      localeFallbackOperations: customizationReports.flatMap(report =>
+        report.customizationOperations.filter(entry => entry.customizationType === 'new-locale-family')
+          .map(entry => ({ source: report.source, operation: entry }))),
+      mergeApplied: false,
+      runtimeTypefaceSelection: 'not-established'
+    };
     const familyMap = Object.create(null), aliasMap = Object.create(null), fileMap = Object.create(null);
     parsed.forEach(report => {
       report.families.forEach(f => {
@@ -110,6 +131,7 @@
       sourceCount: parsed.length, reports: parsed,
       conflicts: { duplicateFamilies, aliasConflicts, fontCandidates },
       fontReferenceAudit,
+      customizationMergePlan,
       summary: {
         familyDefinitions: parsed.reduce((n, r) => n + r.familyCount, 0),
         aliasDefinitions: parsed.reduce((n, r) => n + r.aliasCount, 0),
@@ -118,7 +140,7 @@
         fontFilesNeedingReview: fontCandidates.length,
         fontReferenceStatusCounts: fontStatusCounts
       },
-      limitations: ['Inventory is caller-supplied and is not independently verified by this JavaScript module', 'Only basename font references are resolved; subdirectories and traversal paths are rejected', 'Multiple partition matches are reported without choosing a precedence', 'OEM customization and Android inheritance semantics are not interpreted', 'No configuration or font file is modified']
+      limitations: ['Inventory is caller-supplied and is not independently verified by this JavaScript module', 'Only basename font references are resolved; subdirectories and traversal paths are rejected', 'Multiple partition matches are reported without choosing a precedence', 'OEM merge behavior is reported as a candidate plan only; locale operations are not applied', 'No configuration or font file is modified']
     };
   }
   return { aggregate, inspectFontFile, safeBaseName, version: '0.1.0' };
