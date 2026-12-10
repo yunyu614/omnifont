@@ -9,7 +9,7 @@ const fixture = [
   '23 20 0:55 / /vendor rw,relatime - overlay overlay rw',
   '24 20 8:5 / /data/system/theme/fonts rw,nosuid - ext4 /dev/block/dm-5 rw',
   'malformed line'
-].join('\\n');
+].join('\n');
 const result = parser.parse(fixture);
 assert.equal(result.schema, 'omnifont.mountinfo-observation.v1');
 assert.equal(result.readOnly, true);
