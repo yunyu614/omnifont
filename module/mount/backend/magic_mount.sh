@@ -230,7 +230,9 @@ _apply() {
         echo '{"ok":false,"backend":"magic_mount","error":"事务记录校验失败，旧结构已恢复"}'; return 1
     fi
 
-    # 事务记录已经原子提交，删除临时备份与暂存区。
+    # 事务记录已经原子提交：先撤销恢复标记，再清理备份。
+    # 若清理过程被杀，残留目录不会被误认为未完成切换而回滚新结构。
+    rm -f "$backup/.ready" 2>/dev/null
     rm -rf "$backup" "$stage" 2>/dev/null
     printf '{"ok":true,"backend":"magic_mount","txn":"%s","applied":%d,"skipped":%d,"partitions":"%s"}\n' \
         "$txn" "$n" "$skip" "$(printf '%s' "$parts_used" | sed 's/^ //')"
