@@ -124,27 +124,36 @@
     const aliasConflicts = Object.keys(aliasMap).filter(k => new Set(aliasMap[k].map(x => x.alias.to + ':' + x.alias.weight)).size > 1).map(name => ({ name, definitions: aliasMap[name] }));
     const fontReferenceAudit = Object.keys(fileMap).map(file => {
       const references = fileMap[file];
-      const inventories = references.map(r => r.inventory);
+      const sourceAudits = references.map(reference => ({
+        source: reference.source,
+        status: reference.inventory.status,
+        candidates: reference.inventory.candidates || [],
+        candidatePaths: (reference.inventory.candidates || []).map(candidate => candidate.path)
+      }));
       const candidateMap = new Map();
-      inventories.forEach(x => (x.candidates || []).forEach(candidate => {
+      sourceAudits.forEach(sourceAudit => sourceAudit.candidates.forEach(candidate => {
         if (!candidateMap.has(candidate.path)) candidateMap.set(candidate.path, candidate);
       }));
       const candidates = Array.from(candidateMap.values());
-      const statuses = inventories.map(x => x.status);
-      const uniqueCandidatePaths = candidates.map(x => x.path);
-      const issue = candidates.length > 1 || statuses.some(x => x !== 'present');
+      const statuses = sourceAudits.map(sourceAudit => sourceAudit.status);
+      const ambiguousWithinSource = statuses.includes('multiple-candidates');
+      const needsReview = ambiguousWithinSource || statuses.some(status =>
+        !['present', 'symlink-target-present'].includes(status));
+      let status;
+      if (ambiguousWithinSource) status = 'multiple-candidates';
+      else if (statuses.includes('dangling-symlink')) status = 'dangling-symlink';
+      else if (statuses.includes('missing')) status = 'missing';
+      else if (statuses.includes('existence-unverified')) status = 'existence-unverified';
+      else if (statuses.includes('not-in-inventory')) status = 'not-in-inventory';
+      else if (candidates.length > 1) status = 'present-in-multiple-source-roots';
+      else if (candidates.length === 1) status = candidates[0].status;
+      else status = 'not-in-inventory';
       return {
         file, referenceCount: references.length,
-        sources: Array.from(new Set(references.map(x => x.source))),
-        status: candidates.length > 1 ? 'multiple-candidates' :
-          candidates.some(x => x.status === 'dangling-symlink') ? 'dangling-symlink' :
-          candidates.some(x => x.status === 'missing') ? 'missing' :
-          candidates.some(x => x.status === 'existence-unverified') ? 'existence-unverified' :
-          statuses.includes('not-in-inventory') ? 'not-in-inventory' :
-          candidates.length === 1 ? candidates[0].status : 'not-in-inventory',
-        candidatePaths: uniqueCandidatePaths,
-        candidates,
-        needsReview: issue
+        sources: Array.from(new Set(references.map(reference => reference.source))),
+        sourceAudits, status,
+        candidatePaths: candidates.map(candidate => candidate.path),
+        candidates, needsReview
       };
     });
     const fontCandidates = fontReferenceAudit.filter(x => x.needsReview);
