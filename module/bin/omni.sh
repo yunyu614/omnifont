@@ -50,6 +50,12 @@ esac
 case "$CMD" in
 
 # ---------- 运行时字体配置（只读诊断）----------
+xiaomi-profile)
+    exec sh "$MODDIR/core/xiaomi/profile.sh" report
+    ;;
+xiaomi-plan)
+    exec sh "$MODDIR/core/xiaomi/profile.sh" plan
+    ;;
 profile-bundle)
     exec sh "$MODDIR/core/v4/cli.sh" profile-bundle
     ;;
