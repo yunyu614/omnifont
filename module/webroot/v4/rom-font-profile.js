@@ -63,11 +63,69 @@
     }
     walk(doc, '/familyset');
     const familyNames = new Set(families.map(f => f.name).filter(Boolean));
+    const familyDefinitions = Object.create(null), aliasDefinitions = Object.create(null);
+    families.forEach((family, index) => {
+      family.documentOrder = index;
+      family.role = family.fallbackFor ? 'fallback' : 'named-family';
+      if (family.name) (familyDefinitions[family.name] || (familyDefinitions[family.name] = [])).push(index);
+    });
+    aliases.forEach((alias, index) => {
+      alias.documentOrder = index;
+      if (alias.name) (aliasDefinitions[alias.name] || (aliasDefinitions[alias.name] = [])).push(index);
+    });
+    function resolveAlias(name, trail) {
+      if (familyDefinitions[name]) {
+        return familyDefinitions[name].length === 1
+          ? { status: 'resolved-family', familyIndex: familyDefinitions[name][0], familyName: name, chain: trail }
+          : { status: 'ambiguous-family-name', familyIndexes: familyDefinitions[name], chain: trail };
+      }
+      const matches = aliasDefinitions[name] || [];
+      if (!matches.length) return { status: 'unresolved-target', target: name, chain: trail };
+      if (matches.length > 1) return { status: 'ambiguous-alias-name', aliasIndexes: matches, chain: trail };
+      if (trail.includes(name)) return { status: 'alias-cycle', cycleAt: name, chain: trail.concat(name) };
+      const alias = aliases[matches[0]];
+      if (!alias.to) return { status: 'incomplete-alias', chain: trail.concat(name) };
+      return resolveAlias(alias.to, trail.concat(name));
+    }
+    const aliasResolutions = aliases.map((alias, index) => {
+      if (!alias.name || !alias.to) return { aliasIndex: index, name: alias.name, target: alias.to, status: 'incomplete-alias', chain: [] };
+      const resolved = resolveAlias(alias.to, [alias.name]);
+      return Object.assign({ aliasIndex: index, name: alias.name, target: alias.to, weight: alias.weight }, resolved);
+    });
+    const duplicateFamilyNames = Object.keys(familyDefinitions).filter(name => familyDefinitions[name].length > 1);
+    const duplicateAliasNames = Object.keys(aliasDefinitions).filter(name => aliasDefinitions[name].length > 1);
+    const fallbackGroups = families.reduce((groups, family, index) => {
+      if (!family.fallbackFor) return groups;
+      (groups[family.fallbackFor] || (groups[family.fallbackFor] = [])).push(index);
+      return groups;
+    }, Object.create(null));
     const report = { source: source || 'unknown', familyCount: families.length, aliasCount: aliases.length, fontEntryCount: families.reduce((n, f) => n + f.fonts.length, 0), warnings: [], families, aliases };
     if (!families.length) report.warnings.push('NO_FAMILIES_FOUND');
     families.forEach(f => { if (f.customizationType) report.warnings.push('OEM_CUSTOMIZATION_SEMANTICS_UNRESOLVED:' + f.customizationType); if (!f.name) report.warnings.push('FAMILY_WITHOUT_NAME'); if (!f.fonts.length) report.warnings.push('FAMILY_WITHOUT_VALID_FONT:' + (f.name || 'unnamed')); });
-    aliases.forEach(a => { if (!a.name || !a.to) report.warnings.push('INCOMPLETE_ALIAS'); else if (!familyNames.has(a.to) && !aliases.some(x => x.name === a.to)) report.warnings.push('ALIAS_TARGET_NOT_DECLARED:' + a.to); });
+    aliases.forEach((a, index) => {
+      if (!a.name || !a.to) report.warnings.push('INCOMPLETE_ALIAS');
+      if (a.weight !== null && (!Number.isInteger(a.weight) || a.weight < 1 || a.weight > 1000)) report.warnings.push('INVALID_ALIAS_WEIGHT:' + (a.name || index));
+      const resolution = aliasResolutions[index];
+      if (resolution.status === 'unresolved-target') report.warnings.push('ALIAS_TARGET_NOT_DECLARED:' + a.to);
+      if (resolution.status === 'alias-cycle') report.warnings.push('ALIAS_CYCLE:' + a.name);
+      if (resolution.status === 'ambiguous-family-name' || resolution.status === 'ambiguous-alias-name') report.warnings.push('AMBIGUOUS_ALIAS_TARGET:' + a.name);
+    });
+    duplicateFamilyNames.forEach(name => report.warnings.push('DUPLICATE_FAMILY_NAME:' + name));
+    duplicateAliasNames.forEach(name => report.warnings.push('DUPLICATE_ALIAS_NAME:' + name));
+    report.selectionGraph = {
+      model: 'static-xml-structure-only',
+      families: families.map((family, index) => ({
+        index, name: family.name, role: family.role, lang: family.lang,
+        variant: family.variant, fallbackFor: family.fallbackFor,
+        documentOrder: family.documentOrder, sourcePath: family.sourcePath
+      })),
+      fallbackGroups,
+      aliasResolutions,
+      duplicateFamilyNames,
+      duplicateAliasNames,
+      runtimeTypefaceSelection: 'not-established'
+    };
     return { ok: true, format: 'android-font-familyset', report };
   }
-  return { parse, version: '0.1.0', limitations: ['Strict XML subset; unsupported declarations and custom entities are rejected', 'Only family/font/alias metadata is extracted', 'No font file is opened and no system configuration is modified', 'Android XML inheritance and OEM-specific extensions are not interpreted'] };
+  return { parse, version: '0.2.0', limitations: ['Strict XML subset; unsupported declarations and custom entities are rejected', 'Family, font, alias, fallback and language/variant structure is extracted without asserting runtime Typeface selection', 'No font file is opened and no system configuration is modified', 'Android XML inheritance and OEM-specific extensions are not interpreted'] };
 });
