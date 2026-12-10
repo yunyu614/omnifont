@@ -193,7 +193,19 @@ _apply() {
         rm -f "$TARGET.tmp" 2>/dev/null
         echo '{"ok":false,"backend":"theme_copy","error":"处理后的字体文件为空"}'; return 1
     }
-    mv -f "$TARGET.tmp" "$TARGET" 2>/dev/null || { echo '{"ok":false,"backend":"theme_copy","error":"替换失败"}'; return 1; }
+    applied_hash=$(_hash_file "$TARGET.tmp") || {
+        rm -f "$TARGET.tmp" 2>/dev/null
+        echo '{"ok":false,"backend":"theme_copy","error":"无法计算应用字体指纹"}'; return 1;
+    }
+    printf '%s' "$applied_hash" > "$BACKUP/applied.sha256.tmp" 2>/dev/null &&
+        mv -f "$BACKUP/applied.sha256.tmp" "$BACKUP/applied.sha256" 2>/dev/null || {
+            rm -f "$TARGET.tmp" "$BACKUP/applied.sha256.tmp" 2>/dev/null
+            echo '{"ok":false,"backend":"theme_copy","error":"无法记录事务指纹，拒绝替换"}'; return 1;
+        }
+    mv -f "$TARGET.tmp" "$TARGET" 2>/dev/null || {
+        rm -f "$BACKUP/applied.sha256" 2>/dev/null
+        echo '{"ok":false,"backend":"theme_copy","error":"替换失败"}'; return 1;
+    }
 
     # 修链；链接失败必须恢复目标文件，不能返回假成功。
     [ -L "$WEBVIEW" ] && rm -f "$WEBVIEW" 2>/dev/null
