@@ -53,6 +53,13 @@ jobs:
           sh test/v4-profile-report.sh
           sh -n test/v4-profile-inspect.sh
           sh test/v4-profile-inspect.sh
+      - name: Check unified Root manager detection
+        run: |
+          sh -n module/core/v4/manager-detect.sh
+          sh -n module/engine/adapter.sh
+          sh -n module/engine/detector.sh
+          sh -n test/v4-manager-detect.sh
+          sh test/v4-manager-detect.sh
       - name: Check updater version comparison
         run: sh test/update-version.sh
       - name: Check interrupted-update recovery

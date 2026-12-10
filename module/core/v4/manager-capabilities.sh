@@ -56,7 +56,7 @@ ofv4_detect_manager_capabilities() {
     ofv4_inspect_metamodule
     case "${OFV4_MANAGER:-unknown}" in
         magisk) OFV4_HAS_POST_MOUNT=no; OFV4_MOUNT_PROVIDER=magisk-magic-mount-available-unverified ;;
-        kernelsu)
+        kernelsu|kernelsu_next|sukisu)
             OFV4_HAS_POST_MOUNT=yes
             if [ "$OFV4_PROVIDER_VALIDATION" = metadata-confirmed ] && [ "$OFV4_PROVIDER_DISABLED" = false ] && [ "$OFV4_PROVIDER_SKIP_MOUNT" = false ] && [ "$OFV4_PROVIDER_REMOVE_PENDING" = false ]; then OFV4_MOUNT_PROVIDER=metamodule-present-unverified
             elif [ "$OFV4_PROVIDER_SKIP_MOUNT" = true ]; then OFV4_MOUNT_PROVIDER=metamodule-skip-mount-flag
