@@ -177,17 +177,23 @@
 
   function parseStat(v, t) {
     if (!t) return null;
-    if (t.length < 20) fail('INVALID_STAT', 'Truncated STAT header');
+    if (t.length < 18) fail('INVALID_STAT', 'Truncated STAT header');
     const base = t.offset, major = u16(v, base), minor = u16(v, base + 2);
     const axisSize = u16(v, base + 4), axisCount = u16(v, base + 6), axisOffset = u32(v, base + 8);
-    const valueCount = u16(v, base + ುತ್ತಿರುವ12), valueOffset = u32(v, base + 16);
-    if (major !== 1 || axisCount > 64 || axisSize < 8 || axisOffset + axisCount * axisSize > t.length || valueCount > 4096 || (valueCount && (valueOffset >= t.length))) fail('INVALID_STAT', 'Invalid STAT dimensions');
+    const valueCount = u16(v, base + 12), valueOffset = u32(v, base + 14);
+    if (major !== 1 || axisCount > 64 || axisSize < 8 || axisOffset + axisCount * axisSize > t.length || valueCount > 4096 || (valueCount && (valueOffset + valueCount * 2 > t.length))) fail('INVALID_STAT', 'Invalid STAT dimensions');
     const axes = [];
     for (let i = 0; i < axisCount; i++) {
       const p = base + axisOffset + i * axisSize;
       axes.push({ tag: tag(v, p), nameId: u16(v, p + 4), ordering: u16(v, p + 6) });
     }
-    return { version: major + '.' + minor, axes, axisValueCount: valueCount, axisValueOffset: valueOffset };
+    const axisValueOffsets = [];
+    for (let i = 0; i < valueCount; i++) {
+      const relative = u16(v, base + valueOffset + i * 2);
+      if (relative + 8 > t.length) fail('INVALID_STAT', 'STAT axis value outside table');
+      axisValueOffsets.push(relative);
+    }
+    return { version: major + '.' + minor, axes, axisValueCount: valueCount, axisValueOffsets };
   }
 
   function qualityReport(face) {
