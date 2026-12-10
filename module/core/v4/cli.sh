@@ -13,7 +13,7 @@ MODDIR=${0%/*}
 
 ofv4_usage() {
     echo "OmniFont v4"
-    echo "Usage: sh cli.sh {diagnose|inspect|profile-report|profile-dump|profile-bundle|boot-evidence|probe-enable|probe-disable|probe-status|probe-clear|plan|apply}"
+    echo "Usage: sh cli.sh {diagnose|inspect|profile-report|profile-dump|profile-bundle|boot-evidence|probe-enable|probe-disable|probe-status|probe-report|probe-clear|plan|apply}"
 }
 
 case "${1:-diagnose}" in
