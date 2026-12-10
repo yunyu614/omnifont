@@ -323,12 +323,16 @@ _rollback() {
 }
 _backup_status() {
     if [ ! -f "$BACKUP/meta.txt" ]; then
-        echo '{"ok":true,"hasBackup":false}'
+        echo '{"ok":true,"hasBackup":false,"valid":false}'
         return 0
+    fi
+    if ! _backup_valid; then
+        echo '{"ok":false,"hasBackup":true,"valid":false,"error":"backup-integrity-failed"}'
+        return 1
     fi
     ttype=$(sed -n 's/^target_type=//p' "$BACKUP/meta.txt" 2>/dev/null)
     hasfile=0; [ -f "$BACKUP/Roboto-Regular.ttf" ] && hasfile=1
-    printf '{"ok":true,"hasBackup":true,"targetType":"%s","hasFile":%s,"dir":"%s"}\n' \
+    printf '{"ok":true,"hasBackup":true,"valid":true,"targetType":"%s","hasFile":%s,"dir":"%s"}\n' \
         "${ttype:-unknown}" "$hasfile" "$BACKUP"
 }
 
@@ -336,6 +340,6 @@ case "$1" in
     apply)          _apply "$2" ;;
     verify)         _verify ;;
     rollback)       _rollback ;;
-    backup-status)  _backup_status ;;
-    *)        echo "用法: theme_copy.sh apply <font>|verify|rollback|backup-status" ;;
+    backup)         _backup_once && echo '{"ok":true,"backend":"theme_copy","backup":"verified"}' || { echo '{"ok":false,"backend":"theme_copy","error":"backup failed"}'; exit 1; } ;;\n    backup-status)  _backup_status ;;
+    *)        echo "用法: theme_copy.sh apply <font>|verify|rollback|backup|backup-status" ;;
 esac
