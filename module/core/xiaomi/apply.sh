@@ -69,6 +69,9 @@ ofx_manager_gate() {
       [ "$OFV4_PROVIDER_DISABLED" = false ] || return 1
       [ "$OFV4_PROVIDER_SKIP_MOUNT" = false ] || return 1
       [ "$OFV4_PROVIDER_REMOVE_PENDING" = false ] || return 1
+      # KSU-family runtime overlay is enabled only when the target mountpoint
+      # is visible in this process namespace; metadata alone is insufficient.
+      awk '$5=="/system/fonts" {found=1} END{exit !found}' /proc/self/mountinfo 2>/dev/null || return 1
       ;;
     magisk)
       [ "$(sh "$MODDIR/engine/adapter.sh" magic 2>/dev/null)" = 1 ] || return 1
