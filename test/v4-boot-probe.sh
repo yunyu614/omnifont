@@ -37,7 +37,7 @@ NODE
 # to sans-serif plus Chinese fallback families (not every ROM font family).
 mkdir -p "$tmp/fakebin"
 cat > "$tmp/fakebin/cmd" <<'SH'
-#!/system/bin/sh
+#!/bin/sh
 [ "$1" = font ] && [ "$2" = dump ] || exit 2
 cat "$OFV4_PROBE_FONT_FIXTURE"
 SH
