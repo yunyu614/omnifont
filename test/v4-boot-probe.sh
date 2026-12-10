@@ -88,6 +88,15 @@ const row=rows.find(x=>x.event==='runtime-font-snapshot-service-fail');
 if(!row || !row.detail.includes('runtime_status=timeout-or-command-failed')) throw Error('failed command must be marked unavailable');
 if(!row.detail.includes('exit_code=7')) throw Error('failed command exit code missing');
 NODE
+ofv4_probe_status_json > "$tmp/status.json"
+ofv4_probe_report_json > "$tmp/report.json"
+node - "$tmp/status.json" "$tmp/report.json" <<'NODE'
+const fs=require('node:fs');
+const status=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+const report=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));
+if(status.schema!=='omnifont.boot-probe-status.v1'||status.enabled!==true||status.records!==3) throw Error('probe status JSON');
+if(report.schema!=='omnifont.boot-probe-report.v1'||report.enabled!==true||report.events.length!==3) throw Error('probe report JSON');
+NODE
 ofv4_probe_disable >/dev/null
 ofv4_probe_record must-not-be-recorded
 [ "$(wc -l < "$OFV4_PROBE_LOG" | tr -d ' ')" = 3 ]
