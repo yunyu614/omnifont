@@ -62,7 +62,6 @@
       node.children.forEach((child, index) => walk(child, path + '/' + child.name + '[' + index + ']'));
     }
     walk(doc, '/familyset');
-    const familyNames = new Set(families.map(f => f.name).filter(Boolean));
     const familyDefinitions = Object.create(null), aliasDefinitions = Object.create(null);
     families.forEach((family, index) => {
       family.documentOrder = index;
