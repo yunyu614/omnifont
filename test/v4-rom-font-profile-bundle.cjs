@@ -51,7 +51,7 @@ assert.equal(result.fontLoadingSummary.stages.glyphRendering, 'not-established')
 const loadingByFile = Object.fromEntries(result.fontLoadingAssessment.map(x => [x.file, x]));
 assert.equal(loadingByFile['Roboto-Regular.ttf'].configStatus, 'referenced-by-parsed-config');
 assert.equal(loadingByFile['Roboto-Regular.ttf'].inventoryStatus, 'multiple-present-candidates');
-assert.equal(loadingByFile['Roboto-Regular.ttf'].runtimeStatus, 'runtime-path-observed');
+assert.equal(loadingByFile['Roboto-Regular.ttf'].runtimeStatus, 'runtime-basename-observed');
 assert.equal(loadingByFile['Roboto-Regular.ttf'].runtimeMatches[0].originalFile, '/system/fonts/Roboto-Regular.ttf');
 assert.equal(loadingByFile['Broken.ttf'].inventoryStatus, 'dangling-symlink');
 assert.equal(loadingByFile['Broken.ttf'].runtimeStatus, 'not-observed-in-runtime-config');
