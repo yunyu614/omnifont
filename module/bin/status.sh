@@ -28,6 +28,10 @@ MGR=$(printf '%s' "$ENVJSON" | sed -n 's/.*"manager":"\([^"]*\)".*/\1/p')
 ROM=$(printf '%s' "$ADAPTJSON" | sed -n 's/.*"rom":"\([^"]*\)".*/\1/p')
 STRAT=$(printf '%s' "$ADAPTJSON" | sed -n 's/.*"strategy":"\([^"]*\)".*/\1/p')
 
+# 配置状态必须先初始化：后面的 theme / mount 判断会使用 APPLIED。
+APPLIED=false
+[ -n "$CUR$CJKF$LATF" ] && APPLIED=true
+
 # ---- 挂载状态分级（不能把"软链存在"当成"已生效"）----
 # linkGenerated  模块内已生成挂载结构
 # mapped         系统路径确实有对应映射（magic mount / 主题链指向我们）
@@ -41,14 +45,19 @@ MAPPED=false
 # 必须证明"系统路径下的文件确实是我们放进去的那一份"，用大小比对。
 if [ "$LINK_GEN" = "true" ]; then
     for f in "$MODDIR/system/fonts"/*.ttf "$MODDIR/system/fonts"/*.otf "$MODDIR/system/fonts"/*.ttc; do
-        [ -L "$f" ] || continue
+        [ -e "$f" ] || [ -L "$f" ] || continue
         base=$(basename "$f" 2>/dev/null)
         [ -n "$base" ] || continue
         sys="/system/fonts/$base"
         [ -f "$sys" ] || continue
-        s1=$(stat -Lc %s "$f" 2>/dev/null || echo -1)
-        s2=$(stat -c %s "$sys" 2>/dev/null || echo -2)
-        [ "$s1" != "-1" ] && [ "$s1" = "$s2" ] && { MAPPED=true; break; }
+        src="$f"
+        [ -L "$src" ] && src=$(readlink -f "$src" 2>/dev/null)
+        [ -n "$src" ] && [ -f "$src" ] || continue
+        # 真正验证系统当前可见文件与模块目标内容一致；仅比较大小会误判同尺寸字体。
+        if cmp -s "$src" "$sys" 2>/dev/null; then
+            MAPPED=true
+            break
+        fi
     done
 fi
 
@@ -89,6 +98,10 @@ elif [ -s /data/system/theme/fonts/Roboto-Regular.ttf ]; then
     case "$RV" in *'"ok":true'*) VERIFIED=true ;; esac
 fi
 fi
+# HyperOS manual 真文件覆盖没有 mount-txn：以系统可见文件与模块文件逐字节一致作为验证依据。
+if [ -f "$CONFDIR/manual" ] && [ "$MAPPED" = "true" ]; then
+    VERIFIED=true
+fi
 
 # 开机保护状态
 PROTECT=false; PHASE=""
@@ -97,8 +110,6 @@ if [ -f "$CONFDIR/boot-state" ]; then
     [ "$PHASE" = "booting" ] || [ "$PHASE" = "mounted" ] && PROTECT=true
 fi
 
-APPLIED=false
-[ -n "$CUR$CJKF$LATF" ] && APPLIED=true
 DISABLED=false
 [ -f "$CONFDIR/current.disabled" ] && DISABLED=true
 
