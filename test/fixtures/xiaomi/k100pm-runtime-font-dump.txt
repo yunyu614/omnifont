@@ -1,0 +1,17 @@
+Named Family List
+  Named Family (sans-serif)
+    Family
+      style = FontStyle { weight=400, slant=0}, path = /system/fonts/Roboto-Regular.ttf, axes = 'wdth' 100.0, rev=3.015
+Dump Fallback Families
+  Fallback Family [1]: lang="zh"
+    style = FontStyle { weight=400, slant=0}, path = /system/fonts/MiSansL3.otf, rev=1.000
+  Fallback Family [105]: lang="zh-Hans"
+    style = FontStyle { weight=400, slant=0}, path = /system/fonts/NotoSansCJK-Regular.ttc, index = 2, rev=2.004
+  Fallback Family [106]: lang="zh-Hant,zh-Bopo"
+    style = FontStyle { weight=400, slant=0}, path = /system/fonts/NotoSansCJK-Regular.ttc, index = 3, rev=2.004
+  Fallback Family [107]: lang="ja"
+    style = FontStyle { weight=400, slant=0}, path = /system/fonts/NotoSansCJK-Regular.ttc, rev=2.004
+  Fallback Family [109]: lang="ko"
+    style = FontStyle { weight=400, slant=0}, path = /system/fonts/NotoSansCJK-Regular.ttc, index = 1, rev=2.004
+  Fallback Family [110]: lang="und-Zsye"
+    style = FontStyle { weight=400, slant=0}, path = /system/fonts/NotoColorEmoji.ttf, rev=2.051
