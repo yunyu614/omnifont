@@ -49,11 +49,11 @@ ofv4_detect_manager
 rm -rf "$tmp/ksu" "$tmp/magisk"
 mkdir -p "$tmp/ksunext"
 ofv4_detect_manager
-[ "$OFV4_MANAGER" = kernelsu ]
+[ "$OFV4_MANAGER" = kernelsu_next ]
 rm -rf "$tmp/ksunext"
 : > "$tmp/sukisu"
 ofv4_detect_manager
-[ "$OFV4_MANAGER" = kernelsu ]
+[ "$OFV4_MANAGER" = sukisu ]
 rm -f "$tmp/sukisu"
 mkdir -p "$tmp/apatch"
 ofv4_detect_manager
