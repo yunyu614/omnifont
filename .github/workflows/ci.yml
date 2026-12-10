@@ -71,6 +71,8 @@ jobs:
           node test/v4-rom-font-profile-bundle.cjs
           node --check module/webroot/v4/runtime-font-evidence.js
           node test/v4-runtime-font-evidence.cjs
+          node --check module/webroot/v4/runtime-family-resolution.js
+          node test/v4-runtime-family-resolution.cjs
           node --check module/webroot/v4/mountinfo-parser.js
           node test/v4-mountinfo-parser.cjs
       - name: Check WebUI JavaScript syntax
