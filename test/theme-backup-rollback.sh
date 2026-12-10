@@ -32,6 +32,10 @@ case "$OUT" in *'"ok":true'*) ;; *) echo "rollback failed: $OUT"; exit 1 ;; esac
 [ "$(cat "$TMP/system/theme/fonts/Roboto-Regular.ttf")" = "original-theme-font" ] || { echo "theme target not restored"; exit 1; }
 [ "$(readlink "$TMP/system/fonts/theme_webview/Roboto-Regular.ttf")" = "$TMP/system/fonts/original.ttf" ] || { echo "webview link not restored"; exit 1; }
 
+# Repeating rollback after a successful restore must remain harmless and successful.
+OUT=$(run rollback) || { rc=$?; echo "idempotent rollback failed rc=$rc output=$OUT"; exit 1; }
+case "$OUT" in *'"ok":true'*) ;; *) echo "idempotent rollback returned failure: $OUT"; exit 1 ;; esac
+
 # A third-party modification must never be overwritten by OmniFont rollback.
 printf 'omnifont-installed-font' > "$TMP/system/theme/fonts/Roboto-Regular.ttf"
 sha256sum "$TMP/system/theme/fonts/Roboto-Regular.ttf" | awk '{print $1}' > "$TMP/backup/theme-orig/applied.sha256"
