@@ -38,6 +38,9 @@ _apply() {
     plan="$1"
     [ -f "$plan" ] || { echo '{"ok":false,"backend":"magic_mount","error":"计划文件不存在"}'; return 1; }
 
+    # 清上次被杀留下的暂存目录（中断恢复的一部分）
+    rm -rf "$MODDIR"/.staging_* 2>/dev/null
+
     txn="mm-$(date '+%s')-$$"
     stage="$MODDIR/.staging_$txn"
     rm -rf "$stage" 2>/dev/null
@@ -65,6 +68,9 @@ _apply() {
         fi
     done < "$plan"
 
+    # 测试钩子：OMNI_TEST_KILL_STAGING=1 在暂存区生成后立刻自杀
+    [ "${OMNI_TEST_KILL_STAGING:-0}" = "1" ] && { kill -9 $$ 2>/dev/null; }
+
     if [ "$n" -eq 0 ]; then
         rm -rf "$stage" 2>/dev/null
         printf '{"ok":false,"backend":"magic_mount","error":"没有可挂载的槽位","skipped":%d}\n' "$skip"
@@ -86,6 +92,9 @@ _apply() {
         printf '{"ok":false,"backend":"magic_mount","error":"暂存区校验失败","broken":%d}\n' "$broken"
         return 1
     fi
+
+    # 测试钩子：OMNI_TEST_KILL_SWITCH=1 在替换前自杀
+    [ "${OMNI_TEST_KILL_SWITCH:-0}" = "1" ] && { kill -9 $$ 2>/dev/null; }
 
     # ---- 3. 全部成功，替换正式结构 ----
     # 只动本事务涉及的旧目录；未涉及的目录保持原样
@@ -130,6 +139,9 @@ _apply() {
         printf '{"ok":false,"backend":"magic_mount","error":"结构提交不完整","expected":%d,"moved":%d}\n' "$n" "$moved"
         return 1
     fi
+
+    # 测试钩子：OMNI_TEST_KILL_BEFORE_TXN=1 在写事务记录前自杀
+    [ "${OMNI_TEST_KILL_BEFORE_TXN:-0}" = "1" ] && { kill -9 $$ 2>/dev/null; }
 
     # ---- 4. 写事务记录 ----
     mkdir -p "$CONFDIR" 2>/dev/null
@@ -218,6 +230,22 @@ _rollback() {
             done
         done
     fi
+
+    # 兜底：切换后被杀会导致事务记录与磁盘结构不一致，
+    # 按记录清不干净。这里再扫一遍「软链指向本模块 fonts/ 的」全部清掉，
+    # 只认 readlink 指向 $FONTS 的，不碰用户手放的软链。
+    for p in $PARTS; do
+        d="$MODDIR/$p/fonts"
+        [ -d "$d" ] || continue
+        for f in "$d"/*.ttf "$d"/*.otf "$d"/*.ttc; do
+            [ -L "$f" ] || continue
+            t=$(readlink "$f" 2>/dev/null)
+            case "$t" in
+                "$FONTS"/*) rm -f "$f" 2>/dev/null && n=$((n + 1)) ;;
+            esac
+        done
+    done
+    rm -rf "$MODDIR"/.staging_* 2>/dev/null
     printf '{"ok":true,"backend":"magic_mount","rolledBack":true,"removed":%d}\n' "$n"
 }
 
