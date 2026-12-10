@@ -66,3 +66,8 @@ device identifiers and build fingerprint for privacy.
 Do not mark a backend or manager as fully supported until install, apply,
 reboot persistence, SystemUI stability, language fallback, rollback and
 uninstall have been tested on a real Xiaomi device with that manager.
+
+
+## CI note
+
+The Xiaomi Edition profile and planner are included in the standard CI syntax and safety checks. Passing those checks confirms shell/package structure only; it does not certify a writable system-font backend or real-device rendering.
