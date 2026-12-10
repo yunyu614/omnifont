@@ -2,9 +2,9 @@
 
 ## 本轮 CI（GitHub Actions）
 
-- 基准提交：`7eb947dd9e979386c68ced7b82ef0b42e4594dad`
+- 基准提交：`2756964b5c8c50fbacc334ca834d9edd1cc0f47b`
 - 结果：**成功**
-- [CI 运行记录](https://github.com/yunyu614/omnifont/actions/runs/48473224734)
+- [CI 运行记录](https://github.com/yunyu614/omnifont/actions/runs/48473727953)
 
 | 检查 | 结果 |
 |---|---|
@@ -12,13 +12,14 @@
 | `pack.sh` Bash 语法 | 通过 |
 | `v3.0.0-rN` 更新版本比较单元测试 | 通过 |
 | 中断更新恢复器模拟测试 | 通过 |
+| 多分区挂载事务（跨分区替换/中断回滚/外部链接保护） | 通过 |
 | `module/webroot/app.js` Node 语法 | 通过 |
 | 构建模块 ZIP | 通过 |
 | `test/verify-zip.sh` 包结构校验 | 通过 |
 | 构建后恢复 WebUI 源 index.html | 通过 |
 | ZIP 不包含临时备份文件 | 通过 |
 
-**本次 CI 证明静态语法、更新版本比较、更新恢复器模拟、打包结构和构建清理流程通过，不等于真实字体挂载功能测试通过。** 本轮没有在 CI 中运行依赖 Android 字体目录的 `selftest.sh` / `txn.sh`，也没有真实 Root 环境或 SystemUI。
+**本次 CI 证明静态语法、更新版本比较、更新恢复器模拟、多分区挂载事务模拟、打包结构和构建清理流程通过，不等于真实字体挂载功能测试通过。** 本轮没有在 CI 中运行依赖 Android 字体目录的 `selftest.sh` / `txn.sh`，也没有真实 Root 环境或 SystemUI。
 
 ## r6 新增逻辑的验证边界
 
