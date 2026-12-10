@@ -34,9 +34,9 @@ done
 if [ -f "$BK/safety/recover-update.sh" ]; then
     cp -p "$BK/safety/recover-update.sh" "$MODDIR/safety/recover-update.sh.tmp" 2>/dev/null &&
         mv -f "$MODDIR/safety/recover-update.sh.tmp" "$MODDIR/safety/recover-update.sh" 2>/dev/null || FAIL=1
-elif [ -f "$BK/.no-recover-update" ]; then
-    rm -f "$MODDIR/safety/recover-update.sh" 2>/dev/null
 fi
+# 旧版本没有恢复器时保留当前恢复器；旧 post-fs-data 不调用它，留存无副作用，
+# 但若恢复流程再次中断，当前入口仍可继续恢复。
 # post-fs-data 最后原子恢复：在所有目录和辅助脚本恢复完成前，保留当前可重复执行的恢复入口。
 if [ -f "$BK/post-fs-data.sh" ]; then
     cp -p "$BK/post-fs-data.sh" "$MODDIR/post-fs-data.sh.tmp" 2>/dev/null &&
