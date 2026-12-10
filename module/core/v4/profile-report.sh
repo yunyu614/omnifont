@@ -42,6 +42,11 @@ ofv4_font_inventory_json() {
     first=true
     count=0
     max_entries=${OFV4_FONT_INVENTORY_LIMIT:-5000}
+    old_ifs=$IFS
+    old_glob_state=0
+    case $- in *f*) old_glob_state=1 ;; esac
+    set +f
+    IFS=';'
     for dir in ${OFV4_FONT_DIRS:-}; do
         [ -d "$dir" ] || continue
         for file in "$dir"/*; do
@@ -52,7 +57,6 @@ ofv4_font_inventory_json() {
             esac
             count=$((count + 1))
             [ "$count" -le "$max_entries" ] || break
-            path=$file
             basename=${file##*/}
             is_link=false
             [ -L "$file" ] && is_link=true
@@ -62,13 +66,15 @@ ofv4_font_inventory_json() {
                 case "$size" in ''|*[!0-9]*) size=0 ;; esac
             fi
             [ "$first" = true ] || printf ','
-            printf '{"path":'; _ofv4_json_string "$path"
+            printf '{"path":'; _ofv4_json_string "$file"
             printf ',"basename":'; _ofv4_json_string "$basename"
             printf ',"exists":true,"is_symlink":%s,"size_bytes":%s}' "$is_link" "$size"
             first=false
         done
         [ "$count" -le "$max_entries" ] || break
     done
+    IFS=$old_ifs
+    [ "$old_glob_state" -eq 1 ] && set -f
     printf ']'
 }
 
@@ -120,6 +126,7 @@ ofv4_profile_report_json() {
     set +f; IFS=$old_ifs
     printf '],'
     printf '"font_directories":'; _ofv4_json_string_array "${OFV4_FONT_DIRS:-}"
+    printf ',"font_inventory":'; ofv4_font_inventory_json
     printf ',"font_symlinks":'; _ofv4_json_string_array "${OFV4_FONT_LINKS:-}"
     printf ',"mountinfo":'; _ofv4_json_string "${OFV4_MOUNTINFO:-}"
     printf ',"capability_note":"Inventory only; no compatibility or apply authorization is implied."'
