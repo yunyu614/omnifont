@@ -108,3 +108,14 @@ Interpretation remains deliberately narrow:
 - Malformed records are reported and make the parsed observation incomplete; limits fail closed.
 
 The kernel documentation defines mountinfo as per-process mount-namespace data and specifies the mount ID, parent ID, device, root, mountpoint, options, filesystem type and source fields. It also documents the octal escapes. See https://docs.kernel.org/filesystems/proc.html and https://man7.org/linux/man-pages/man5/proc_pid_mountinfo.5.html.
+
+
+## Target-path and mount-namespace observations
+
+The mountinfo parser now emits a target observation for each known system/font directory. For each target it finds visible mountpoints that are equal to, or ancestors of, that target, then reports the longest matching mountpoint as the nearest covering candidate. It distinguishes an exact mountpoint from a path merely covered by an ancestor mount and reports duplicate candidates at the same depth as ambiguous/stacked.
+
+This is a path-coverage calculation, not a claim about the final VFS mount stack or font selection. Candidate records retain mount IDs so later observations can be compared without guessing provider ownership. The parser never promotes a candidate to a verified provider mount.
+
+The collector also records the current process mount-namespace link (for example, `mnt:[402653xxxx]`) and its collector PID. This makes separate profile bundles easier to compare and helps detect that two observations came from different mount namespaces. The namespace identifier is not a stable cross-reboot identity; it is only a runtime namespace inode label. A PID is likewise only meaningful within the captured boot/session.
+
+When comparing an app/CLI observation with a system service observation, do not assume they share a namespace. A future collector must obtain mountinfo from the exact process context being evaluated, or explicitly report that the comparison is unavailable. Even a matching namespace label and exact target mountpoint do not establish Android Typeface selection or persistence after reboot.
