@@ -2,6 +2,7 @@
 set -eu
 ROOT=${0%/*}/..
 . "$ROOT/module/core/v4/profile-report.sh"
+. "$ROOT/module/core/v4/boot-evidence.sh"
 OFV4_BUILD_MANUFACTURER='Xiaomi "Test"'
 OFV4_BUILD_DEVICE='device\name'
 OFV4_BUILD_INCREMENTAL='build-1'
@@ -65,6 +66,8 @@ if (data.manager.provider_validation !== 'metadata-confirmed' || data.manager.pr
 if (data.manager.provider_remove_pending !== 'false' || data.manager.provider_mount_observed !== 'unknown') throw Error('provider lifecycle/evidence state');
 if (data.font_configs.length !== 2 || data.font_configs[1].sha256 !== 'def456') throw Error('config provenance');
 if (data.font_directories.length !== 1) throw Error('font directory array');
+if (!data.boot_evidence || data.boot_evidence.schema !== 'omnifont.boot-evidence.v1') throw Error('boot evidence integration');
+if (data.boot_evidence.lifecycle_model_status !== 'documented-sequence-only-not-execution-proof') throw Error('boot evidence limitation');
 if (!Array.isArray(data.font_inventory) || data.font_inventory.length !== 3) throw Error('font inventory filtering');
 const regular = data.font_inventory.find(x => x.basename === 'Fixture-Regular.ttf');
 const link = data.font_inventory.find(x => x.basename === 'Fixture-Link.ttf');
