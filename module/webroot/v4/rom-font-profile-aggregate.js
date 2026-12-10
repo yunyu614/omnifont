@@ -78,17 +78,21 @@
     const fontReferenceAudit = Object.keys(fileMap).map(file => {
       const references = fileMap[file];
       const inventories = references.map(r => r.inventory);
-      const candidates = inventories.flatMap(x => x.candidates || []);
+      const candidateMap = new Map();
+      inventories.forEach(x => (x.candidates || []).forEach(candidate => {
+        if (!candidateMap.has(candidate.path)) candidateMap.set(candidate.path, candidate);
+      }));
+      const candidates = Array.from(candidateMap.values());
       const statuses = inventories.map(x => x.status);
-      const uniqueCandidatePaths = Array.from(new Set(candidates.map(x => x.path)));
+      const uniqueCandidatePaths = candidates.map(x => x.path);
       const issue = candidates.length > 1 || statuses.some(x => x !== 'present');
       return {
         file, referenceCount: references.length,
         sources: Array.from(new Set(references.map(x => x.source))),
         status: candidates.length > 1 ? 'multiple-candidates' :
-          statuses.includes('dangling-symlink') ? 'dangling-symlink' :
-          statuses.includes('missing') ? 'missing' :
-          statuses.includes('existence-unverified') ? 'existence-unverified' :
+          candidates.some(x => x.status === 'dangling-symlink') ? 'dangling-symlink' :
+          candidates.some(x => x.status === 'missing') ? 'missing' :
+          candidates.some(x => x.status === 'existence-unverified') ? 'existence-unverified' :
           statuses.includes('not-in-inventory') ? 'not-in-inventory' :
           candidates.length === 1 ? candidates[0].status : 'not-in-inventory',
         candidatePaths: uniqueCandidatePaths,
