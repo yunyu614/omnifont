@@ -40,6 +40,8 @@ OFV4_FONT_DIRS='/system/fonts;/product/fonts'
 OFV4_FONT_LINKS='/system/fonts/A.ttf -> /product/fonts/A.ttf'
 OFV4_MOUNTINFO='mount "test"'
 OFV4_MOUNTINFO_STATUS='filtered-target-relevant'
+OFV4_MOUNT_NAMESPACE='mnt:[12345]'
+OFV4_COLLECTOR_PID=4242
 tmp=$(mktemp)
 fixture=$(mktemp -d)
 trap 'rm -f "$tmp"; rm -rf "$fixture"' EXIT HUP INT TERM
@@ -59,6 +61,7 @@ if (data.device.device !== 'device\\name') throw Error('JSON backslash escaping'
 if (data.rom.evidence.length !== 2) throw Error('ROM evidence array');
 if (data.manager.provider_id !== 'meta-overlayfs' || data.manager.provider_declared_id !== 'meta-overlayfs') throw Error('provider identity');
 if (data.mountinfo_status !== 'filtered-target-relevant') throw Error('mountinfo capture status');
+if (data.mount_namespace !== 'mnt:[12345]' || data.collector_pid !== 4242) throw Error('mount namespace metadata');
 if (data.manager.provider_validation !== 'metadata-confirmed' || data.manager.provider_active !== 'unknown') throw Error('provider validation state');
 if (data.manager.provider_remove_pending !== 'false' || data.manager.provider_mount_observed !== 'unknown') throw Error('provider lifecycle/evidence state');
 if (data.font_configs.length !== 2 || data.font_configs[1].sha256 !== 'def456') throw Error('config provenance');
