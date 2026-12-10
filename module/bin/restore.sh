@@ -11,9 +11,15 @@ sh "$MODDIR/mount/backend/standalone_bind.sh" rollback >/dev/null 2>&1
 rm -rf "$MODDIR/system" 2>/dev/null
 mkdir -p "$MODDIR/system/fonts" 2>/dev/null
 
-# 恢复统一走 theme_copy 的 rollback（备份优先，无备份不猜路径）
-MODDIR="$MODDIR" sh "$MODDIR/mount/backend/theme_copy.sh" rollback 2>/dev/null |
-    sed 's/^/theme: /' 2>/dev/null >/dev/null || true
+# 恢复统一走 theme_copy 的 rollback（备份优先，无备份不猜路径）。
+THEME_OUT=$(MODDIR="$MODDIR" sh "$MODDIR/mount/backend/theme_copy.sh" rollback 2>/dev/null)
+case "$THEME_OUT" in
+    *'"ok":true'*) ;;
+    *)
+        [ -n "$THEME_OUT" ] && printf '%s\n' "$THEME_OUT" || echo '{"ok":false,"error":"主题字体恢复失败且后端无输出"}'
+        exit 1
+        ;;
+esac
 
 rm -f "$CONFDIR/current" "$CONFDIR/current.new" "$CONFDIR/current.disabled" \
       "$CONFDIR/cjk" "$CONFDIR/cjk.new" "$CONFDIR/latin" "$CONFDIR/latin.new" \
