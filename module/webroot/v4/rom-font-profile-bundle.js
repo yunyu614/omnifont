@@ -27,7 +27,8 @@
       xml: x.xml,
       customizationType: /customization/i.test(x.path) ? 'oem-customization' : null
     }));
-    const analysis = aggregator.aggregate(sources, profile.font_inventory, options);\n    const romFingerprint = romRules.evaluate({ profile, configuration_dump: dump, _parsedSources: analysis.reports }, options && options.romProfileRules ? options.romProfileRules : { schema: romRules.schema, rules: [] });
+    const analysis = aggregator.aggregate(sources, profile.font_inventory, options);
+    const romFingerprint = romRules.evaluate({ profile, configuration_dump: dump, _parsedSources: analysis.reports }, options && options.romProfileRules ? options.romProfileRules : { schema: romRules.schema, rules: [] });
     return {
       ok: true,
       format: 'android-font-profile-bundle-analysis',
