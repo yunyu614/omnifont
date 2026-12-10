@@ -7,4 +7,5 @@ OFV4_PROBE_GUARD_STATE_PATH="$MODDIR/config/boot-state"
 export OFV4_PROBE_GUARD_STATE_PATH
 . "$MODDIR/core/v4/boot-probe.sh" 2>/dev/null
 ofv4_probe_record boot-completed-entry
+ofv4_probe_font_snapshot boot-completed
 exit 0
