@@ -51,7 +51,6 @@
       const report = result.report;
       report.sha256 = typeof source.sha256 === 'string' ? source.sha256 : null;
       report.families.forEach(f => {
-        f.customizationType = source.customizationType || null;
         f.fonts.forEach(font => { font.inventory = inspectFontFile(font.file, inventory, options && options.fontRoots); });
       });
       if ((source.path.indexOf('customization') !== -1 || source.customizationType) && report.rootKind !== 'fonts-modification') {
