@@ -25,6 +25,7 @@ _detect_backend() {
     rom=$(sh "$MODDIR/engine/detector.sh" rom 2>/dev/null)
     case "$rom" in
         HyperOS|MIUI) echo "theme_copy"; return ;;
+        *) echo "unsupported"; return ;;
     esac
 
     manager=$(sh "$MODDIR/engine/adapter.sh" manager 2>/dev/null)
