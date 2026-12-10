@@ -30,6 +30,13 @@ jobs:
           sh -n module/core/v4/diagnose.sh
           sh -n test/v4-detect.sh
           sh test/v4-detect.sh
+      - name: Check v4 profile report inventory
+        run: |
+          sh -n module/core/v4/profile-inspect.sh
+          sh -n module/core/v4/profile-report.sh
+          sh -n module/core/v4/cli.sh
+          sh -n test/v4-profile-report.sh
+          sh test/v4-profile-report.sh
       - name: Check updater version comparison
         run: sh test/update-version.sh
       - name: Check interrupted-update recovery
