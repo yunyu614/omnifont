@@ -6,6 +6,7 @@ TMP=$(mktemp -d "${TMPDIR:-/tmp}/omnifont-theme-backup.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT INT TERM
 mkdir -p "$TMP/mod/bin" "$TMP/system/theme/fonts" "$TMP/system/fonts/theme_webview" "$TMP/backup"
 cp "$SRC" "$TMP/mod/theme_copy.sh"
+: > "$TMP/mod/bin/lib-sfnt.sh"
 printf 'original-theme-font' > "$TMP/system/theme/fonts/Roboto-Regular.ttf"
 printf 'original-webview-target' > "$TMP/system/fonts/original.ttf"
 ln -s "$TMP/system/fonts/original.ttf" "$TMP/system/fonts/theme_webview/Roboto-Regular.ttf"
