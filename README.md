@@ -1,75 +1,92 @@
-# OmniFont
+# OmniFont Xiaomi Edition
 
-> Android 全局字体管理模块｜多 Root 管理器适配｜跨分区字体分析｜WebUI｜事务备份与故障恢复
+> 小米 / Redmi 专用字体管理模块｜MIUI / HyperOS｜多 Root 管理器适配｜字体库｜运行时字体诊断｜WebUI｜备份恢复
 
-OmniFont 面向已取得 Root 权限的 Android 设备，提供字体扫描与元数据解析、ROM/Root 环境识别、字体应用计划、系统无损覆盖、备份恢复、启动保护和 WebUI 管理界面。项目以 POSIX Shell 为运行核心，目标是在可确认的环境中执行可验证、可回滚的字体管理操作。
+OmniFont Xiaomi Edition 面向小米与 Redmi 设备。项目不再以跨 ROM 通用字体模块为目标，只支持经过识别的 MIUI / HyperOS 环境；Root 管理器兼容性独立处理，不能把管理器识别结果当成挂载成功证明。
 
-## 当前版本与状态
+## 当前版本
 
-**v4.0.0-rc.2 · Release Candidate（候选测试版）**
+**v4.1.0-rc.1 · Xiaomi Edition（候选测试版）**
 
-v4 正在进行架构验收。GitHub Actions 覆盖脚本语法、字体解析、挂载事务、备份恢复和 ZIP 结构检查；自动化测试不等于设备实测，也不证明 Android 已实际加载目标字体。请从 Actions 页面选择最新成功运行，不要使用 README 中的历史 Artifact 链接。
+本分支在 v4.0.0-rc.2 的字体库、字体解析、WebUI、事务锁、备份恢复、运行时 FontManagerService 读取和开机诊断基础上，增加小米专用设备 Profile 与保守覆盖候选分析。
 
-- 源码：[GitHub 仓库](https://github.com/yunyu614/omnifont)
-- 当前修复分支：[fix/runtime-performance-coverage](https://github.com/yunyu614/omnifont/tree/fix/runtime-performance-coverage)
-- 当前修复 PR：[Pull Request #3](https://github.com/yunyu614/omnifont/pull/3)
-- 构建记录：[GitHub Actions](https://github.com/yunyu614/omnifont/actions)
+**重要：此版本不是已经完成的小米全局字体替换的稳定版。** 当前 HyperOS / MIUI 原有 theme-copy 仍是主题字体单入口；新增 Xiaomi planner 只读且返回 `writable:false`。在字体 family、fallback、TTC face、字重、挂载时序和回滚全部经过对应设备验证前，不会自动改写系统字体路径。
 
-## 核心功能
+## 产品范围
 
-- **字体解析**：读取 TTF、OTF、TTC 字体名称、字重、字宽、字符映射和可变字体轴等元数据。
-- **ROM 与分区识别**：检查 system、system_ext、product、vendor、odm 等常见字体目录和配置。
-- **安全应用**：生成字体替换计划，执行字体与目标环境预检、内容校验和事务化应用。
-- **备份恢复**：保存原始字体对象和指纹；恢复时避免覆盖无法确认归属的外部变更。
-- **启动保护**：核验启动阶段挂载结果、SystemUI 稳定性和字体内容，异常时进入回滚流程。
-- **WebUI**：提供字体库、状态、诊断和字体样本检查界面；支持只读查看 FontManagerService 运行时字体家族、路径、字重、斜体、TTC face index 与可变轴。
-- **运行时证据**：优先区分系统服务配置、应用 Typeface 选择和实际字形渲染；前者不能冒充后两者。详见 [运行时字体映射说明](docs/V4-RUNTIME-FONT-MAP.md)。
-- **开机字体探针**：默认关闭；显式启用后，在 post-mount、service commit 和 boot-completed 阶段采集限时、限量的 FontManagerService 路径摘要，帮助定位开机时序问题，不写入字体或系统配置。
+- 支持目标：Xiaomi、Redmi 手机和平板。
+- 系统范围：MIUI、HyperOS。
+- Root 管理器适配目标：Magisk、KernelSU、KernelSU Next、SukiSU Ultra、APatch。
+- 不支持目标：AOSP / Pixel、Samsung One UI、OPPO / ColorOS、vivo / OriginOS、Flyme 及其他非小米 ROM。
 
-## Root 管理器适配
+未知小米系统版本进入只读诊断状态；非小米 ROM 不应执行字体应用。管理器检测成功只表示识别到管理器，不代表当前设备的挂载提供者、启动阶段和 SystemUI 字体路径已验证。
 
-| 管理器 | 代码适配 | 真机验证 |
+## 功能
+
+- 字体库：导入、管理、字体信息检查。
+- 字体解析：TTF / OTF / TTC 元数据、字重、字形和字符覆盖分析。
+- 小米设备 Profile：设备型号、系统版本、配置文件、字体目录、Root 管理器、挂载命名空间。
+- 运行时字体配置：只读采集 FontManagerService dump，优先于静态 XML 作为运行时证据。
+- 覆盖候选分析：列出运行时配置中的候选路径并标记待验证，不会盲目生成写入计划。
+- 事务安全：操作锁、备份、回滚、开机守卫和诊断日志。
+- WebUI：字体库、槽位、工具、设置、小米 Profile 和覆盖候选诊断。
+- 开机探针：默认关闭；用户显式启用后才在启动阶段采集有限的 FontManagerService 摘要。
+
+## Root 管理器兼容策略
+
+| 管理器 | 识别/适配基础 | 真机状态 |
 |---|---|---|
-| Magisk | 已有适配 | 待验证 |
-| KernelSU | 已有适配 | 待验证 |
-| KernelSU Next | 已有适配 | 待验证 |
-| SukiSU Ultra | 已有适配 | 待验证 |
-| APatch | 已有适配 | 待验证 |
+| Magisk | 已有适配代码 | 待逐版本验证 |
+| KernelSU | 已有适配代码 | 待逐版本验证 |
+| KernelSU Next | 已有适配代码 | 待逐版本验证 |
+| SukiSU Ultra | 已有适配代码 | 待逐版本验证 |
+| APatch | 已有适配代码 | 待逐版本验证 |
 
-管理器识别不代表挂载后端已在当前设备验证成功。检测冲突或无法确认能力时，程序应拒绝高风险应用，不应依据残留目录猜测管理器类型。
+metamodule 存在、管理器接口可用或模块目录存在，都不能单独证明目标挂载已经进入系统服务使用的命名空间。
 
-## ROM 适配
+## 小米字体链路与安全边界
 
-| ROM / 平台 | 当前状态 |
-|---|---|
-| HyperOS / MIUI | 实验性：当前仅验证主题字体单入口，不代表完整覆盖 system family、字重与 fallback；需按设备 profile 重构 |
-| AOSP / Pixel | 有通用字体配置与模块挂载适配基础；需实机验证 |
-| One UI、ColorOS、OxygenOS | 有识别与适配基础；需实机验证 |
-| OriginOS、Flyme | 有识别与适配基础；需实机验证 |
+MIUI / HyperOS 不同系统版本可能具有不同字体配置。磁盘上的 `fonts.xml` 不一定等于 FontManagerService 当前运行时配置。TTC 文件可能被多个 fallback family 共享，并使用不同 face index；不能把单个 TTF 直接替换整个 TTC。
 
-ROM 识别、挂载点可见、文件内容一致和 Android 实际加载字体属于不同层级的证据。HyperOS/MIUI 当前 theme-copy 只验证主题字体链文件，不等于系统所有字体家族、字重、fallback 或第三方应用均已切换。项目不会把 CI 通过或目录存在描述为字体已生效。
+本机诊断应分别检查：
 
-## 安全原则
+1. FontManagerService 运行时 family / fallback。
+2. 静态 XML 配置和运行时配置差异。
+3. 字体文件实际路径、文件指纹、字重、斜体和 TTC face index。
+4. Root 管理器与 metamodule 的实际挂载证据。
+5. 应用 Typeface 选择和真实字形渲染。
 
-1. 先识别环境、检查字体并生成计划，再执行写入。
-2. 备份或校验不完整时拒绝应用。
-3. 优先通过暂存、校验和原子切换降低中断风险。
-4. 恢复时核对指纹，不覆盖无法确认归属的外部文件。
-5. 管理器识别冲突或挂载能力不明时采取 fail-closed 策略。
-6. 自动化测试不能替代真机验证；候选包应先在可恢复环境中验证。
+主题字体文件替换不等于 SystemUI 所有文本、中文 fallback、各字重和第三方应用全部切换。游戏自绘文字、应用内置字体等也不作无条件承诺。
+
+## 小米诊断
+
+WebUI「设置 / 字体覆盖范围」可执行：
+
+- **生成小米设备 Profile**：只读采集系统、管理器、字体配置、字体目录和运行时字体配置。
+- **分析字体覆盖候选**：生成只读建议。当前版本不会执行系统路径写入。
+
+命令行也可执行：
+
+```sh
+sh module/core/xiaomi/profile.sh detect
+sh module/core/xiaomi/profile.sh report
+sh module/core/xiaomi/profile.sh plan
+```
+
+分享诊断报告前，请检查设备型号、构建指纹和路径等隐私信息。
 
 ## 构建与安装
 
-在仓库根目录执行 `bash pack.sh`，输出文件名由 `module/module.prop` 的 version 字段决定，例如 `dist/OmniFont-v4.0.0-rc.2.zip`。详细说明见 [BUILD.md](BUILD.md)。
+在仓库根目录执行：
 
-下载 Actions Artifact 后，先解压外层 Artifact，再将内部的 `OmniFont-*.zip` 交给 Root 管理器安装。不要刷写外层 Artifact 压缩包。首次测试前保留原字体备份和模块恢复能力。
+```sh
+bash pack.sh
+```
 
-**真机验证状态：** Redmi K100PM / HyperOS / Android 17 的字体实际应用、重启持久性、主题字体链和回滚结果仍需设备实测。v4.0.0-rc.1 不是已完成跨设备认证的稳定版。
+输出 ZIP 位于 `dist/`。下载 Actions Artifact 后，先解压外层 Artifact，再将内部的 `OmniFont-*.zip` 安装到 Root 管理器。首次测试前保留原字体备份，并确保可以从管理器禁用模块或进入救援模式。
 
-## 测试与反馈
+## 发布门槛
 
-CI 覆盖 Shell 语法、管理器与 ROM 检测、字体解析、挂载计划、多分区事务、预检、主题备份恢复、启动保护和 ZIP 结构检查。问题反馈请提供 Android/ROM 版本、Root 管理器版本、诊断报告、复现步骤和相关日志；分享前请删除设备序列号、账号等隐私信息。
+稳定版必须完成小米设备上的安装、字体应用、重启持久性、SystemUI 稳定性、中文及多语言 fallback、TTC face 保留、字重表现、恢复和卸载测试。每种 Root 管理器均需独立验证。CI 通过不等于真机字体生效。
 
-## 许可证
-
-仓库尚未明确声明开源许可证。未经项目所有者另行许可，不应默认允许再分发或二次发布。
+详细架构和当前限制见 [XIAOMI-EDITION.md](docs/XIAOMI-EDITION.md)。
