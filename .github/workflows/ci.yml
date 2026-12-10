@@ -73,6 +73,11 @@ jobs:
         run: |
           sh -n test/backend-selection.sh
           sh test/backend-selection.sh
+      - name: Check installer payload preflight
+        run: |
+          sh -n module/customize.sh
+          sh -n test/install-preflight.sh
+          sh test/install-preflight.sh
       - name: Check v4 font parser
         run: |
           node --check module/webroot/v4/font-parser.js
