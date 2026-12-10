@@ -129,7 +129,9 @@ ofx_report() {
   printf ',"incremental":'; ofx_q "$OFX_INCREMENTAL"; printf ',"fingerprint":'; ofx_q "$OFX_FINGERPRINT"; printf '},'
   printf '"manager":{"name":'; ofx_q "$OFX_MANAGER"; printf ',"version":'; ofx_q "$OFX_MANAGER_VERSION"
   printf ',"confidence":'; ofx_q "$OFX_MANAGER_CONFIDENCE"; printf '},'
-  printf '"mount":{"namespace":'; ofx_q "$_mount_ns"; printf ',"provider":'; ofx_q "$_provider"; printf ',"observed_font_mountpoints":'; ofx_q "$_mounts"; printf '},'
+  printf '"manager_capability":'
+  case "$OFX_MANAGER_CAPABILITY" in \{*) printf '%s' "$OFX_MANAGER_CAPABILITY" ;; *) printf 'null' ;; esac
+  printf ',"mount":{"namespace":'; ofx_q "$_mount_ns"; printf ',"provider":'; ofx_q "$_provider"; printf ',"observed_font_mountpoints":'; ofx_q "$_mounts"; printf '},'
   printf '"config_files":['
   _first=1
   printf '%s\n' "$OFX_CONFIGS" | while IFS='|' read -r _p _h; do
