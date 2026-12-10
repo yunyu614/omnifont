@@ -30,6 +30,12 @@ cmp -s "$TMP/fonts/new.ttf" "$TMP/system/product/fonts/D.ttf"
 # Payload verification checks the module files; live verification checks the manager view.
 OUT=$(OMNI_TEST_MODE=1 MODDIR="$TMP" sh "$MM" verify-payload)
 case "$OUT" in *'"ok":true'*) ;; *) echo "payload verify failed: $OUT"; exit 1 ;; esac
+# Runtime-generated TTC/source workdirs may be ephemeral after apply. The
+# transaction hash must still verify the installed payload without source files.
+mv "$TMP/fonts/new.ttf" "$TMP/fonts/new.ttf.saved"
+OUT=$(OMNI_TEST_MODE=1 MODDIR="$TMP" sh "$MM" verify-payload)
+case "$OUT" in *'"ok":true'*) ;; *) echo "payload verify without source failed: $OUT"; exit 1 ;; esac
+mv "$TMP/fonts/new.ttf.saved" "$TMP/fonts/new.ttf"
 cp -p "$TMP/system/fonts/C.ttf" "$TMP/system-view/fonts/C.ttf"
 cp -p "$TMP/system/product/fonts/D.ttf" "$TMP/system-view/product/fonts/D.ttf"
 OUT=$(OMNI_TEST_MODE=1 OMNI_SYSTEM_ROOT="$TMP/system-view" MODDIR="$TMP" sh "$MM" verify)
