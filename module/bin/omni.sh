@@ -49,6 +49,11 @@ esac
 
 case "$CMD" in
 
+# ---------- 运行时字体配置（只读诊断）----------
+profile-bundle)
+    exec sh "$MODDIR/core/v4/cli.sh" profile-bundle
+    ;;
+
 # ---------- 首页聚合状态（单次 Root bridge 调用）----------
 home)
     HOME_STATUS=$(sh "$MODDIR/bin/status.sh" 2>/dev/null)
