@@ -216,7 +216,7 @@
         <div class="card-head">
           <div>
             <div class="card-title">字体列表</div>
-            <div class="card-sub">点选后按「应用全局」，或分别设中文 / 英文</div>
+            <div class="card-sub">点选后按「${themeBackend ? '应用主题字体' : '应用全局'}」，或分别设中文 / 英文</div>
           </div>
           <span class="pill">${visibleFonts().length}/${fonts.length}</span>
         </div>
@@ -232,7 +232,7 @@
 
       <div class="actions">
         <button class="btn ghost" id="btnPath">字体放哪</button>
-        <button class="btn primary" id="btnApply" ${!S.selected || (!st.split && S.selected === st.current) ? 'disabled' : ''}>应用全局</button>
+        <button class="btn primary" id="btnApply" ${!S.selected || (!st.split && S.selected === st.current) ? 'disabled' : ''}>${themeBackend ? '应用主题字体' : '应用全局'}</button>
       </div>
       ${themeBackend ? `
       <div class="card-sub" style="margin-top:8px">当前 ROM 使用单一主题字体入口，暂不支持中文 / 英文分别应用。</div>` : `
@@ -756,7 +756,9 @@
     const ba = $('#btnApply');
     if (ba) ba.onclick = async () => {
       if (!S.selected) return;
-      const ok = await ask('应用字体', `将「${S.selected}」设为全局字体。\n\n需要重启手机后完全生效，继续？`, { ok: '应用' });
+      const themeBackend = /HyperOS|MIUI/i.test(String(S.status && S.status.rom || '')) || /theme-copy/i.test(String(S.status && S.status.strategy || ''));
+      const targetLabel = themeBackend ? '主题字体入口' : '全局字体';
+      const ok = await ask('应用字体', `将「${S.selected}」设为${targetLabel}。\n\n需要重启手机后完全生效，继续？`, { ok: '应用' });
       if (!ok) return;
       busy(true, '应用中…');
       try {
