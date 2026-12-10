@@ -20,6 +20,10 @@ CONFDIR="$MODDIR/config"
 FONTS="$MODDIR/fonts"
 LOG="$MODDIR/omnifont.log"
 STATE="$CONFDIR/boot-state"
+OFV4_PROBE_GUARD_STATE_PATH="$STATE"
+export OFV4_PROBE_GUARD_STATE_PATH
+. "$MODDIR/core/v4/boot-probe.sh" 2>/dev/null
+probe_event() { ofv4_probe_record "$1" "${2:-}"; }
 log() { echo "[$(date '+%m-%d %H:%M')] $*" >> "$LOG" 2>/dev/null; }
 
 # 不用 sed -i：部分 Android 的 sed/busybox 不支持就地编辑，改为 awk 重写 + 原子替换
@@ -33,6 +37,7 @@ _set_phase() {
         END { if (!done) print "phase=" p }
     ' "$STATE" 2>/dev/null > "$STATE.tmp" && mv -f "$STATE.tmp" "$STATE" 2>/dev/null
     rm -f "$STATE.tmp" 2>/dev/null
+    probe_event "boot-guard-phase-$ph"
 }
 
 _boot_id() {
@@ -54,6 +59,7 @@ _cfg_hash() {
 }
 
 _rollback() {
+    probe_event "boot-guard-rollback" "$1"
     log "回滚：$1"
     # magic_mount 的槽位可能分布在 system_ext/product/vendor 等分区。
     # 先按事务清除本模块登记的软链，再清理 system 下的手动覆盖文件。
@@ -82,6 +88,7 @@ _late_check() {
     [ -f "$STATE" ] || return 0
     ph=$(sed -n 's/^phase=//p' "$STATE" 2>/dev/null)
     [ "$ph" = "committed" ] || return 0
+    probe_event "boot-guard-late-check-start" "phase=$ph"
 
     bad=0
     reason=""
@@ -106,8 +113,10 @@ _late_check() {
     if [ "$bad" = "1" ]; then
         log "late-check 失败: $reason"
         printf '%s\n' "$reason" > "$CONFDIR/late-failed" 2>/dev/null
+        probe_event "boot-guard-late-check-failed" "$reason"
         _rollback "late-check: $reason"
     else
+        probe_event "boot-guard-late-check-passed"
         log "late-check 通过"
         rm -f "$CONFDIR/late-failed" 2>/dev/null
     fi
@@ -129,6 +138,7 @@ case "$1" in
             "$(_boot_id)" "$(_cfg_hash)" "$(date '+%s')" > "$STATE" 2>/dev/null
         rm -f "$CONFDIR/late-failed" 2>/dev/null
         log "guard start boot_id=$(_boot_id)"
+        probe_event "boot-guard-start" "boot_id=$(_boot_id)"
         ;;
 
     verify)
@@ -183,8 +193,10 @@ case "$1" in
         if [ "$ok" = "1" ]; then
             _set_phase mounted
             log "guard verify ok $detail"
+            probe_event "boot-guard-verify-passed" "$detail"
         else
             log "guard verify failed $detail"
+            probe_event "boot-guard-verify-failed" "$detail"
             _rollback "verify 失败：无有效挂载"
         fi
         ;;
@@ -198,6 +210,7 @@ case "$1" in
             mounted) ;;
             *)
                 log "commit 拒绝：phase=$ph（未通过 verify，或后端无 post-mount）"
+                probe_event "boot-guard-commit-rejected" "phase=$ph"
                 printf '{"ok":false,"phase":"%s","error":"未通过 verify，不可提交"}\n' "$ph"
                 exit 0
                 ;;
@@ -206,6 +219,7 @@ case "$1" in
         if [ "$OMNI_SKIP_WAIT" = "1" ]; then
             _set_phase committed
             log "guard commit（跳过等待，测试模式）"
+            probe_event "boot-guard-commit-test-mode"
             exit 0
         fi
         i=0
@@ -220,10 +234,12 @@ case "$1" in
             echo "$(date '+%s')" > "$CONFDIR/boot-ok" 2>/dev/null
             dmesg 2>/dev/null | wc -l > "$CONFDIR/dmesg-mark" 2>/dev/null
             log "guard commit ok"
+            probe_event "boot-guard-commit-passed"
             # 延迟确认：60 秒后再验一次（独立进程，避免父 shell 退出后被杀）
             ( sleep 60; sh "$MODDIR/engine/boot-guard.sh" late-check ) >/dev/null 2>&1 &
         else
             log "guard commit failed: bootanim/SystemUI 异常"
+            probe_event "boot-guard-commit-timeout" "boot_completed_or_systemui_not_ready"
         fi
         ;;
 
