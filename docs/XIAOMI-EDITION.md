@@ -72,7 +72,9 @@ only after reviewing device identifiers and build fingerprint for privacy.
 
 ## K100PM experimental runtime map
 
-The supplied K100PM profile reports `sans-serif` → `/system/fonts/Roboto-Regular.ttf`, generic `zh` → `/system/fonts/MiSansL3.otf`, `zh-Hans` → `/system/fonts/NotoSansCJK-Regular.ttc` face 2, `zh-Hant,zh-Bopo` → the same TTC face 3, Japanese → face 0, and Korean → face 1. The experimental builder keeps face 0/1 from the original collection and inserts the selected CJK source into face 2/3. It does not replace NotoSerifCJK, emoji, symbols, or other language fallback families. This is a targeted first test, not universal system-font coverage.\n\n## Release gate
+The supplied K100PM profile reports `sans-serif` → `/system/fonts/Roboto-Regular.ttf`, generic `zh` → `/system/fonts/MiSansL3.otf`, `zh-Hans` → `/system/fonts/NotoSansCJK-Regular.ttc` face 2, `zh-Hant,zh-Bopo` → the same TTC face 3, Japanese → face 0, and Korean → face 1. The experimental builder keeps face 0/1 from the original collection and inserts the selected CJK source into face 2/3. It does not replace NotoSerifCJK, emoji, symbols, or other language fallback families. This is a targeted first test, not universal system-font coverage.
+
+## Release gate
 
 Do not mark a backend or manager as fully supported until install, apply,
 reboot persistence, SystemUI stability, language fallback, rollback and
