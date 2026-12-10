@@ -23,6 +23,13 @@ jobs:
             sh -n "$file"
           done < <(find module -type f -name '*.sh' -print0)
           bash -n pack.sh
+      - name: Check OmniFont v4 manager and ROM detection
+        run: |
+          sh -n module/core/v4/manager-detect.sh
+          sh -n module/core/v4/rom-detect.sh
+          sh -n module/core/v4/diagnose.sh
+          sh -n test/v4-detect.sh
+          sh test/v4-detect.sh
       - name: Check updater version comparison
         run: sh test/update-version.sh
       - name: Check interrupted-update recovery
