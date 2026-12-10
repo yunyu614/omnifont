@@ -23,6 +23,8 @@ jobs:
             sh -n "$file"
           done < <(find module -type f -name '*.sh' -print0)
           bash -n pack.sh
+      - name: Check updater version comparison
+        run: sh test/update-version.sh
       - name: Check WebUI JavaScript syntax
         run: node --check module/webroot/app.js
       - name: Build module ZIP
