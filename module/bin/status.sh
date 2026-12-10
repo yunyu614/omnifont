@@ -42,7 +42,7 @@ LINK_GEN=false
 
 MAPPED=false
 # 关键：不能只看 /proc/mounts 有没有 /system/fonts —— 每台 Android 都有这个挂载点。
-# 必须证明"系统路径下的文件确实是我们放进去的那一份"，用大小比对。
+# 必须证明系统路径下的文件内容确实与模块目标一致，不能只比文件名或大小。
 if [ "$LINK_GEN" = "true" ]; then
     for f in "$MODDIR/system/fonts"/*.ttf "$MODDIR/system/fonts"/*.otf "$MODDIR/system/fonts"/*.ttc; do
         [ -e "$f" ] || [ -L "$f" ] || continue
@@ -107,7 +107,7 @@ fi
 PROTECT=false; PHASE=""
 if [ -f "$CONFDIR/boot-state" ]; then
     PHASE=$(sed -n 's/^phase=//p' "$CONFDIR/boot-state" 2>/dev/null)
-    [ "$PHASE" = "booting" ] || [ "$PHASE" = "mounted" ] && PROTECT=true
+    if [ "$PHASE" = "booting" ] || [ "$PHASE" = "mounted" ]; then PROTECT=true; fi
 fi
 
 DISABLED=false
