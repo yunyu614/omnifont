@@ -1,9 +1,9 @@
 /* Convert an exported profile bundle into a read-only ROM font analysis. */
 (function (root, factory) {
-  const api = factory(typeof require === 'function' ? require('./rom-font-profile-aggregate.js') : root.OmniFontRomProfileAggregator);
+  const api = factory(typeof require === 'function' ? require('./rom-font-profile-aggregate.js') : root.OmniFontRomProfileAggregator, typeof require === 'function' ? require('./rom-profile-rules.js') : root.OmniFontRomProfileRules);
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.OmniFontRomProfileBundle = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (aggregator) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (aggregator, romRules) {
   'use strict';
   function fail(code, message) { const e = new Error(message); e.code = code; throw e; }
   function analyzeBundle(bundle, options) {
@@ -27,14 +27,14 @@
       xml: x.xml,
       customizationType: /customization/i.test(x.path) ? 'oem-customization' : null
     }));
-    const analysis = aggregator.aggregate(sources, profile.font_inventory, options);
+    const analysis = aggregator.aggregate(sources, profile.font_inventory, options);\n    const romFingerprint = romRules.evaluate({ profile, configuration_dump: dump, _parsedSources: analysis.reports }, options && options.romProfileRules ? options.romProfileRules : { schema: romRules.schema, rules: [] });
     return {
       ok: true,
       format: 'android-font-profile-bundle-analysis',
       readOnly: true,
       device: profile.device || null,
       manager: profile.manager || null,
-      rom: profile.rom || null,
+      rom: profile.rom || null,\n      romFingerprint,
       sourceStatus: dump.sources.map(x => ({
         path: x && typeof x.path === 'string' ? x.path : null,
         status: x && typeof x.status === 'string' ? x.status : 'invalid-entry',
