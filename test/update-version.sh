@@ -2,9 +2,11 @@
 ROOT=$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)
 MODDIR="$ROOT/module"
 export MODDIR
-# Source the updater to test its pure version comparator; the unknown command only
-# prints usage and does not start network or update operations.
-. "$MODDIR/bin/update.sh" __version_test__ >/dev/null 2>&1 || true
+# Extract only the pure comparator; do not source the updater (it initializes paths
+# relative to $0 and its command dispatcher is not a library interface).
+VER_FUNC=$(sed -n '/^ver_gt() {/,/^}/p' "$MODDIR/bin/update.sh")
+[ -n "$VER_FUNC" ] || { echo "version comparator not found"; exit 1; }
+eval "$VER_FUNC"
 
 PASS=0
 FAIL=0
