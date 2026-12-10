@@ -64,6 +64,11 @@ jobs:
           sh -n module/core/preflight.sh
           sh -n test/preflight.sh
           sh test/preflight.sh
+      - name: Check theme backup and rollback
+        run: |
+          sh -n module/mount/backend/theme_copy.sh
+          sh -n test/theme-backup-rollback.sh
+          sh test/theme-backup-rollback.sh
       - name: Check v4 font parser
         run: |
           node --check module/webroot/v4/font-parser.js
