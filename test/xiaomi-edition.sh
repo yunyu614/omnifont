@@ -1,5 +1,5 @@
 #!/bin/sh
-set -eu
+set -eux
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 PROFILE="$ROOT/module/core/xiaomi/profile.sh"
 FIXTURE="$ROOT/test/fixtures/xiaomi/k100pm-runtime-font-dump.txt"
