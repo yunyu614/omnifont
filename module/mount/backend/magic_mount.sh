@@ -177,21 +177,28 @@ _apply() {
 
     # 把暂存区软链搬到正式位置。
     moved=0
+    conflict=0
     while IFS='	' read -r p s; do
         [ -n "$p" ] && [ -n "$s" ] || continue
         d="$MODDIR/$p/fonts"
         mkdir -p "$d" 2>/dev/null
+        dest="$d/$s"
+        # 目标槽位若被用户文件或其它模块链接占用，必须中止，不能 ln -sf 覆盖。
+        if [ -e "$dest" ] || [ -L "$dest" ]; then
+            conflict=1
+            continue
+        fi
         src_link="$stage/$p/fonts/$s"
         if [ -L "$src_link" ]; then
             tgt=$(readlink "$src_link" 2>/dev/null)
-            [ -n "$tgt" ] && ln -sf "$tgt" "$d/$s" 2>/dev/null && moved=$((moved + 1))
+            [ -n "$tgt" ] && ln -s "$tgt" "$dest" 2>/dev/null && moved=$((moved + 1))
         fi
     done < "$stage/.plan"
 
-    if [ "$moved" != "$n" ]; then
+    if [ "$moved" != "$n" ] || [ "$conflict" != "0" ]; then
         _restore_backup "$backup"
         rm -rf "$stage" 2>/dev/null
-        printf '{"ok":false,"backend":"magic_mount","error":"结构提交不完整，旧结构已恢复","expected":%d,"moved":%d}\n' "$n" "$moved"
+        printf '{"ok":false,"backend":"magic_mount","error":"目标槽位冲突或结构提交不完整，旧结构已恢复","expected":%d,"moved":%d}\n' "$n" "$moved"
         return 1
     fi
 
