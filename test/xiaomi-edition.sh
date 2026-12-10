@@ -40,6 +40,20 @@ ofx_detect
 TMPROOT=$(mktemp -d)
 mkdir -p "$TMPROOT/config"
 OFX_TEST_SOURCE_ONLY=1 MODDIR="$ROOT/module" . "$ROOT/module/core/xiaomi/apply.sh"
+# apply.sh sources profile.sh again, so re-install deterministic getprop fixture.
+ofx_prop() {
+  case "$1" in
+    ro.product.brand) echo Redmi ;;
+    ro.product.manufacturer) echo Xiaomi ;;
+    ro.product.device) echo songyuan ;;
+    ro.product.model) echo "Redmi K100PM" ;;
+    ro.mi.os.version.name) echo OS4.0 ;;
+    ro.miui.ui.version.name) echo V816 ;;
+    ro.build.version.sdk) echo 37 ;;
+    ro.build.version.release) echo 17 ;;
+    *) echo "" ;;
+  esac
+}
 MODDIR="$TMPROOT"
 STATE="$TMPROOT/config/xiaomi-runtime-overlay.state"
 OFX_RUNTIME_DUMP=$(cat "$FIXTURE")
