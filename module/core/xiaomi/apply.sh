@@ -99,6 +99,7 @@ ofx_apply() {
     return 1
   }
   ofx_manager_gate || { ofx_apply_error "ROOT_PROVIDER_NOT_VALIDATED" "当前 Root 管理器或挂载提供者能力未通过安全门禁。"; return 1; }
+  command -v cksum >/dev/null 2>&1 || { ofx_apply_error "CHECKSUM_TOOL_MISSING" "系统缺少 cksum，无法建立重启后的覆盖指纹验证。"; return 1; }
   ofx_runtime_dump
   [ "$OFX_RUNTIME_STATUS" = observed ] || { ofx_apply_error "RUNTIME_CONFIG_UNAVAILABLE" "无法读取完整 FontManagerService 配置。"; return 1; }
   [ "$(ofx_runtime_map_ok)" = ok ] || { ofx_apply_error "RUNTIME_MAP_MISMATCH" "运行时字体路径或 TTC face index 与已验证的 songyuan Profile 不一致，拒绝写入。"; return 1; }
