@@ -7,6 +7,8 @@
 MODDIR=${0%/*}
 [ -d "$MODDIR" ] || MODDIR=$(pwd)
 export MODDIR
+    . "$MODDIR/core/v4/boot-probe.sh" 2>/dev/null
+    ofv4_probe_record service-entry
 
 (
     # 部分 Root 管理器不保证调用 post-mount.sh。
