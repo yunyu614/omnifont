@@ -6,13 +6,13 @@ OmniFont 面向已取得 Root 权限的 Android 设备，提供字体扫描与�
 
 ## 当前版本与状态
 
-**v4.0.0-rc.1 · Release Candidate（候选测试版）**
+**v4.0.0-rc.2 · Release Candidate（候选测试版）**
 
 v4 正在进行架构验收。GitHub Actions 覆盖脚本语法、字体解析、挂载事务、备份恢复和 ZIP 结构检查；自动化测试不等于设备实测，也不证明 Android 已实际加载目标字体。请从 Actions 页面选择最新成功运行，不要使用 README 中的历史 Artifact 链接。
 
 - 源码：[GitHub 仓库](https://github.com/yunyu614/omnifont)
-- 修复分支：[fix/v4-review-remediation](https://github.com/yunyu614/omnifont/tree/fix/v4-review-remediation)
-- 修复 PR：[Pull Request #2](https://github.com/yunyu614/omnifont/pull/2)
+- 当前修复分支：[fix/runtime-performance-coverage](https://github.com/yunyu614/omnifont/tree/fix/runtime-performance-coverage)
+- 当前修复 PR：[Pull Request #3](https://github.com/yunyu614/omnifont/pull/3)
 - 构建记录：[GitHub Actions](https://github.com/yunyu614/omnifont/actions)
 
 ## 核心功能
@@ -40,12 +40,12 @@ v4 正在进行架构验收。GitHub Actions 覆盖脚本语法、字体解析�
 
 | ROM / 平台 | 当前状态 |
 |---|---|
-| HyperOS / MIUI | 含主题字体路径处理、备份恢复逻辑；最终加载需实机验证 |
+| HyperOS / MIUI | 实验性：当前仅验证主题字体单入口，不代表完整覆盖 system family、字重与 fallback；需按设备 profile 重构 |
 | AOSP / Pixel | 有通用字体配置与模块挂载适配基础；需实机验证 |
 | One UI、ColorOS、OxygenOS | 有识别与适配基础；需实机验证 |
 | OriginOS、Flyme | 有识别与适配基础；需实机验证 |
 
-ROM 识别、挂载点可见、文件内容一致和 Android 实际加载字体属于不同层级的证据。项目不会把 CI 通过或目录存在描述为字体已生效。
+ROM 识别、挂载点可见、文件内容一致和 Android 实际加载字体属于不同层级的证据。HyperOS/MIUI 当前 theme-copy 只验证主题字体链文件，不等于系统所有字体家族、字重、fallback 或第三方应用均已切换。项目不会把 CI 通过或目录存在描述为字体已生效。
 
 ## 安全原则
 
