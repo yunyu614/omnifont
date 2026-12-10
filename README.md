@@ -6,7 +6,7 @@ OmniFont Xiaomi Edition 面向小米与 Redmi 设备。项目不再以跨 ROM �
 
 ## 当前版本
 
-**v4.1.0-rc.1 · Xiaomi Edition（候选测试版）**
+**v4.1.0-rc.2 · Xiaomi Edition（候选测试版）**
 
 本分支在 v4.0.0-rc.2 的字体库、字体解析、WebUI、事务锁、备份恢复、运行时 FontManagerService 读取和开机诊断基础上，增加小米专用设备 Profile、运行时 family/TTC 候选分析，以及一个严格限于 Redmi K100PM / songyuan / HyperOS / Android 17 的实验性 systemless 字体覆盖后端。
 
