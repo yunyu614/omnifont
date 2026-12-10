@@ -13,7 +13,7 @@ MODDIR=${0%/*}
 
 ofv4_usage() {
     echo "OmniFont v4"
-    echo "Usage: sh cli.sh {diagnose|inspect|profile-report|profile-dump|profile-bundle|boot-evidence|probe-enable|probe-disable|probe-status|probe-report|probe-clear|xiaomi-profile|xiaomi-plan|plan|apply}"
+    echo "Usage: sh cli.sh {diagnose|inspect|profile-report|profile-dump|profile-bundle|boot-evidence|probe-enable|probe-disable|probe-status|probe-report|probe-clear|xiaomi-profile|xiaomi-plan|xiaomi-apply|xiaomi-restore|plan|apply}"
 }
 
 case "${1:-diagnose}" in
@@ -51,6 +51,12 @@ case "${1:-diagnose}" in
         ;;
     xiaomi-plan)
         exec sh "$MODDIR/../xiaomi/profile.sh" plan
+        ;;
+    xiaomi-apply)
+        exec sh "$MODDIR/../xiaomi/apply.sh" apply
+        ;;
+    xiaomi-restore)
+        exec sh "$MODDIR/../xiaomi/apply.sh" restore
         ;;
     boot-evidence)
         ofv4_detect_manager
