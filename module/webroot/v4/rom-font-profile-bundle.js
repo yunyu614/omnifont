@@ -1,9 +1,9 @@
 /* Convert an exported profile bundle into a read-only ROM font analysis. */
 (function (root, factory) {
-  const api = factory(typeof require === 'function' ? require('./rom-font-profile-aggregate.js') : root.OmniFontRomProfileAggregator, typeof require === 'function' ? require('./rom-profile-rules.js') : root.OmniFontRomProfileRules, typeof require === 'function' ? require('./mountinfo-parser.js') : root.OmniFontMountInfoParser);
+  const api = factory(typeof require === 'function' ? require('./rom-font-profile-aggregate.js') : root.OmniFontRomProfileAggregator, typeof require === 'function' ? require('./rom-profile-rules.js') : root.OmniFontRomProfileRules, typeof require === 'function' ? require('./mountinfo-parser.js') : root.OmniFontMountInfoParser, typeof require === 'function' ? require('./runtime-font-evidence.js') : root.OmniFontRuntimeFontEvidence);
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.OmniFontRomProfileBundle = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (aggregator, romRules, mountInfoParser) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (aggregator, romRules, mountInfoParser, runtimeFontEvidence) {
   'use strict';
   function fail(code, message) { const e = new Error(message); e.code = code; throw e; }
   function analyzeBundle(bundle, options) {
