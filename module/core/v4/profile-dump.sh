@@ -31,6 +31,8 @@ _ofv4_json_file_contents() {
         }
       }
     ' "$file"
+    last_byte=$(tail -c 1 "$file" 2>/dev/null | od -An -tu1 | tr -d ' ')
+    [ "$last_byte" = 10 ] && printf '\\n'
     printf '"'
 }
 
