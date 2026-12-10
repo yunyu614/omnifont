@@ -4,7 +4,7 @@ This layer combines multiple caller-supplied Android font configuration XML docu
 
 ## Input contract
 
-`aggregate(sources, inventory, options)` accepts:
+`aggregate(sources, inventory, options)` accepts. The `profile-dump` command provides a bounded JSON export of XML sources; extract only entries whose `status` is `included` and pass their `path`, `sha256` and `xml` fields to this API. The font inventory remains a separate input from `profile-report`.
 - `sources[]`: `{ path, sha256, xml, customizationType? }`. XML is parsed by the strict `rom-font-profile.js` parser. The path and hash remain attached to each report as provenance.
 - `inventory[]`: `{ path, exists?, isSymlink?, size?, sha256? }`. This is produced by a trusted read-only device inventory step; the aggregator does not access the filesystem.
 - `options.fontRoots`: optional subset of the known partition font roots.
