@@ -1,7 +1,7 @@
 id=omnifont
 name=OmniFont 字体管家
-version=v3.0.0-r6
-versionCode=30006
+version=v4.0.0-rc.1
+versionCode=40001
 author=yunyu614
-description=独立全局字体管理引擎 · 六层架构 · 三运行模式（原生挂载/独立挂载/安全管理）。支持 Magisk / KernelSU / KernelSU-Next / SukiSU / APatch 与主流 ROM，跨分区扫描、字体解析、事务化挂载、开机守卫。
+description=跨分区字体扫描与解析、事务化字体应用、备份恢复与开机守卫；支持 Magisk、KernelSU、KernelSU Next、SukiSU、APatch。具体 ROM 与挂载后端以设备检测结果为准。
 webui=1
