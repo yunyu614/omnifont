@@ -69,6 +69,11 @@ A font change must additionally verify that Android actually selects the intende
 
 ## Current OmniFont status and required corrections
 
+The read-only provider inspector now resolves the active `/data/adb/metamodule` link, requires its canonical target to remain inside the configured modules directory, reads (but never sources or executes) `module.prop`, checks `metamodule=1/true`, and verifies that the declared module ID matches the target directory name. It also reports `disable`, `skip_mount` and `remove` flags, provider name/version/versionCode, and validation evidence. A target outside the modules directory or an ID mismatch is rejected.
+
+The resulting state is deliberately conservative: an enabled-looking active link with valid metadata is reported as `metamodule-present-unverified`, not as an active or successful mount. `disable`, `skip_mount` and pending-removal states are surfaced separately. The provider mount observation and system-overlay result remain `unknown` until a provider-specific target observation can be tied to the current mount namespace.
+
+
 - The current code is still read-only for ROM profile collection and analysis; `plan` and `apply` remain disabled.
 - KernelSU detection currently treats `/data/adb/metamodule` symlink presence as `unknown`, which is correct. The next improvement is to resolve its target and parse provider metadata without executing provider scripts.
 - APatch currently reports `apatch-overlayfs-unverified`. This must be refined to distinguish legacy integrated behavior from current APatch + metamodule behavior based on version and observed active provider.
