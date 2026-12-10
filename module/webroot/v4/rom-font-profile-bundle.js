@@ -35,7 +35,8 @@
       readOnly: true,
       device: profile.device || null,
       manager: profile.manager || null,
-      rom: profile.rom || null,\n      romFingerprint,
+      rom: profile.rom || null,
+      romFingerprint,
       sourceStatus: dump.sources.map(x => ({
         path: x && typeof x.path === 'string' ? x.path : null,
         status: x && typeof x.status === 'string' ? x.status : 'invalid-entry',
