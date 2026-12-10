@@ -23,6 +23,13 @@ sh "$MODDIR/engine/boot-guard.sh" check 2>/dev/null
 sh "$MODDIR/engine/boot-guard.sh" start 2>/dev/null
 
 # 3. 执行挂载
+# 手动模式（config/manual 存在）：用户在 system/fonts 里放了真文件，
+# 不让 mount-engine 用 planner 覆盖。用于覆盖系统本身就是软链的槽位
+# （HyperOS 的 /system/fonts/MiSansVF.ttf -> /product/fonts/...）。
+if [ -f "$MODDIR/config/manual" ]; then
+    echo "[$(date '+%m-%d %H:%M')] manual mode: skip mount-engine" >> "$MODDIR/omnifont.log" 2>/dev/null
+    exit 0
+fi
 sh "$MODDIR/engine/mount-engine.sh" 2>/dev/null
 
 exit 0

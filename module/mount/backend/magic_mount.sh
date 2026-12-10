@@ -182,6 +182,10 @@ _verify() {
         [ -n "$p" ] && [ -n "$s" ] || continue
         total=$((total + 1))
         f="$MODDIR/$p/fonts/$s"
+        # 两种合法形态：
+        #   1) 软链 → $MODDIR/fonts/<font>（常规槽位）
+        #   2) 真文件（用于覆盖系统里本身就是软链的槽位，
+        #      例如 HyperOS 的 /system/fonts/MiSansVF.ttf -> /product/fonts/...）
         if [ -L "$f" ]; then
             t=$(readlink -f "$f" 2>/dev/null)
             if [ -n "$t" ] && [ -f "$t" ]; then
@@ -189,6 +193,8 @@ _verify() {
             else
                 bad=$((bad + 1)); badlist="$badlist $p/$s"
             fi
+        elif [ -f "$f" ] && [ -s "$f" ]; then
+            ok=$((ok + 1))
         else
             bad=$((bad + 1)); badlist="$badlist $p/$s"
         fi
