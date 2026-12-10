@@ -4,8 +4,8 @@ const agg = require('../module/webroot/v4/rom-font-profile-aggregate.js');
 const xmlA = '<familyset><family name="sans-serif"><font>Roboto-Regular.ttf</font></family><alias name="sans" to="sans-serif"/></familyset>';
 const xmlB = '<familyset><family name="sans-serif"><font>Roboto-Regular.ttf</font></family><alias name="sans" to="other"/></familyset>';
 const inventory = [
- {path:'/system/fonts/Roboto-Regular.ttf',size:123,sha256:'a'.repeat(64)},
- {path:'/product/fonts/Roboto-Regular.ttf',size:456,sha256:'b'.repeat(64),isSymlink:true}
+ {path:'/system/fonts/Roboto-Regular.ttf',exists:true,size:123,sha256:'a'.repeat(64)},
+ {path:'/product/fonts/Roboto-Regular.ttf',exists:true,size:456,sha256:'b'.repeat(64),isSymlink:true}
 ];
 const result = agg.aggregate([
  {path:'/system/etc/fonts.xml',sha256:'1'.repeat(64),xml:xmlA},
