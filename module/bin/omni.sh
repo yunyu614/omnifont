@@ -181,6 +181,7 @@ slots-detail)
     ;;
 
 apply)
+    [ ! -f "$CONFDIR/manual" ] || { echo '{"ok":false,"error":"当前处于手动覆盖模式，请先还原系统字体后再使用自动应用"}'; exit 1; }
     N="$1"; MODE="${2:-global}"
     case "$N" in ''|*/*|..*) echo '{"ok":false,"error":"非法字体名"}'; exit 1 ;; esac
     case "$MODE" in global|cjk|latin) ;; *) echo '{"ok":false,"error":"应用模式只能是 global / cjk / latin"}'; exit 1 ;; esac
@@ -264,6 +265,7 @@ apply)
     fi
     ;;
 rollback)
+    [ ! -f "$CONFDIR/manual" ] || { echo '{"ok":false,"error":"当前处于手动覆盖模式，请先还原系统字体后再执行自动回退"}'; exit 1; }
     PREV=$(cat "$CONFDIR/previous" 2>/dev/null | tr -d ' \r\n')
     [ -n "$PREV" ] || { echo '{"ok":false,"error":"没有可回退的字体"}'; exit 1; }
     [ -f "$FONTS/$PREV" ] || { echo '{"ok":false,"error":"上一个字体已从库中删除"}'; exit 1; }
