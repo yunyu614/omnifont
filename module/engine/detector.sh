@@ -16,7 +16,8 @@ _rom_type() {
     brand=$(getprop ro.product.brand 2>/dev/null | tr 'A-Z' 'a-z')
     manufacturer=$(getprop ro.product.manufacturer 2>/dev/null | tr 'A-Z' 'a-z')
     case "$brand:$manufacturer" in xiaomi:*|redmi:*|*:xiaomi) ;; *) echo Unsupported; return ;; esac
-    if [ -n "$hyper" ] && [ -n "$miui" ]; then echo Unsupported; return; fi
+    # HyperOS retains the legacy MIUI compatibility property on some builds.
+    # ro.mi.os.version.name is the primary discriminator when both are present.
     [ -n "$hyper" ] && { echo HyperOS; return; }
     [ -n "$miui" ] && { echo MIUI; return; }
     case "$brand:$manufacturer" in
