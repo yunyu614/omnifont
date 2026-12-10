@@ -74,9 +74,23 @@ if(!row.detail.includes('lang="zh-Hans"')) throw Error('zh-Hans fallback missing
 if(row.detail.includes('lang="ja"')) throw Error('unrelated Japanese fallback leaked into snapshot');
 if(!row.detail.includes('summary_cksum=')) throw Error('snapshot checksum missing');
 NODE
+# A failed or timed-out service query is recorded as unavailable, never success.
+cat > "$tmp/fakebin/cmd" <<'SH'
+#!/bin/sh
+exit 7
+SH
+chmod 0755 "$tmp/fakebin/cmd"
+ofv4_probe_font_snapshot service-fail
+node - "$OFV4_PROBE_LOG" <<'NODE'
+const fs=require('node:fs');
+const rows=fs.readFileSync(process.argv[2],'utf8').trim().split('\\n').map(x=>JSON.parse(x));
+const row=rows.find(x=>x.event==='runtime-font-snapshot-service-fail');
+if(!row || !row.detail.includes('runtime_status=timeout-or-command-failed')) throw Error('failed command must be marked unavailable');
+if(!row.detail.includes('exit_code=7')) throw Error('failed command exit code missing');
+NODE
 ofv4_probe_disable >/dev/null
 ofv4_probe_record must-not-be-recorded
-[ "$(wc -l < "$OFV4_PROBE_LOG" | tr -d ' ')" = 2 ]
+[ "$(wc -l < "$OFV4_PROBE_LOG" | tr -d ' ')" = 3 ]
 ofv4_probe_status | grep -q 'enabled=false'
 ofv4_probe_clear >/dev/null
 [ ! -e "$OFV4_PROBE_LOG" ]
