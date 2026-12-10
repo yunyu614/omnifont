@@ -46,7 +46,7 @@ const deviceLike = api.analyze({
   ].join('\\n')
 });
 assert.equal(deviceLike.status, 'service-config-observed');
-assert.equal(deviceLike.fontEntryCount, 4);
+assert.equal(deviceLike.fontEntryCount, 5);
 assert.equal(deviceLike.fontEntries[0].family.name, 'sans-serif');
 assert.equal(deviceLike.fontEntries[0].axes, "'wdth' 100.0");
 assert.equal(deviceLike.fontEntries[2].family.locale, 'zh');
