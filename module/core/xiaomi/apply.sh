@@ -128,10 +128,10 @@ ofx_apply() {
   cp -p "$MODDIR/fonts/$_latin" "$WORK/latin-source.ttf" 2>/dev/null || { ofx_apply_error "LATIN_COPY_FAILED" "无法暂存 Latin 字体。"; return 1; }
   cp -p "$MODDIR/fonts/$_cjk" "$WORK/cjk-source.ttf" 2>/dev/null || { ofx_apply_error "CJK_COPY_FAILED" "无法暂存中文字体。"; return 1; }
 
-  OF_TTC_FONTS_DIR="$WORK" OF_TTC_OUT_DIR="$WORK" sh "$MODDIR/bin/ttc.sh" first original.ttc 0 "$WORK/face0.ttf" >/dev/null 2>&1 || {
+  OF_TTC_FONTS_DIR="$WORK" OF_TTC_OUT_DIR="$WORK" sh "$MODDIR/bin/ttc.sh" first "$WORK/original.ttc" 0 "$WORK/face0.ttf" >/dev/null 2>&1 || {
     ofx_apply_error "TTC_FACE0_FAILED" "无法提取原始 TTC face 0。"; return 1
   }
-  OF_TTC_FONTS_DIR="$WORK" OF_TTC_OUT_DIR="$WORK" sh "$MODDIR/bin/ttc.sh" first original.ttc 1 "$WORK/face1.ttf" >/dev/null 2>&1 || {
+  OF_TTC_FONTS_DIR="$WORK" OF_TTC_OUT_DIR="$WORK" sh "$MODDIR/bin/ttc.sh" first "$WORK/original.ttc" 1 "$WORK/face1.ttf" >/dev/null 2>&1 || {
     ofx_apply_error "TTC_FACE1_FAILED" "无法提取原始 TTC face 1。"; return 1
   }
   _pack=$(OF_TTC_FONTS_DIR="$WORK" OF_TTC_OUT_DIR="$WORK" sh "$MODDIR/bin/ttc.sh" pack "face0.ttf,face1.ttf,cjk-source.ttf,cjk-source.ttf" 2>/dev/null)
