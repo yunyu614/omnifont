@@ -41,6 +41,43 @@
         };
       }
     }
+    if (mountObservation && Array.isArray(mountObservation.mounts)) {
+      function mountCandidates(path) {
+        if (typeof path !== 'string' || !path.startsWith('/')) return { status: 'unavailable', candidates: [] };
+        const matches = mountObservation.mounts.filter(entry =>
+          path === entry.mountpoint || path.startsWith(entry.mountpoint === '/' ? '/' : entry.mountpoint + '/'));
+        if (!matches.length) return { status: 'no-visible-covering-mount', candidates: [] };
+        const depth = Math.max.apply(null, matches.map(entry => entry.mountpoint.length));
+        const nearest = matches.filter(entry => entry.mountpoint.length === depth);
+        return {
+          status: nearest.length > 1 ? 'ambiguous-stacked-mounts' : 'candidate-only',
+          coveringMountpoint: nearest[0].mountpoint,
+          candidates: nearest.map(entry => ({
+            mountId: entry.mountId, parentId: entry.parentId, device: entry.device,
+            root: entry.root, mountpoint: entry.mountpoint, fsType: entry.fsType,
+            source: entry.source, filesystemClass: entry.filesystemClass
+          }))
+        };
+      }
+      analysis.fontReferenceAudit.forEach(reference => {
+        reference.candidates.forEach(candidate => {
+          candidate.mountEvidence = {
+            inventoryPath: mountCandidates(candidate.path),
+            resolvedTarget: candidate.resolvedPath ? mountCandidates(candidate.resolvedPath) : { status: 'not-a-resolved-symlink', candidates: [] },
+            providerIdentity: 'unknown',
+            fontSelection: 'not-established'
+          };
+        });
+      });
+      analysis.mountEvidenceSummary = {
+        mountNamespace: mountObservation.mountNamespace,
+        fontReferences: analysis.fontReferenceAudit.length,
+        candidateAssociations: analysis.fontReferenceAudit.reduce((count, reference) =>
+          count + reference.candidates.filter(candidate => candidate.mountEvidence.inventoryPath.candidates.length > 0 || candidate.mountEvidence.resolvedTarget.candidates.length > 0).length, 0),
+        providerIdentity: 'unknown',
+        fontSelection: 'not-established'
+      };
+    }
     return {
       ok: true,
       format: 'android-font-profile-bundle-analysis',
