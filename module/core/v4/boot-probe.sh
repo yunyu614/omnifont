@@ -24,8 +24,17 @@ _ofv4_probe_file_cksum() {
     [ -f "$1" ] || { printf 'missing'; return 0; }
     cksum "$1" 2>/dev/null | awk '{print $1 ":" $2}'
 }
+_ofv4_probe_moddir() {
+    [ -n "${OFV4_PROBE_MODULE_DIR:-}" ] && { printf '%s' "$OFV4_PROBE_MODULE_DIR"; return; }
+    if [ -n "${MODDIR:-}" ] && [ -f "$MODDIR/module.prop" ]; then
+        printf '%s' "$MODDIR"; return
+    fi
+    _candidate=$(cd -- "$(dirname -- "$0")/../.." 2>/dev/null && pwd)
+    if [ -n "$_candidate" ] && [ -f "$_candidate/module.prop" ]; then printf '%s' "$_candidate"; return; fi
+    printf '/data/adb/modules/omnifont'
+}
 ofv4_probe_overlay_evidence() {
-    _moddir=${MODDIR:-/data/adb/modules/omnifont}
+    _moddir=$(_ofv4_probe_moddir)
     _state="$_moddir/config/xiaomi-runtime-overlay.state"
     [ -f "$_state" ] || { printf 'overlay_state=absent'; return 0; }
     _items=
