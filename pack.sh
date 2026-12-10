@@ -29,6 +29,7 @@ chmod 0755 module/*.sh module/bin/*.sh module/engine/*.sh \
           module/core/*.sh module/font/*.sh module/mount/backend/*.sh \
           module/mount/core/*.sh module/safety/*.sh 2>/dev/null || true
 chmod -R 0755 module/webroot
+mkdir -p module/system/fonts && touch module/system/fonts/.gitkeep
 
 # 打包（排除占位与临时）
 ( cd module && zip -r -q "../$OUT" . \
