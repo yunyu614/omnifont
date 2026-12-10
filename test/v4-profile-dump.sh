@@ -7,6 +7,7 @@ ROOT=${0%/*}/..
 tmp=$(mktemp)
 fixture=$(mktemp -d)
 trap 'rm -f "$tmp"; rm -rf "$fixture"' EXIT HUP INT TERM
+printf '<familyset>\n  <family name="A&amp;B"><font>R.ttf</font></family>\n</familyset>\n' > "$fixture/fonts.xml"
 printf 'Named Family (sans-serif)\n  Family\n    style = FontStyle {weight=400, slant=0}, path = /data/fonts/files/Roboto-Regular.ttf\n' > "$fixture/runtime-font-dump.txt"
 OFV4_RUNTIME_FONT_DUMP_PATH="$fixture/runtime-font-dump.txt"
 OFV4_FONT_CONFIGS="$fixture/fonts.xml"
