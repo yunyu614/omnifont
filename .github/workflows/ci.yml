@@ -54,6 +54,8 @@ jobs:
           node test/v4-rom-font-profile.cjs
           node --check module/webroot/v4/rom-font-profile-aggregate.js
           node test/v4-rom-font-profile-aggregate.cjs
+          node --check module/webroot/v4/rom-font-profile-bundle.js
+          node test/v4-rom-font-profile-bundle.cjs
       - name: Check WebUI JavaScript syntax
         run: node --check module/webroot/app.js
       - name: Build module ZIP
