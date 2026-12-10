@@ -14,7 +14,12 @@ getprop() {
         *) printf '' ;;
     esac
 }
+APATCH=true
 KSU=true
+ofv4_detect_manager
+[ "$OFV4_MANAGER" = apatch ]
+[ "$OFV4_MANAGER_CONFIDENCE" = high ]
+unset APATCH
 ofv4_detect_manager
 [ "$OFV4_MANAGER" = kernelsu ]
 [ "$OFV4_MANAGER_CONFIDENCE" = high ]
