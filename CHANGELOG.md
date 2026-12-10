@@ -10,7 +10,12 @@
 - 状态查询覆盖 system/system_ext/product/vendor/odm/my_product/my_stock/mi_ext，不再只检查 system 分区。
 - 槽位明细改用临时 TSV 文件传递映射，修复旧代码把字面量 `\\t`/`\\n` 当成真实分隔符的问题；状态键增加分区，避免跨分区同名字体冲突。
 - `mounted` 必须同时满足所有生成槽位的系统可见映射和后端验证；HyperOS/MIUI 界面显示“主题字体链已验证”，不冒称已验证 SystemUI 实际绘制。
-- Boot Guard、手动恢复和卸载流程统一调用 magic-mount rollback，清除 system_ext/product/vendor 等全部分区登记的模块软链，不再只删除 `system/`。
+- Boot Guard、手动恢复和卸载流程统一调用 magic-mount rollback，清除 system_ext/product/vendor 等全部分区登记的模块软链，不再只删除 `system/`；挂载重建只删除指向 OmniFont 字体库的软链，保留用户/其它模块链接。
+- 应用前快照 current/cjk/latin/previous/history，后端拒绝或执行失败时恢复旧配置，避免留下“配置已选中但实际未应用”的状态。
+- HyperOS/MIUI 单入口主题后端隐藏并拒绝 CJK/Latin 分离应用，避免 UI 提供后端不支持的操作。
+- 安装/卸载路径识别管理器提供的 `MODPATH`，兼容未提供 `MODDIR` 的安装器。
+- 在线更新增加独立早期恢复器：检测 `switching` 事务后先恢复程序目录；暂存校验覆盖全部核心目录和脚本，备份复制失败即拒绝切换。
+- 在线更新版本比较支持 `v3.0.0-rN` 修订号；WebUI 启动刷新去重，防止 DOMContentLoaded 与 readyState 双入口并发。
 - HyperOS manual 模式要求每一个手动覆盖字体都与 `/system/fonts` 对应文件一致，单个命中不能通过启动提交。
 
 ## v3.0.0-r5 (2026-12-10)
