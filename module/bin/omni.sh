@@ -94,12 +94,20 @@ slots-detail)
     PLAN_J=$(sh "$MODDIR/engine/planner.sh" 2>/dev/null)
     GEN="$MODDIR/system/fonts"
 
-    # 一次收集生成结构（name -> 目标），避免循环里 272 次 readlink
+    # 收集系统当前真正生效的映射；仅模块目录存在文件不代表已挂载。
     GEN_MAP=""
     for f in "$GEN"/*.ttf "$GEN"/*.otf "$GEN"/*.ttc; do
-        [ -L "$f" ] || continue
-        GEN_MAP="$GEN_MAP$(basename "$f")	$(readlink -f "$f" 2>/dev/null)
-"
+        [ -e "$f" ] || [ -L "$f" ] || continue
+        base=$(basename "$f")
+        sys="/system/fonts/$base"
+        [ -f "$sys" ] || continue
+        src="$f"
+        [ -L "$src" ] && src=$(readlink -f "$src" 2>/dev/null)
+        [ -n "$src" ] && [ -f "$src" ] || continue
+        # 同时识别标准软链挂载和 HyperOS manual 真文件覆盖。
+        if cmp -s "$src" "$sys" 2>/dev/null; then
+            GEN_MAP="$GEN_MAP$base\t$src\n"
+        fi
     done
 
     # 一次 awk 完成全部槽位输出。
