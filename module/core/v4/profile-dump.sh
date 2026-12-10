@@ -9,7 +9,7 @@ _ofv4_json_file_contents() {
     awk '
       BEGIN { first = 1 }
       {
-        if (!first) printf "\\n"
+        if (!first) printf "\n"
         first = 0
         for (i = 1; i <= length($0); i++) {
           c = substr($0, i, 1)
@@ -61,7 +61,7 @@ ofv4_runtime_font_config_capture() {
           truncated = 1
           exit
         }
-        if (!first) printf "\\n"
+        if (!first) printf "\n"
         printf "%s", line
         total += need
         first = 0
