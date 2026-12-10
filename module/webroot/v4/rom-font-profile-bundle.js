@@ -1,9 +1,9 @@
 /* Convert an exported profile bundle into a read-only ROM font analysis. */
 (function (root, factory) {
-  const api = factory(typeof require === 'function' ? require('./rom-font-profile-aggregate.js') : root.OmniFontRomProfileAggregator, typeof require === 'function' ? require('./rom-profile-rules.js') : root.OmniFontRomProfileRules, typeof require === 'function' ? require('./mountinfo-parser.js') : root.OmniFontMountInfoParser, typeof require === 'function' ? require('./runtime-font-evidence.js') : root.OmniFontRuntimeFontEvidence);
+  const api = factory(typeof require === 'function' ? require('./rom-font-profile-aggregate.js') : root.OmniFontRomProfileAggregator, typeof require === 'function' ? require('./rom-profile-rules.js') : root.OmniFontRomProfileRules, typeof require === 'function' ? require('./mountinfo-parser.js') : root.OmniFontMountInfoParser, typeof require === 'function' ? require('./runtime-font-evidence.js') : root.OmniFontRuntimeFontEvidence, typeof require === 'function' ? require('./runtime-family-resolution.js') : root.OmniFontRuntimeFamilyResolution);
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.OmniFontRomProfileBundle = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (aggregator, romRules, mountInfoParser, runtimeFontEvidence) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (aggregator, romRules, mountInfoParser, runtimeFontEvidence, runtimeFamilyResolution) {
   'use strict';
   function fail(code, message) { const e = new Error(message); e.code = code; throw e; }
   function analyzeBundle(bundle, options) {
@@ -32,6 +32,9 @@
     const runtimeFontObservation = runtimeFontEvidence
       ? runtimeFontEvidence.analyze(runtimeFontConfig)
       : { schema: 'omnifont.runtime-font-evidence.v1', status: 'analyzer-unavailable', fontEntries: [], fontEntryCount: 0, processTypefaceSelection: 'not-established' };
+    const runtimeFamilyAssessment = runtimeFamilyResolution
+      ? runtimeFamilyResolution.analyze(analysis.reports, runtimeFontObservation)
+      : { schema: 'omnifont.runtime-family-resolution.v1', readOnly: true, status: 'analyzer-unavailable', families: [], processTypefaceSelection: 'not-established', glyphRendering: 'not-established' };
     const inventoryByPath = new Map(profile.font_inventory.map(item => [item && item.path, item]));
     runtimeFontObservation.fontEntries.forEach(entry => {
       const item = inventoryByPath.get(entry.path);
@@ -187,6 +190,7 @@
       romFingerprint,
       mountObservation,
       runtimeFontObservation,
+      runtimeFamilyAssessment,
       fontLoadingSummary,
       fontLoadingAssessment,
       sourceStatus: dump.sources.map(x => ({
