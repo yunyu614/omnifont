@@ -17,7 +17,7 @@ assert.equal(result.conflicts.duplicateFamilies.length,1);
 assert.equal(result.conflicts.aliasConflicts.length,1);
 assert.equal(result.conflicts.fontCandidates.length,0);
 assert.equal(result.reports[0].families[0].fonts[0].inventory.status,'present');
-assert.equal(result.reports[1].families[0].fonts[0].inventory.status,'present');
+assert.equal(result.reports[1].families[0].fonts[0].inventory.status,'symlink-target-present');
 assert.deepEqual(result.reports[0].fontRootResolution.roots, ['/system/fonts']);
 assert.deepEqual(result.reports[1].fontRootResolution.roots, ['/product/fonts']);
 assert.ok(result.reports[1].warnings.includes('CUSTOMIZATION_SOURCE_ROOT_MISMATCH_OR_UNSUPPORTED'));
