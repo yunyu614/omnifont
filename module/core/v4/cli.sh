@@ -47,10 +47,10 @@ case "${1:-diagnose}" in
         ofv4_runtime_font_config_json
         ;;
     xiaomi-profile)
-        exec sh "$MODDIR/xiaomi/profile.sh" report
+        exec sh "$MODDIR/../xiaomi/profile.sh" report
         ;;
     xiaomi-plan)
-        exec sh "$MODDIR/xiaomi/profile.sh" plan
+        exec sh "$MODDIR/../xiaomi/profile.sh" plan
         ;;
     boot-evidence)
         ofv4_detect_manager
