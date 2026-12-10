@@ -42,4 +42,34 @@ EOF
 if MODDIR="$TMP" sh "$TMP/core-preflight.sh" >/dev/null 2>&1; then
     echo "unknown manager was accepted"; exit 1
 fi
+# KernelSU without a validated metamodule must not reach the mount backend.
+mkdir -p "$TMP/core/v4"
+cat > "$TMP/engine/adapter.sh" <<'EOF'
+#!/system/bin/sh
+echo KernelSU
+EOF
+cat > "$TMP/core/v4/manager-detect.sh" <<'EOF'
+ofv4_detect_manager() { OFV4_MANAGER=kernelsu; }
+EOF
+cat > "$TMP/core/v4/manager-capabilities.sh" <<'EOF'
+ofv4_detect_manager_capabilities() {
+    OFV4_PROVIDER_VALIDATION=missing-module-prop
+    OFV4_PROVIDER_DISABLED=unknown
+    OFV4_PROVIDER_SKIP_MOUNT=false
+    OFV4_PROVIDER_REMOVE_PENDING=false
+}
+EOF
+if MODDIR="$TMP" sh "$TMP/core-preflight.sh" >/dev/null 2>&1; then
+    echo "KernelSU without metamodule was accepted"; exit 1
+fi
+cat > "$TMP/core/v4/manager-capabilities.sh" <<'EOF'
+ofv4_detect_manager_capabilities() {
+    OFV4_PROVIDER_VALIDATION=metadata-confirmed
+    OFV4_PROVIDER_DISABLED=false
+    OFV4_PROVIDER_SKIP_MOUNT=false
+    OFV4_PROVIDER_REMOVE_PENDING=false
+}
+EOF
+OUT=$(MODDIR="$TMP" sh "$TMP/core-preflight.sh")
+case "$OUT" in *'"ok":true'*) ;; *) echo "valid KSU provider rejected: $OUT"; exit 1 ;; esac
 echo "font apply preflight: pass"
