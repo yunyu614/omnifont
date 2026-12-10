@@ -3,7 +3,7 @@ set -eu
 ROOT=${0%/*}/..
 . "$ROOT/module/core/v4/profile-report.sh"
 OFV4_BUILD_MANUFACTURER='Xiaomi "Test"'
-OFV4_BUILD_DEVICE='device\\name'
+OFV4_BUILD_DEVICE='device\name'
 OFV4_BUILD_INCREMENTAL='build-1'
 OFV4_ANDROID_RELEASE='17'
 OFV4_ANDROID_SDK='36'
