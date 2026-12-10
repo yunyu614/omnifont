@@ -31,10 +31,11 @@ ofv4_detect_manager() {
     fi
 
     if [ "$OFV4_MANAGER" = unknown ]; then
+        _adb_dir=${OFV4_ADB_DIR:-/data/adb}
         _has_ksu=0 _has_apatch=0 _has_magisk=0
-        if [ -d /data/adb/ksu ] || [ -d /data/adb/ksud ]; then _has_ksu=1; fi
-        if [ -d /data/adb/ap ] || [ -d /data/adb/apatch ]; then _has_apatch=1; fi
-        if [ -d /data/adb/magisk ] || [ -x /data/adb/magisk/magisk ]; then _has_magisk=1; fi
+        if [ -d $_adb_dir/ksu ] || [ -d $_adb_dir/ksud ]; then _has_ksu=1; fi
+        if [ -d $_adb_dir/ap ] || [ -d $_adb_dir/apatch ]; then _has_apatch=1; fi
+        if [ -d $_adb_dir/magisk ] || [ -x /data/adb/magisk/magisk ]; then _has_magisk=1; fi
         _count=$((_has_ksu + _has_apatch + _has_magisk))
         if [ "$_count" -gt 1 ]; then
             OFV4_MANAGER=ambiguous
