@@ -36,7 +36,7 @@ shift 2>/dev/null
 # Serialize state-changing commands. Repeated taps fail fast instead of racing
 # over current/cjk/latin files or mounting the same transaction concurrently.
 case "$CMD" in
-    apply|rollback|restore|set-level|clear-split|font-del|import-out)
+    apply|rollback|restore|set-level|clear-split|font-del|import-out|xiaomi-apply|xiaomi-restore)
         . "$MODDIR/core/operation-lock.sh" || exit 1
         omni_lock_acquire || {
             echo '{"ok":false,"error":"已有字体应用、回退或恢复任务正在执行，请稍后再试"}'
@@ -55,6 +55,12 @@ xiaomi-profile)
     ;;
 xiaomi-plan)
     exec sh "$MODDIR/core/xiaomi/profile.sh" plan
+    ;;
+xiaomi-apply)
+    exec sh "$MODDIR/core/xiaomi/apply.sh" apply
+    ;;
+xiaomi-restore)
+    exec sh "$MODDIR/core/xiaomi/apply.sh" restore
     ;;
 profile-bundle)
     exec sh "$MODDIR/core/v4/cli.sh" profile-bundle
