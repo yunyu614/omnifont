@@ -2,10 +2,10 @@
 # Read-only manager/provider capability inventory. Never executes provider scripts.
 ofv4_inspect_metamodule() {
     OFV4_METAMODULE=none
-    OFV4_PROVIDER_ID=unknown OFV4_PROVIDER_NAME=unknown
+    OFV4_PROVIDER_ID=unknown OFV4_PROVIDER_DECLARED_ID=unknown OFV4_PROVIDER_NAME=unknown
     OFV4_PROVIDER_VERSION=unknown OFV4_PROVIDER_VERSION_CODE=unknown
     OFV4_PROVIDER_VALIDATION=unknown OFV4_PROVIDER_ACTIVE=unknown
-    OFV4_PROVIDER_DISABLED=unknown OFV4_PROVIDER_SKIP_MOUNT=unknown
+    OFV4_PROVIDER_DISABLED=unknown OFV4_PROVIDER_SKIP_MOUNT=unknown OFV4_PROVIDER_REMOVE_PENDING=unknown
     OFV4_PROVIDER_MOUNT_OBSERVED=unknown OFV4_PROVIDER_EVIDENCE=""
     _adb_dir=${OFV4_ADB_DIR:-/data/adb}
     _modules_dir=${OFV4_MODULES_DIR:-$_adb_dir/modules}
@@ -29,6 +29,12 @@ ofv4_inspect_metamodule() {
     fi
     _marker=$(awk -F= '$1=="metamodule" {sub(/^[ \t]+/, "", $2); sub(/[ \t]+$/, "", $2); print $2; exit}' "$_module_prop" 2>/dev/null)
     case "$_marker" in 1|true|TRUE) ;; *) OFV4_PROVIDER_VALIDATION=not-marked-metamodule; OFV4_PROVIDER_EVIDENCE=metamodule-marker-missing; return 0 ;; esac
+    OFV4_PROVIDER_DECLARED_ID=$(awk -F= '$1=="id" {sub(/^[ \t]+/, "", $2); print $2; exit}' "$_module_prop" 2>/dev/null)
+    if [ "$OFV4_PROVIDER_DECLARED_ID" != "$OFV4_PROVIDER_ID" ]; then
+        OFV4_PROVIDER_VALIDATION=module-id-mismatch
+        OFV4_PROVIDER_EVIDENCE=module-prop-id-does-not-match-link-target
+        return 0
+    fi
     OFV4_PROVIDER_NAME=$(awk -F= '$1=="name" {sub(/^[ \t]+/, "", $2); print $2; exit}' "$_module_prop" 2>/dev/null)
     OFV4_PROVIDER_VERSION=$(awk -F= '$1=="version" {sub(/^[ \t]+/, "", $2); print $2; exit}' "$_module_prop" 2>/dev/null)
     OFV4_PROVIDER_VERSION_CODE=$(awk -F= '$1=="versionCode" {sub(/^[ \t]+/, "", $2); print $2; exit}' "$_module_prop" 2>/dev/null)
@@ -40,6 +46,7 @@ ofv4_inspect_metamodule() {
     if [ -e "$_module_dir/disable" ]; then OFV4_PROVIDER_DISABLED=true; OFV4_PROVIDER_ACTIVE=false
     else OFV4_PROVIDER_DISABLED=false; OFV4_PROVIDER_ACTIVE=unknown; fi
     [ -e "$_module_dir/skip_mount" ] && OFV4_PROVIDER_SKIP_MOUNT=true || OFV4_PROVIDER_SKIP_MOUNT=false
+    [ -e "$_module_dir/remove" ] && OFV4_PROVIDER_REMOVE_PENDING=true || OFV4_PROVIDER_REMOVE_PENDING=false
     # Provider metadata does not prove a successful mount in this namespace.
 }
 ofv4_detect_manager_capabilities() {
@@ -51,18 +58,22 @@ ofv4_detect_manager_capabilities() {
         magisk) OFV4_HAS_POST_MOUNT=no; OFV4_MOUNT_PROVIDER=magisk-magic-mount-available-unverified ;;
         kernelsu)
             OFV4_HAS_POST_MOUNT=yes
-            if [ "$OFV4_PROVIDER_VALIDATION" = metadata-confirmed ] && [ "$OFV4_PROVIDER_DISABLED" = false ]; then OFV4_MOUNT_PROVIDER=metamodule-present-unverified
+            if [ "$OFV4_PROVIDER_VALIDATION" = metadata-confirmed ] && [ "$OFV4_PROVIDER_DISABLED" = false ] && [ "$OFV4_PROVIDER_SKIP_MOUNT" = false ] && [ "$OFV4_PROVIDER_REMOVE_PENDING" = false ]; then OFV4_MOUNT_PROVIDER=metamodule-present-unverified
+            elif [ "$OFV4_PROVIDER_SKIP_MOUNT" = true ]; then OFV4_MOUNT_PROVIDER=metamodule-skip-mount-flag
+            elif [ "$OFV4_PROVIDER_REMOVE_PENDING" = true ]; then OFV4_MOUNT_PROVIDER=metamodule-remove-pending
             else OFV4_MOUNT_PROVIDER=none-or-unverified; fi ;;
         apatch)
             OFV4_HAS_POST_MOUNT=yes
-            if [ "$OFV4_PROVIDER_VALIDATION" = metadata-confirmed ] && [ "$OFV4_PROVIDER_DISABLED" = false ]; then OFV4_MOUNT_PROVIDER=metamodule-present-unverified
+            if [ "$OFV4_PROVIDER_VALIDATION" = metadata-confirmed ] && [ "$OFV4_PROVIDER_DISABLED" = false ] && [ "$OFV4_PROVIDER_SKIP_MOUNT" = false ] && [ "$OFV4_PROVIDER_REMOVE_PENDING" = false ]; then OFV4_MOUNT_PROVIDER=metamodule-present-unverified
+            elif [ "$OFV4_PROVIDER_SKIP_MOUNT" = true ]; then OFV4_MOUNT_PROVIDER=metamodule-skip-mount-flag
+            elif [ "$OFV4_PROVIDER_REMOVE_PENDING" = true ]; then OFV4_MOUNT_PROVIDER=metamodule-remove-pending
             else OFV4_MOUNT_PROVIDER=apatch-provider-unknown; fi ;;
         *) OFV4_HAS_POST_MOUNT=unknown; OFV4_MOUNT_PROVIDER=unknown ;;
     esac
-    # Never claim system overlay success without target-specific mount evidence.
     OFV4_HAS_SYSTEM_OVERLAY=unknown
     export OFV4_HAS_POST_MOUNT OFV4_HAS_SYSTEM_OVERLAY OFV4_MOUNT_PROVIDER OFV4_MANAGER_MODULE_DIR
-    export OFV4_METAMODULE OFV4_PROVIDER_ID OFV4_PROVIDER_NAME OFV4_PROVIDER_VERSION OFV4_PROVIDER_VERSION_CODE
-    export OFV4_PROVIDER_VALIDATION OFV4_PROVIDER_ACTIVE OFV4_PROVIDER_DISABLED OFV4_PROVIDER_SKIP_MOUNT
+    export OFV4_METAMODULE OFV4_PROVIDER_ID OFV4_PROVIDER_DECLARED_ID OFV4_PROVIDER_NAME
+    export OFV4_PROVIDER_VERSION OFV4_PROVIDER_VERSION_CODE OFV4_PROVIDER_VALIDATION
+    export OFV4_PROVIDER_ACTIVE OFV4_PROVIDER_DISABLED OFV4_PROVIDER_SKIP_MOUNT OFV4_PROVIDER_REMOVE_PENDING
     export OFV4_PROVIDER_MOUNT_OBSERVED OFV4_PROVIDER_EVIDENCE
 }
