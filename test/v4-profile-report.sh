@@ -70,6 +70,7 @@ const regular = data.font_inventory.find(x => x.basename === 'Fixture-Regular.tt
 const link = data.font_inventory.find(x => x.basename === 'Fixture-Link.ttf');
 if (!regular || regular.is_symlink !== false || regular.size_bytes !== 15 || regular.exists !== true) throw Error('regular font metadata');
 if (!link || link.is_symlink !== true || link.size_bytes !== 15) throw Error('symlink font metadata');
+if (typeof link.resolved_path !== 'string' || !link.resolved_path.endsWith('/fonts/Fixture-Regular.ttf')) throw Error('resolved symlink target');
 if (link.resolved_path !== require('node:path').join(process.argv[2] ? require('node:fs').realpathSync.native(require('node:path').join(process.argv[2].replace(/[^/]+$/, ''), 'fonts/Fixture-Link.ttf')) : '')) throw Error('resolved symlink target');
 const dangling = data.font_inventory.find(x => x.basename === 'Fixture-Dangling.ttf');
 if (!dangling || dangling.exists !== false || dangling.is_symlink !== true) throw Error('dangling symlink metadata');
