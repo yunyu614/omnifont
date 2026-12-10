@@ -20,6 +20,8 @@ ofv4_probe_enable >/dev/null
 printf 'phase=mounted\nboot_id=test-boot\n' > "$OFV4_PROBE_GUARD_STATE_PATH"
 ofv4_probe_record 'test-"quoted"\path' 'detail-"quoted"\value'
 [ -s "$OFV4_PROBE_LOG" ]
+ofv4_probe_report > "$tmp/report.jsonl"
+cmp -s "$OFV4_PROBE_LOG" "$tmp/report.jsonl"
 node - "$OFV4_PROBE_LOG" <<'NODE'
 const fs=require('node:fs');
 const lines=fs.readFileSync(process.argv[2],'utf8').trim().split('\n');
