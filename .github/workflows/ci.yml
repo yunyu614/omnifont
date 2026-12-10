@@ -25,6 +25,8 @@ jobs:
           bash -n pack.sh
       - name: Check updater version comparison
         run: sh test/update-version.sh
+      - name: Check interrupted-update recovery
+        run: sh test/update-recovery.sh
       - name: Check WebUI JavaScript syntax
         run: node --check module/webroot/app.js
       - name: Build module ZIP
