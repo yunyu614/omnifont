@@ -1,0 +1,45 @@
+#!/system/bin/sh
+set -eu
+ROOT=$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)
+SRC="$ROOT/module/core/preflight.sh"
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/omnifont-preflight.XXXXXX")
+trap 'rm -rf "$TMP"' EXIT INT TERM
+mkdir -p "$TMP"/{config,fonts,font,engine,mount/backend}
+cp "$SRC" "$TMP/core-preflight.sh"
+cat > "$TMP/font/engine.sh" <<'EOF'
+#!/system/bin/sh
+echo '{"ok":true}'
+EOF
+cat > "$TMP/engine/adapter.sh" <<'EOF'
+#!/system/bin/sh
+echo KernelSU
+EOF
+cat > "$TMP/engine/detector.sh" <<'EOF'
+#!/system/bin/sh
+echo AOSP
+EOF
+cat > "$TMP/engine/planner.sh" <<'EOF'
+#!/system/bin/sh
+printf 'Roboto-Regular.ttf\tvalid.ttf\tsystem\n'
+EOF
+printf 'font-data' > "$TMP/fonts/valid.ttf"
+printf 'valid.ttf\n' > "$TMP/config/current"
+OUT=$(MODDIR="$TMP" OMNI_PREFLIGHT_SKIP_MANAGER=1 sh "$TMP/core-preflight.sh")
+case "$OUT" in *'"ok":true'*) ;; *) echo "valid preflight rejected: $OUT"; exit 1 ;; esac
+printf '../outside.ttf\n' > "$TMP/config/current"
+if MODDIR="$TMP" OMNI_PREFLIGHT_SKIP_MANAGER=1 sh "$TMP/core-preflight.sh" >/dev/null 2>&1; then
+    echo "path traversal was accepted"; exit 1
+fi
+printf 'missing.ttf\n' > "$TMP/config/current"
+if MODDIR="$TMP" OMNI_PREFLIGHT_SKIP_MANAGER=1 sh "$TMP/core-preflight.sh" >/dev/null 2>&1; then
+    echo "missing font was accepted"; exit 1
+fi
+printf 'valid.ttf\n' > "$TMP/config/current"
+cat > "$TMP/engine/adapter.sh" <<'EOF'
+#!/system/bin/sh
+echo Unknown
+EOF
+if MODDIR="$TMP" sh "$TMP/core-preflight.sh" >/dev/null 2>&1; then
+    echo "unknown manager was accepted"; exit 1
+fi
+echo "font apply preflight: pass"
