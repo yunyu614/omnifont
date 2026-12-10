@@ -32,6 +32,7 @@ _hash_file() {
 
 _backup_valid() {
     [ -f "$BACKUP/meta.txt" ] || return 1
+    schema=$(sed -n 's/^schema=//p' "$BACKUP/meta.txt" | head -1)
     t=$(sed -n 's/^target_type=//p' "$BACKUP/meta.txt" | head -1)
     w=$(sed -n 's/^webview_type=//p' "$BACKUP/meta.txt" | head -1)
     case "$t" in
@@ -41,7 +42,10 @@ _backup_valid() {
             actual=$(_hash_file "$BACKUP/Roboto-Regular.ttf") || return 1
             [ -n "$expected" ] && [ "$actual" = "$expected" ] || return 1 ;;
         link)
-            [ -s "$BACKUP/target-link.txt" ] || return 1 ;;
+            if [ ! -s "$BACKUP/target-link.txt" ]; then
+                legacy_link=$(sed -n 's/^target_link=//p' "$BACKUP/meta.txt" | head -1)
+                [ "$schema" != "omnifont.theme-backup.v2" ] && [ -n "$legacy_link" ] || return 1
+            fi ;;
         none) ;;
         *) return 1 ;;
     esac
@@ -50,7 +54,11 @@ _backup_valid() {
             [ -f "$BACKUP/webview-file.bak" ] || return 1
             expected=$(sed -n 's/^webview_sha256=//p' "$BACKUP/meta.txt" | head -1)
             actual=$(_hash_file "$BACKUP/webview-file.bak") || return 1
-            [ -n "$expected" ] && [ "$actual" = "$expected" ] || return 1 ;;
+            if [ -n "$expected" ]; then
+                [ "$actual" = "$expected" ] || return 1
+            else
+                [ "$schema" != "omnifont.theme-backup.v2" ] || return 1
+            fi ;;
         link) [ -s "$BACKUP/webview-link.txt" ] || return 1 ;;
         none) ;;
         *) return 1 ;;
@@ -284,6 +292,7 @@ _rollback() {
             [ -n "$original_hash" ] && [ "$current_hash" = "$original_hash" ] && already_original=1 ;;
         link)
             original_link=$(cat "$BACKUP/target-link.txt" 2>/dev/null)
+            [ -n "$original_link" ] || original_link=$(sed -n 's/^target_link=//p' "$BACKUP/meta.txt" | head -1)
             [ -n "$original_link" ] && [ "$(readlink "$TARGET" 2>/dev/null)" = "$original_link" ] && already_original=1 ;;
         none)
             [ ! -e "$TARGET" ] && [ ! -L "$TARGET" ] && already_original=1 ;;
@@ -307,6 +316,7 @@ _rollback() {
                 [ -z "$problems" ] && restored=file ;;
             link)
                 lk=$(cat "$BACKUP/target-link.txt" 2>/dev/null)
+                [ -n "$lk" ] || lk=$(sed -n 's/^target_link=//p' "$BACKUP/meta.txt" | head -1)
                 if [ -n "$lk" ] && ln -sfn "$lk" "$TARGET" 2>/dev/null; then restored=link
                 else problems="$problems target-link-restore-failed;"; fi ;;
             none)
