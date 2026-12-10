@@ -56,7 +56,7 @@
           supportedAxes: f.attrs.supportedAxes || null
         }));
         const validFonts = fonts.filter(f => f.file && Number.isInteger(f.weight) && f.weight >= 1 && f.weight <= 1000 && ['normal', 'italic'].includes(f.style));
-        families.push({ name: node.attrs.name || null, lang: node.attrs.lang || null, variant: node.attrs.variant || null, fallbackFor: node.attrs['fallbackFor'] || null, fonts: validFonts, sourcePath: path });
+        families.push({ name: node.attrs.name || null, lang: node.attrs.lang || null, variant: node.attrs.variant || null, fallbackFor: node.attrs['fallbackFor'] || null, customizationType: node.attrs.customizationType || null, fonts: validFonts, sourcePath: path });
       }
       if (node.name === 'alias') aliases.push({ name: node.attrs.name || null, to: node.attrs.to || null, weight: node.attrs.weight === undefined ? null : Number(node.attrs.weight) });
       node.children.forEach((child, index) => walk(child, path + '/' + child.name + '[' + index + ']'));
@@ -65,7 +65,7 @@
     const familyNames = new Set(families.map(f => f.name).filter(Boolean));
     const report = { source: source || 'unknown', familyCount: families.length, aliasCount: aliases.length, fontEntryCount: families.reduce((n, f) => n + f.fonts.length, 0), warnings: [], families, aliases };
     if (!families.length) report.warnings.push('NO_FAMILIES_FOUND');
-    families.forEach(f => { if (!f.name) report.warnings.push('FAMILY_WITHOUT_NAME'); if (!f.fonts.length) report.warnings.push('FAMILY_WITHOUT_VALID_FONT:' + (f.name || 'unnamed')); });
+    families.forEach(f => { if (f.customizationType) report.warnings.push('OEM_CUSTOMIZATION_SEMANTICS_UNRESOLVED:' + f.customizationType); if (!f.name) report.warnings.push('FAMILY_WITHOUT_NAME'); if (!f.fonts.length) report.warnings.push('FAMILY_WITHOUT_VALID_FONT:' + (f.name || 'unnamed')); });
     aliases.forEach(a => { if (!a.name || !a.to) report.warnings.push('INCOMPLETE_ALIAS'); else if (!familyNames.has(a.to) && !aliases.some(x => x.name === a.to)) report.warnings.push('ALIAS_TARGET_NOT_DECLARED:' + a.to); });
     return { ok: true, format: 'android-font-familyset', report };
   }
