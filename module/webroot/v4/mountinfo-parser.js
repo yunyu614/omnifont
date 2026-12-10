@@ -84,7 +84,8 @@
       readOnly: true,
       source: '/proc/self/mountinfo',
       namespaceScope: 'current-process-mount-namespace',
-      complete: true,
+      snapshotScope: 'filtered-target-relevant-mountpoints',
+      complete: errors.length === 0,
       limits: { maxBytes, maxLines },
       targetPaths: TARGETS.slice(),
       mountCount: mounts.length,
@@ -95,7 +96,7 @@
         overlayObserved: mounts.some(x => x.fsType === 'overlay'),
         providerIdentity: 'unknown',
         mountSuccess: 'not-established',
-        note: 'Mountinfo describes this process namespace only. Overlay filesystem type or a non-root mount root is not proof of OmniFont/provider ownership or Android font selection.'
+        note: 'Mountinfo describes this process namespace only and this snapshot is filtered to target-relevant mountpoints. Overlay filesystem type or a non-root mount root is not proof of OmniFont/provider ownership or Android font selection.'
       }
     };
   }
