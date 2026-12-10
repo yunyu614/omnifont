@@ -31,14 +31,53 @@ _known_part() {
 
 # 计划里 slot 是否存在于第一列（精确匹配，不做模糊 grep）
 _plan_has_slot() {
-    awk -F'\t' -v s="$1" '$1==s{found=1; exit} END{exit !found}' "$2" 2>/dev/null
+    awk -F'\t' -v p="$1" -v s="$2" '$1==s && $3==p{found=1; exit} END{exit !found}' "$3" 2>/dev/null
+}
+
+# 恢复一次被中断的正式目录切换。备份只包含本模块拥有的软链接。
+_restore_backup() {
+    rb="$1"
+    [ -d "$rb" ] || return 0
+    if [ ! -f "$rb/.ready" ]; then
+        rm -rf "$rb" 2>/dev/null
+        return 0
+    fi
+    for p in $PARTS; do
+        d="$MODDIR/$p/fonts"
+        [ -d "$d" ] || continue
+        for f in "$d"/*.ttf "$d"/*.otf "$d"/*.ttc; do
+            [ -L "$f" ] || continue
+            t=$(readlink "$f" 2>/dev/null)
+            case "$t" in "$FONTS"/*) rm -f "$f" 2>/dev/null ;; esac
+        done
+    done
+    for p in $PARTS; do
+        srcdir="$rb/$p/fonts"
+        [ -d "$srcdir" ] || continue
+        mkdir -p "$MODDIR/$p/fonts" 2>/dev/null
+        for f in "$srcdir"/*.ttf "$srcdir"/*.otf "$srcdir"/*.ttc; do
+            [ -L "$f" ] || continue
+            base=$(basename "$f" 2>/dev/null)
+            t=$(readlink "$f" 2>/dev/null)
+            [ -n "$t" ] && ln -sf "$t" "$MODDIR/$p/fonts/$base" 2>/dev/null
+        done
+    done
+    rm -rf "$rb" 2>/dev/null
+}
+
+_recover_backups() {
+    for rb in "$MODDIR"/.rollback_*; do
+        [ -d "$rb" ] || continue
+        _restore_backup "$rb"
+    done
 }
 
 _apply() {
     plan="$1"
     [ -f "$plan" ] || { echo '{"ok":false,"backend":"magic_mount","error":"计划文件不存在"}'; return 1; }
 
-    # 清上次被杀留下的暂存目录（中断恢复的一部分）
+    # 先恢复上次在正式目录切换中被杀的事务，再清理未提交的暂存目录。
+    _recover_backups
     rm -rf "$MODDIR"/.staging_* 2>/dev/null
 
     txn="mm-$(date '+%s')-$$"
@@ -96,37 +135,47 @@ _apply() {
     # 测试钩子：OMNI_TEST_KILL_SWITCH=1 在替换前自杀
     [ "${OMNI_TEST_KILL_SWITCH:-0}" = "1" ] && { kill -9 $$ 2>/dev/null; }
 
-    # ---- 3. 全部成功，替换正式结构 ----
-    # 只动本事务涉及的旧目录；未涉及的目录保持原样
+    # ---- 3. 备份旧结构后替换正式目录 ----
+    # 备份只收集指向本模块 fonts/ 的软链；用户和其它模块的链接绝不触碰。
+    backup="$MODDIR/.rollback_$txn"
+    mkdir -p "$backup" 2>/dev/null || {
+        rm -rf "$stage" 2>/dev/null
+        echo '{"ok":false,"backend":"magic_mount","error":"无法创建旧结构备份"}'; return 1
+    }
+    backup_fail=0
     for p in $PARTS; do
         old="$MODDIR/$p/fonts"
         [ -d "$old" ] || continue
-        case " $parts_used " in
-            *" $p "*)
-                # 本事务会重建这个分区；只清理指向本模块 fonts/ 的软链，
-                # 绝不能删除用户或其它模块放入该分区的链接。
-                for f in "$old"/*.ttf "$old"/*.otf "$old"/*.ttc; do
-                    [ -L "$f" ] || continue
-                    t=$(readlink "$f" 2>/dev/null)
-                    case "$t" in
-                        "$FONTS"/*) rm -f "$f" 2>/dev/null ;;
-                    esac
-                done
-                ;;
-            *)
-                # 本事务不涉及：如果旧目录里还有本模块的软链，说明计划缩小了，清掉
-                for f in "$old"/*.ttf "$old"/*.otf "$old"/*.ttc; do
-                    [ -L "$f" ] || continue
-                    t=$(readlink "$f" 2>/dev/null)
-                    case "$t" in "$FONTS"/*) ;; *) continue ;; esac
-                    b=$(basename "$f" 2>/dev/null)
-                    _plan_has_slot "$b" "$stage/.plan" || rm -f "$f" 2>/dev/null
-                done
-                ;;
-        esac
+        for f in "$old"/*.ttf "$old"/*.otf "$old"/*.ttc; do
+            [ -L "$f" ] || continue
+            t=$(readlink "$f" 2>/dev/null)
+            case "$t" in "$FONTS"/*) ;; *) continue ;; esac
+            mkdir -p "$backup/$p/fonts" 2>/dev/null || { backup_fail=1; continue; }
+            base=$(basename "$f" 2>/dev/null)
+            ln -s "$t" "$backup/$p/fonts/$base" 2>/dev/null || backup_fail=1
+        done
+    done
+    if [ "$backup_fail" != "0" ]; then
+        rm -rf "$backup" "$stage" 2>/dev/null
+        echo '{"ok":false,"backend":"magic_mount","error":"旧结构备份失败，未修改现有挂载"}'; return 1
+    fi
+    : > "$backup/.ready" 2>/dev/null || {
+        rm -rf "$backup" "$stage" 2>/dev/null
+        echo '{"ok":false,"backend":"magic_mount","error":"无法标记旧结构备份"}'; return 1
+    }
+
+    # 只移除本模块自己创建的软链；不按文件名粗暴删除其它模块的链接。
+    for p in $PARTS; do
+        old="$MODDIR/$p/fonts"
+        [ -d "$old" ] || continue
+        for f in "$old"/*.ttf "$old"/*.otf "$old"/*.ttc; do
+            [ -L "$f" ] || continue
+            t=$(readlink "$f" 2>/dev/null)
+            case "$t" in "$FONTS"/*) rm -f "$f" 2>/dev/null ;; esac
+        done
     done
 
-    # 把暂存区的软链搬到正式位置
+    # 把暂存区软链搬到正式位置。
     moved=0
     while IFS='	' read -r p s; do
         [ -n "$p" ] && [ -n "$s" ] || continue
@@ -134,16 +183,15 @@ _apply() {
         mkdir -p "$d" 2>/dev/null
         src_link="$stage/$p/fonts/$s"
         if [ -L "$src_link" ]; then
-            # 直接重建软链（避免跨目录 mv 的边界问题）
             tgt=$(readlink "$src_link" 2>/dev/null)
             [ -n "$tgt" ] && ln -sf "$tgt" "$d/$s" 2>/dev/null && moved=$((moved + 1))
         fi
     done < "$stage/.plan"
 
-    rm -rf "$stage" 2>/dev/null
-
     if [ "$moved" != "$n" ]; then
-        printf '{"ok":false,"backend":"magic_mount","error":"结构提交不完整","expected":%d,"moved":%d}\n' "$n" "$moved"
+        _restore_backup "$backup"
+        rm -rf "$stage" 2>/dev/null
+        printf '{"ok":false,"backend":"magic_mount","error":"结构提交不完整，旧结构已恢复","expected":%d,"moved":%d}\n' "$n" "$moved"
         return 1
     fi
 
