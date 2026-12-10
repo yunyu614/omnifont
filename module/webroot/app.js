@@ -130,6 +130,7 @@
     slots: [],
     slotsLoaded: false,
     slotsLoading: false,
+    refreshing: false,
     query: '',
     update: null,
     logText: '',
@@ -1157,12 +1158,16 @@
   }
 
   async function refreshAll() {
+    // 防止 DOMContentLoaded 与 readyState 双入口同时发起 Root 命令。
+    if (S.refreshing) return;
+    S.refreshing = true;
     // 先绘制骨架，避免 Root 命令和槽位扫描期间出现整页白屏。
     if (!S.status) renderSkeleton();
     if (!isKsu()) {
       S.status = { ok: false, noBridge: true, error: '当前环境没有可用的 Root 执行桥接' };
       S.fonts = [];
       render();
+      S.refreshing = false;
       return;
     }
     try {
@@ -1186,6 +1191,8 @@
     } catch (e) {
       S.status = { ok: false, error: String(e.message || e) };
       render();
+    } finally {
+      S.refreshing = false;
     }
   }
 
@@ -1234,7 +1241,8 @@
   document.querySelectorAll('.tab').forEach((t) => {
     t.onclick = () => switchTab(t.dataset.tab);
   });
-  $('#btnRefresh').onclick = () => { refreshAll(); toast('已刷新'); };
+  const refreshButton = $('#btnRefresh');
+  if (refreshButton) refreshButton.onclick = () => { refreshAll(); toast('已刷新'); };
 
   // APK 导入完成回调
   window.onFontImported = () => { refreshAll(); };
