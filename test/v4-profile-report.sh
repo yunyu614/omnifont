@@ -1,0 +1,43 @@
+#!/system/bin/sh
+set -eu
+ROOT=${0%/*}/..
+. "$ROOT/module/core/v4/profile-report.sh"
+OFV4_BUILD_MANUFACTURER='Xiaomi "Test"'
+OFV4_BUILD_DEVICE='device\\name'
+OFV4_BUILD_INCREMENTAL='build-1'
+OFV4_ANDROID_RELEASE='17'
+OFV4_ANDROID_SDK='36'
+OFV4_MANAGER='kernelsu'
+OFV4_MANAGER_CONFIDENCE='high'
+OFV4_MOUNT_PROVIDER='unknown'
+OFV4_HAS_SYSTEM_OVERLAY='unknown'
+OFV4_METAMODULE='none'
+OFV4_ROM='hyperos'
+OFV4_ROM_VERSION='OS-test'
+OFV4_ROM_CONFIDENCE='low'
+OFV4_ROM_CONFLICT='false'
+OFV4_ROM_EVIDENCE='ro.mi.os.version.name;ro.product.mod_device'
+OFV4_FINGERPRINT='test/fingerprint'
+OFV4_MIUI_VERSION_CODE=''
+OFV4_MIUI_VERSION_NAME=''
+OFV4_HYPEROS_VERSION_NAME='OS-test'
+OFV4_MI_DEVICE_MOD='test_global'
+OFV4_FONT_CONFIGS='/system/etc/fonts.xml;/product/etc/fonts_customization.xml'
+OFV4_FONT_CONFIG_HASHES='/system/etc/fonts.xml=abc123;/product/etc/fonts_customization.xml=def456'
+OFV4_FONT_DIRS='/system/fonts;/product/fonts'
+OFV4_FONT_LINKS='/system/fonts/A.ttf -> /product/fonts/A.ttf'
+OFV4_MOUNTINFO='mount "test"'
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT HUP INT TERM
+ofv4_profile_report_json > "$tmp"
+node - "$tmp" <<'NODE'
+const fs = require('node:fs');
+const data = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+if (data.schema !== 'omnifont.profile-report.v1' || data.read_only !== true) throw Error('schema/read-only');
+if (data.device.manufacturer !== 'Xiaomi "Test"') throw Error('JSON quote escaping');
+if (data.device.device !== 'device\\name') throw Error('JSON backslash escaping');
+if (data.rom.evidence.length !== 2) throw Error('ROM evidence array');
+if (data.font_configs.length !== 2 || data.font_configs[1].sha256 !== 'def456') throw Error('config provenance');
+if (data.font_directories.length !== 2) throw Error('font directory array');
+console.log('v4 profile report JSON tests: PASS');
+NODE
