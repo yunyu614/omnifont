@@ -1,29 +1,48 @@
 #!/system/bin/sh
-# Read-only Android font configuration inventory. Never edits XML or mounts files.
+# Read-only Android font/configuration inventory. Never edits XML or mounts files.
 
-OFV4_CONFIG_CANDIDATES="/system/etc/fonts.xml /system/etc/font_fallback.xml /system/etc/fonts_customization.xml /system_ext/etc/fonts.xml /product/etc/fonts_customization.xml /vendor/etc/fonts.xml /data/system/theme/fonts.xml /data/system/theme/fonts"
+OFV4_CONFIG_CANDIDATES="/system/etc/fonts.xml /system/etc/font_fallback.xml /system/etc/fonts_customization.xml /system_ext/etc/fonts.xml /system_ext/etc/fonts_customization.xml /product/etc/fonts.xml /product/etc/fonts_customization.xml /vendor/etc/fonts.xml /vendor/etc/fonts_customization.xml /odm/etc/fonts.xml /odm/etc/fonts_customization.xml"
+OFV4_FONT_DIR_CANDIDATES="/system/fonts /system_ext/fonts /product/fonts /vendor/fonts /odm/fonts /data/system/theme/fonts"
+
+_ofv4_sha256() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" 2>/dev/null | awk '{print $1}'
+    elif command -v toybox >/dev/null 2>&1; then
+        toybox sha256sum "$1" 2>/dev/null | awk '{print $1}'
+    else
+        printf 'unavailable'
+    fi
+}
 
 ofv4_profile_inventory() {
     OFV4_FONT_CONFIGS=""
+    OFV4_FONT_CONFIG_HASHES=""
     OFV4_FONT_DIRS=""
     OFV4_FONT_LINKS=""
+    OFV4_MOUNTINFO=""
     OFV4_METAMODULE=none
+    OFV4_BUILD_DEVICE=$(getprop ro.product.device 2>/dev/null)
+    OFV4_BUILD_MANUFACTURER=$(getprop ro.product.manufacturer 2>/dev/null)
+    OFV4_BUILD_INCREMENTAL=$(getprop ro.build.version.incremental 2>/dev/null)
 
     for f in $OFV4_CONFIG_CANDIDATES; do
         if [ -f "$f" ]; then
+            hash=$(_ofv4_sha256 "$f")
             [ -n "$OFV4_FONT_CONFIGS" ] && OFV4_FONT_CONFIGS="$OFV4_FONT_CONFIGS;"
+            [ -n "$OFV4_FONT_CONFIG_HASHES" ] && OFV4_FONT_CONFIG_HASHES="$OFV4_FONT_CONFIG_HASHES;"
             OFV4_FONT_CONFIGS="$OFV4_FONT_CONFIGS$f"
+            OFV4_FONT_CONFIG_HASHES="$OFV4_FONT_CONFIG_HASHES$f=$hash"
         fi
     done
 
-    for d in /system/fonts /system_ext/fonts /product/fonts /vendor/fonts /data/system/theme/fonts; do
+    for d in $OFV4_FONT_DIR_CANDIDATES; do
         if [ -d "$d" ]; then
             [ -n "$OFV4_FONT_DIRS" ] && OFV4_FONT_DIRS="$OFV4_FONT_DIRS;"
             OFV4_FONT_DIRS="$OFV4_FONT_DIRS$d"
         fi
     done
 
-    for f in /system/fonts/Roboto-Regular.ttf /system/fonts/NotoSansCJK-Regular.ttc /data/system/theme/fonts/Roboto-Regular.ttf /data/system/theme/fonts/MiSansVF.ttf; do
+    for f in /system/fonts/Roboto-Regular.ttf /system/fonts/NotoSansCJK-Regular.ttc /system/fonts/NotoSansCJK-VF.ttf /system_ext/fonts/Roboto-Regular.ttf /data/system/theme/fonts/Roboto-Regular.ttf /data/system/theme/fonts/MiSansVF.ttf; do
         if [ -L "$f" ]; then
             target=$(readlink "$f" 2>/dev/null)
             [ -n "$OFV4_FONT_LINKS" ] && OFV4_FONT_LINKS="$OFV4_FONT_LINKS;"
@@ -36,5 +55,10 @@ ofv4_profile_inventory() {
     elif [ -d /data/adb/metamodule ]; then
         OFV4_METAMODULE=directory
     fi
-    export OFV4_FONT_CONFIGS OFV4_FONT_DIRS OFV4_FONT_LINKS OFV4_METAMODULE
+
+    if [ -r /proc/self/mountinfo ]; then
+        OFV4_MOUNTINFO=$(grep -E ' /(system|system_ext|product|vendor|odm)(/| )| /data/system/theme(/| )' /proc/self/mountinfo 2>/dev/null | tr '\n' ';')
+    fi
+    export OFV4_FONT_CONFIGS OFV4_FONT_CONFIG_HASHES OFV4_FONT_DIRS OFV4_FONT_LINKS
+    export OFV4_METAMODULE OFV4_MOUNTINFO OFV4_BUILD_DEVICE OFV4_BUILD_MANUFACTURER OFV4_BUILD_INCREMENTAL
 }
