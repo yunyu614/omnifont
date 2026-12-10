@@ -72,4 +72,22 @@ ofv4_detect_manager_capabilities() {
 EOF
 OUT=$(MODDIR="$TMP" sh "$TMP/core-preflight.sh")
 case "$OUT" in *'"ok":true'*) ;; *) echo "valid KSU provider rejected: $OUT"; exit 1 ;; esac
+# HyperOS theme-copy does not use a system overlay provider.
+cat > "$TMP/engine/detector.sh" <<'EOF'
+#!/system/bin/sh
+echo HyperOS
+EOF
+cat > "$TMP/core/v4/manager-capabilities.sh" <<'EOF'
+ofv4_detect_manager_capabilities() {
+    OFV4_PROVIDER_VALIDATION=missing-module-prop
+    OFV4_PROVIDER_DISABLED=unknown
+    OFV4_PROVIDER_SKIP_MOUNT=false
+    OFV4_PROVIDER_REMOVE_PENDING=false
+}
+EOF
+mkdir -p "$TMP/mount/backend"
+: > "$TMP/mount/backend/theme_copy.sh"
+: > "$TMP/font/rename.sh"
+OUT=$(MODDIR="$TMP" sh "$TMP/core-preflight.sh")
+case "$OUT" in *'"ok":true'*) ;; *) echo "HyperOS theme-copy incorrectly required metamodule: $OUT"; exit 1 ;; esac
 echo "font apply preflight: pass"
