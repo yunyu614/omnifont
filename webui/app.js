@@ -337,7 +337,7 @@
         <div class="card-head">
           <div>
             <div class="card-title">字体槽位</div>
-            <div class="card-sub">共 ${list.length} 个，显示 ${shown.length}${shown.length > 400 ? '（前 400）' : ''}</div>
+            <div class="card-sub">${S.slotsLoading ? '正在扫描系统字体配置与分区槽位…' : (S.slotError ? '扫描失败：' + esc(S.slotError) : '共 ' + list.length + ' 个，显示 ' + shown.length)}</div>
           </div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
@@ -799,16 +799,11 @@
     // 槽位扫描
     const bs = $('#btnSlots');
     if (bs) bs.onclick = async () => {
-      busy(true, '扫描中…');
-      try {
-        const r = await omni('slots');
-        S.slots = r.slots || [];
-        S.rom = r.rom || '';
-        S.skipped = r.skipped || 0;
-        render();
-        toast(`扫描到 ${S.slots.length} 个槽位`);
-      } catch (e) { toast(String(e.message || e), true); }
-      finally { busy(false); }
+      S.slotsLoaded = false;
+      S.slots = [];
+      await refreshSlots();
+      if (S.slotsLoaded) toast('扫描到 ' + S.slots.length + ' 个槽位);
+      else if (S.slotError) toast(S.slotError, true);
     };
 
     // 体检
