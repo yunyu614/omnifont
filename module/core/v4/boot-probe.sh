@@ -133,4 +133,5 @@ case "${1:-}" in
     status) ofv4_probe_status ;;
     clear) ofv4_probe_clear ;;
     record) ofv4_probe_record "${2:-unknown}" ;;
+    font-snapshot) ofv4_probe_font_snapshot "${2:-manual}" ;;
 esac
