@@ -58,7 +58,7 @@ const missing = agg.inspectFontFile('Gone.ttf', [
 assert.equal(missing.status,'missing');
 assert.equal(missing.candidates[0].exists,false);
 const dangling = agg.inspectFontFile('Broken.ttf', [
- {path:'/product/fonts/Broken.ttf',exists:false,is_symlink:true,size_bytes:0}
+ {path:'/system/fonts/Broken.ttf',exists:false,is_symlink:true,size_bytes:0}
 ]);
 assert.equal(dangling.status,'dangling-symlink');
 assert.equal(dangling.candidates[0].symlink,true);
