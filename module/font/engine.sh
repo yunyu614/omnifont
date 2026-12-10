@@ -11,6 +11,7 @@
 #   ttc-faces   TTC 面数（非 TTC 返回 1）
 #   validate    完整性校验（表偏移是否越界）
 #   coverage    字符覆盖粗判（latin / cjk / both / unknown）
+#   faces       TTC 逐面验证（每面独立检查，报告损坏面序号）
 
 MODDIR=${MODDIR:-$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)}
 . "$MODDIR/bin/lib-sfnt.sh" 2>/dev/null
@@ -94,6 +95,61 @@ _cmap_ok() {
     esac
 }
 
+_esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/	/\\t/g' 2>/dev/null; }
+
+# TTC 逐面验证：每个面独立检查表目录、名称、字重、字形数
+# 任一面损坏时报告具体面序号，不把含损坏面的 TTC 判为完全可用
+_faces_report() {
+    N=$(_faces)
+    SZ=$(_size)
+    [ -n "$N" ] && [ "$N" -ge 1 ] 2>/dev/null || { echo '{"ok":false,"error":"面数读取失败"}'; return 1; }
+    printf '{"ok":true,"faces":%d,"size":%d,"items":[' "$N" "$SZ"
+    i=0
+    badfaces=""
+    while [ "$i" -lt "$N" ]; do
+        base=$(_face_offset "$i")
+        t=$(num_tables "$F" "$base" 2>/dev/null)
+        bad=""; err=""
+        if [ -z "$t" ] || [ "$t" -lt 1 ] 2>/dev/null; then
+            bad=1; err="表数为零"
+        elif [ "$t" -gt 100 ] 2>/dev/null; then
+            bad=1; err="表数异常($t)"
+        else
+            j=0
+            while [ "$j" -lt "$t" ]; do
+                off=$((base + 12 + 16 * j + 8))
+                O=$(u32 "$F" "$off" 2>/dev/null || echo 0)
+                L=$(u32 "$F" $((off + 4)) 2>/dev/null || echo 0)
+                if [ "$O" -lt 0 ] 2>/dev/null || [ "$L" -lt 0 ] 2>/dev/null || [ $((O + L)) -gt "$SZ" ] 2>/dev/null; then
+                    bad=1; err="表目录越界(第${j}表)"
+                    break
+                fi
+                j=$((j + 1))
+            done
+        fi
+        fam=$(name_field "$F" 1 "$base" 2>/dev/null || echo "")
+        sub=$(name_field "$F" 2 "$base" 2>/dev/null || echo "")
+        ps=$(name_field "$F" 6 "$base" 2>/dev/null || echo "")
+        w=$(font_weight "$F" "$base" 2>/dev/null || echo 0)
+        g=$(glyph_count "$F" "$base" 2>/dev/null || echo 0)
+        [ -z "$w" ] && w=0
+        [ -z "$g" ] && g=0
+        gover=0
+        [ "$g" = "65535" ] 2>/dev/null && gover=1
+        [ -z "$t" ] && t=0
+        [ "$bad" = "1" ] && badfaces="$badfaces $i"
+        [ "$i" -gt 0 ] && printf ','
+        printf '{"face":%d,"family":"%s","subfamily":"%s","postscript":"%s","weight":%s,"glyphs":%s,"glyphOverflow":%s,"tables":%s,"ok":%s,"error":"%s"}' \
+            "$i" "$(_esc "$fam")" "$(_esc "$sub")" "$(_esc "$ps")" "$w" "$g" "$gover" "$t" \
+            "$([ -z "$bad" ] && echo true || echo false)" "$(_esc "$err")"
+        i=$((i + 1))
+    done
+    printf ']}
+'
+    [ -n "$badfaces" ] && return 1
+    return 0
+}
+
 _coverage() {
     # 只用字形数量级判断（name 表扫描在 230 个槽位上太慢，实测拖到分钟级）。
     # CJK 字体字形通常 > 8000，纯拉丁常在 500~3000。
@@ -122,11 +178,11 @@ case "$1" in
     weight)    font_weight "$F" 2>/dev/null || echo 400 ;;
     glyphs)    glyph_count "$F" 2>/dev/null || echo 0 ;;
     variable)  is_variable "$F" >/dev/null 2>&1 && echo 1 || echo 0 ;;
-    faces)     _faces ;;
     ttc-faces) _faces ;;
     validate)  _validate ;;
     coverage)  _coverage ;;
     cmap)      _cmap_ok ;;
+    faces)     _faces_report ;;
     format)    _fmt ;;
     *)
         echo "用法: font/engine.sh info|weight|glyphs|variable|faces|validate|coverage|cmap|format <file>"
