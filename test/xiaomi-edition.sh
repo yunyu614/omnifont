@@ -39,7 +39,9 @@ ofx_detect
 # without touching the host module directory or system font paths.
 TMPROOT=$(mktemp -d)
 mkdir -p "$TMPROOT/config"
-OFX_TEST_SOURCE_ONLY=1 MODDIR="$TMPROOT" . "$ROOT/module/core/xiaomi/apply.sh"
+OFX_TEST_SOURCE_ONLY=1 MODDIR="$ROOT/module" . "$ROOT/module/core/xiaomi/apply.sh"
+MODDIR="$TMPROOT"
+STATE="$TMPROOT/config/xiaomi-runtime-overlay.state"
 OFX_RUNTIME_DUMP=$(cat "$FIXTURE")
 [ "$(ofx_runtime_map_ok)" = ok ] || { echo "K100PM runtime mapping gate rejected fixture"; exit 1; }
 [ "$(ofx_percent '{"ranges":{"latin":100,"cjk":64}}' cjk)" = 64 ]
