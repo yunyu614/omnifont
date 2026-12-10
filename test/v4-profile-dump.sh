@@ -3,6 +3,7 @@ set -eu
 ROOT=${0%/*}/..
 . "$ROOT/module/core/v4/profile-inspect.sh"
 . "$ROOT/module/core/v4/profile-report.sh"
+. "$ROOT/module/core/v4/boot-evidence.sh"
 . "$ROOT/module/core/v4/profile-dump.sh"
 tmp=$(mktemp)
 fixture=$(mktemp -d)
