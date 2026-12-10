@@ -41,6 +41,7 @@ FONT_XMLS="
 
 mkdir -p "$MODDIR/config" 2>/dev/null
 CACHE="$MODDIR/config/scan-cache.json"
+CACHE_TSV="$MODDIR/config/scan-cache.tsv"
 KEYFILE="$MODDIR/config/scan-cache.key"
 
 # 缓存 key：系统指纹 + API + 字体目录状态（目录变了就失效）
@@ -49,9 +50,9 @@ SCAN_KEY="$(getprop ro.build.fingerprint 2>/dev/null)|$(getprop ro.build.version
 TSV=0
 [ "$1" = "tsv" ] && TSV=1
 
-if [ "$TSV" = "0" ] && [ -f "$CACHE" ] && [ -f "$KEYFILE" ] && [ "$(cat "$KEYFILE" 2>/dev/null)" = "$SCAN_KEY" ]; then
-    cat "$CACHE"
-    exit 0
+if [ -f "$KEYFILE" ] && [ "$(cat "$KEYFILE" 2>/dev/null)" = "$SCAN_KEY" ]; then
+    if [ "$TSV" = "1" ] && [ -s "$CACHE_TSV" ]; then cat "$CACHE_TSV"; exit 0; fi
+    if [ "$TSV" = "0" ] && [ -s "$CACHE" ]; then cat "$CACHE"; exit 0; fi
 fi
 
 TMPROOT="$MODDIR/tmp"
@@ -118,9 +119,9 @@ COUNT=$(wc -l < "$TMPD/.on_merged" 2>/dev/null | tr -d ' ')
 
 # ---------- 4. 输出 ----------
 if [ "$TSV" = "1" ]; then
-    while IFS='	' read -r name path part size; do
-        [ -n "$name" ] && printf '%s\t%s\t%s\t%s\n' "$name" "$path" "$part" "${size:-0}"
-    done < "$TMPD/.on_merged"
+    cp -f "$TMPD/.on_merged" "$CACHE_TSV" 2>/dev/null
+    printf '%s' "$SCAN_KEY" > "$KEYFILE" 2>/dev/null
+    cat "$TMPD/.on_merged"
     rm -f "$NAME_LIST" "$FILE_LIST" "$XML_LIST" "$TMPD/.on_merged" 2>/dev/null
     exit 0
 fi
