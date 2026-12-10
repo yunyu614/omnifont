@@ -1,4 +1,31 @@
-# 测试报告（v3.0.0-r4）
+# 测试报告（v3.0.0-r6）
+
+## 本轮 CI（GitHub Actions）
+
+- 基准提交：`d7c834daf7b5a02fb47ff6cf6b9c0bad103a31e1`
+- 结果：**成功**
+- [CI 运行记录](https://github.com/yunyu614/omnifont/actions/runs/48472315995)
+
+| 检查 | 结果 |
+|---|---|
+| module 下全部 Shell 脚本 `sh -n` | 通过 |
+| `pack.sh` Bash 语法 | 通过 |
+| `module/webroot/app.js` Node 语法 | 通过 |
+| 构建模块 ZIP | 通过 |
+| `test/verify-zip.sh` 包结构校验 | 通过 |
+| 构建后恢复 WebUI 源 index.html | 通过 |
+| ZIP 不包含临时备份文件 | 通过 |
+
+**本次 CI 只证明静态语法、打包结构和构建清理流程通过，不等于字体挂载功能测试通过。** 本轮没有在 CI 中运行依赖 Android 字体目录的 `selftest.sh` / `txn.sh`，也没有真实 Root 环境或 SystemUI。
+
+## r6 新增逻辑的验证边界
+
+- HyperOS/MIUI：PostScript name 改写、TTC 第 0 面提取、主题链回滚均已加入 fail-closed 校验；尚未在真实 HyperOS/MIUI 上验证 SystemUI 是否实际绘制新字体。
+- 多分区：状态和槽位数据已覆盖 8 个分区；Shell 语法与包结构通过，尚未在设备上验证每个管理器的实际挂载时序。
+- 回滚：Boot Guard、手动恢复、卸载统一调用多分区 magic-mount rollback；尚未执行真实 bootloop / 卸载恢复测试。
+- WebUI：首屏骨架、延迟槽位扫描、状态文案区分已更新；JavaScript 语法通过，白屏是否彻底消失仍需目标设备 WebView 验证。
+
+---
 
 ## 汇总
 
