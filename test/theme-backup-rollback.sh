@@ -50,4 +50,46 @@ printf 'corrupted-backup' > "$TMP/backup/theme-orig/Roboto-Regular.ttf"
 if run backup-status >/dev/null 2>&1; then
     echo "corrupted backup was accepted"; exit 1
 fi
+# Original target symlink + regular WebView file must both be restored.
+mkdir -p "$TMP/alt/mod/bin" "$TMP/alt/system/theme/fonts" "$TMP/alt/system/fonts/theme_webview" "$TMP/alt/backup"
+cp "$SRC" "$TMP/alt/mod/theme_copy.sh"
+: > "$TMP/alt/mod/bin/lib-sfnt.sh"
+printf 'linked-original-font' > "$TMP/alt/system/theme/fonts/original.ttf"
+ln -s "original.ttf" "$TMP/alt/system/theme/fonts/Roboto-Regular.ttf"
+printf 'original-webview-file' > "$TMP/alt/system/fonts/theme_webview/Roboto-Regular.ttf"
+run_alt() {
+    MODDIR="$TMP/alt/mod" OMNI_THEME_BACKUP="$TMP/alt/backup/theme-orig" \
+    OMNI_THEME_DIR="$TMP/alt/system/theme/fonts" \
+    OMNI_THEME_TARGET="$TMP/alt/system/theme/fonts/Roboto-Regular.ttf" \
+    OMNI_THEME_WEBVIEW="$TMP/alt/system/fonts/theme_webview/Roboto-Regular.ttf" \
+    sh "$TMP/alt/mod/theme_copy.sh" "$@"
+}
+OUT=$(run_alt backup) || { echo "alternate backup failed: $OUT"; exit 1; }
+printf 'installed-font' > "$TMP/alt/system/theme/fonts/Roboto-Regular.ttf"
+sha256sum "$TMP/alt/system/theme/fonts/Roboto-Regular.ttf" | awk '{print $1}' > "$TMP/alt/backup/theme-orig/applied.sha256"
+rm -f "$TMP/alt/system/fonts/theme_webview/Roboto-Regular.ttf"
+ln -s "$TMP/alt/system/theme/fonts/Roboto-Regular.ttf" "$TMP/alt/system/fonts/theme_webview/Roboto-Regular.ttf"
+OUT=$(run_alt rollback) || { echo "alternate rollback failed: $OUT"; exit 1; }
+[ "$(readlink "$TMP/alt/system/theme/fonts/Roboto-Regular.ttf")" = "original.ttf" ] || { echo "original target symlink not restored"; exit 1; }
+[ "$(cat "$TMP/alt/system/fonts/theme_webview/Roboto-Regular.ttf")" = "original-webview-file" ] || { echo "original WebView file not restored"; exit 1; }
+
+# Originally absent target and WebView must be removed only after a marked apply.
+mkdir -p "$TMP/absent/mod/bin" "$TMP/absent/system/theme/fonts" "$TMP/absent/system/fonts/theme_webview" "$TMP/absent/backup"
+cp "$SRC" "$TMP/absent/mod/theme_copy.sh"
+: > "$TMP/absent/mod/bin/lib-sfnt.sh"
+run_absent() {
+    MODDIR="$TMP/absent/mod" OMNI_THEME_BACKUP="$TMP/absent/backup/theme-orig" \
+    OMNI_THEME_DIR="$TMP/absent/system/theme/fonts" \
+    OMNI_THEME_TARGET="$TMP/absent/system/theme/fonts/Roboto-Regular.ttf" \
+    OMNI_THEME_WEBVIEW="$TMP/absent/system/fonts/theme_webview/Roboto-Regular.ttf" \
+    sh "$TMP/absent/mod/theme_copy.sh" "$@"
+}
+OUT=$(run_absent backup) || { echo "absent-state backup failed: $OUT"; exit 1; }
+printf 'new-font' > "$TMP/absent/system/theme/fonts/Roboto-Regular.ttf"
+sha256sum "$TMP/absent/system/theme/fonts/Roboto-Regular.ttf" | awk '{print $1}' > "$TMP/absent/backup/theme-orig/applied.sha256"
+ln -s "$TMP/absent/system/theme/fonts/Roboto-Regular.ttf" "$TMP/absent/system/fonts/theme_webview/Roboto-Regular.ttf"
+OUT=$(run_absent rollback) || { echo "absent-state rollback failed: $OUT"; exit 1; }
+[ ! -e "$TMP/absent/system/theme/fonts/Roboto-Regular.ttf" ] && [ ! -L "$TMP/absent/system/theme/fonts/Roboto-Regular.ttf" ] || { echo "originally absent target was not removed"; exit 1; }
+[ ! -e "$TMP/absent/system/fonts/theme_webview/Roboto-Regular.ttf" ] && [ ! -L "$TMP/absent/system/fonts/theme_webview/Roboto-Regular.ttf" ] || { echo "originally absent WebView was not removed"; exit 1; }
+
 echo "theme backup and rollback: pass"
