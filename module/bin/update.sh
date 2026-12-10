@@ -64,12 +64,14 @@ _backup() {
     bk="$1"
     rm -rf "$bk" 2>/dev/null
     mkdir -p "$bk" 2>/dev/null || return 1
-    cp -a "$MODDIR/module.prop" "$bk/" 2>/dev/null
+    cp -a "$MODDIR/module.prop" "$bk/" 2>/dev/null || return 1
     for d in $PROG_DIRS; do
-        [ -d "$MODDIR/$d" ] && cp -a "$MODDIR/$d" "$bk/" 2>/dev/null
+        [ -d "$MODDIR/$d" ] || return 1
+        cp -a "$MODDIR/$d" "$bk/" 2>/dev/null || return 1
     done
     for f in "$MODDIR"/*.sh; do
-        [ -f "$f" ] && cp -a "$f" "$bk/" 2>/dev/null
+        [ -f "$f" ] || continue
+        cp -a "$f" "$bk/" 2>/dev/null || return 1
     done
     # 清单：文件/软链 + 类型 + 权限 + 哈希
     (
@@ -95,9 +97,10 @@ _restore_from() {
             cp -a "$bk/$d" "$MODDIR/" 2>/dev/null || return 1
         fi
     done
-    [ -f "$bk/module.prop" ] && cp -f "$bk/module.prop" "$MODDIR/module.prop" 2>/dev/null
+    [ -f "$bk/module.prop" ] && cp -f "$bk/module.prop" "$MODDIR/module.prop" 2>/dev/null || return 1
     for f in "$bk"/*.sh; do
-        [ -f "$f" ] && cp -f "$f" "$MODDIR/$(basename "$f")" 2>/dev/null
+        [ -f "$f" ] || continue
+        cp -f "$f" "$MODDIR/$(basename "$f")" 2>/dev/null || return 1
     done
     chmod 755 "$MODDIR"/*.sh "$MODDIR"/bin/*.sh 2>/dev/null
     [ -f "$MODDIR/module.prop" ]
@@ -108,13 +111,24 @@ _validate_stage() {
     st="$1"
     problems=""
     [ -f "$st/module.prop" ] || problems="$problems module.prop;"
-    [ -d "$st/bin" ] || problems="$problems bin/;"
-    [ -d "$st/core" ] || problems="$problems core/;"
-    [ -d "$st/engine" ] || problems="$problems engine/;"
-    [ -d "$st/mount" ] || problems="$problems mount/;"
-    [ -d "$st/webroot" ] || problems="$problems webroot/;"
-    # 脚本语法自检
-    for f in "$st"/*.sh "$st"/bin/*.sh; do
+    for f in customize.sh post-fs-data.sh post-mount.sh service.sh uninstall.sh; do
+        [ -s "$st/$f" ] || problems="$problems $f;"
+    done
+    for d in bin core engine font mount adapters webroot; do
+        [ -d "$st/$d" ] || problems="$problems $d/;"
+    done
+    [ -f "$st/bin/omni.sh" ] || problems="$problems bin/omni.sh;"
+    [ -f "$st/engine/boot-guard.sh" ] || problems="$problems engine/boot-guard.sh;"
+    [ -d "$st/mount/backend" ] || problems="$problems mount/backend/;"
+    [ -d "$st/mount/core" ] || problems="$problems mount/core/;"
+    [ -d "$st/adapters/managers" ] || problems="$problems adapters/managers/;"
+    [ -d "$st/adapters/roms" ] || problems="$problems adapters/roms/;"
+    [ -f "$st/webroot/index.html" ] || problems="$problems webroot/index.html;"
+    [ -f "$st/webroot/app.js" ] || problems="$problems webroot/app.js;"
+    # 所有程序脚本语法自检，不只检查根目录与 bin/。
+    for f in "$st"/*.sh "$st"/bin/*.sh "$st"/core/*.sh "$st"/engine/*.sh \
+             "$st"/font/*.sh "$st"/mount/backend/*.sh "$st"/mount/core/*.sh \
+             "$st"/adapters/managers/*.sh "$st"/adapters/roms/*.sh; do
         [ -f "$f" ] || continue
         sh -n "$f" 2>/dev/null || problems="$problems syntax:$(basename "$f");"
     done
