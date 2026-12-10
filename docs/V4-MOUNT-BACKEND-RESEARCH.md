@@ -110,6 +110,19 @@ Interpretation remains deliberately narrow:
 The kernel documentation defines mountinfo as per-process mount-namespace data and specifies the mount ID, parent ID, device, root, mountpoint, options, filesystem type and source fields. It also documents the octal escapes. See https://docs.kernel.org/filesystems/proc.html and https://man7.org/linux/man-pages/man5/proc_pid_mountinfo.5.html.
 
 
+## Boot-time FontManagerService snapshots
+
+The opt-in boot probe can now capture a bounded, read-only FontManagerService snapshot at the post-mount, service-commit, and boot-completed stages. It records only the named `sans-serif` family and Chinese `zh` / `zh-Hans` / `zh-Hant` fallback entries, plus a checksum and byte count; it does not persist the full service dump.
+
+The snapshot command is guarded by the probe's explicit enable marker and requires a `timeout` command. It has a two-second execution limit and a 4 KiB filtered-output limit. If the command is unavailable, times out, or the output format is unrecognized, the probe records an unavailable status rather than treating missing evidence as success. No font files, XML, mounts, or FontManager settings are changed.
+
+This allows a later profile bundle to compare:
+- the runtime paths visible after the module mount callback;
+- the paths visible after late-start verification/commit;
+- the paths visible at boot-completed.
+
+A difference between these snapshots can help identify lifecycle ordering or late FontManager updates. Identical paths still do not prove the file bytes, app Typeface selection, or rendered glyphs; those require separate evidence.
+ 
 ## Target-path and mount-namespace observations
 
 The mountinfo parser now emits a target observation for each known system/font directory. For each target it finds visible mountpoints that are equal to, or ancestors of, that target, then reports the longest matching mountpoint as the nearest covering candidate. It distinguishes an exact mountpoint from a path merely covered by an ancestor mount and reports duplicate candidates at the same depth as ambiguous/stacked.
