@@ -1,9 +1,9 @@
 /* Convert an exported profile bundle into a read-only ROM font analysis. */
 (function (root, factory) {
-  const api = factory(typeof require === 'function' ? require('./rom-font-profile-aggregate.js') : root.OmniFontRomProfileAggregator, typeof require === 'function' ? require('./rom-profile-rules.js') : root.OmniFontRomProfileRules);
+  const api = factory(typeof require === 'function' ? require('./rom-font-profile-aggregate.js') : root.OmniFontRomProfileAggregator, typeof require === 'function' ? require('./rom-profile-rules.js') : root.OmniFontRomProfileRules, typeof require === 'function' ? require('./mountinfo-parser.js') : root.OmniFontMountInfoParser);
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.OmniFontRomProfileBundle = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (aggregator, romRules) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (aggregator, romRules, mountInfoParser) {
   'use strict';
   function fail(code, message) { const e = new Error(message); e.code = code; throw e; }
   function analyzeBundle(bundle, options) {
@@ -29,6 +29,10 @@
     }));
     const analysis = aggregator.aggregate(sources, profile.font_inventory, options);
     const romFingerprint = romRules.evaluate({ profile, configuration_dump: dump, _parsedSources: analysis.reports }, options && options.romProfileRules ? options.romProfileRules : { schema: romRules.schema, rules: [] });
+    let mountObservation = null;
+    if (mountInfoParser && profile.mountinfo_status === 'filtered-target-relevant' && typeof profile.mountinfo === 'string' && profile.mountinfo.length) {
+      mountObservation = mountInfoParser.parse(profile.mountinfo, options && options.mountInfoLimits);
+    }
     return {
       ok: true,
       format: 'android-font-profile-bundle-analysis',
@@ -37,6 +41,7 @@
       manager: profile.manager || null,
       rom: profile.rom || null,
       romFingerprint,
+      mountObservation,
       sourceStatus: dump.sources.map(x => ({
         path: x && typeof x.path === 'string' ? x.path : null,
         status: x && typeof x.status === 'string' ? x.status : 'invalid-entry',
