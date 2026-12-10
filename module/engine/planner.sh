@@ -78,6 +78,7 @@ FIRST=1
 printf '%s\n' "$CLASS" | while IFS="$TAB" read -r name part size role risk fam lang; do
     [ -n "$name" ] || continue
     [ "$risk" = "protected" ] && continue
+    case "$part" in system|system_ext|product|vendor|odm) ;; *) continue ;; esac
     case "$level" in
         safe) [ "$role" = "core-main" ] || continue ;;
         core) case "$role" in core-main|core-cjk|core-latin) ;; *) continue ;; esac ;;
@@ -155,17 +156,17 @@ FIRST=1
 while IFS="$TAB" read -r name src part; do
     [ -n "$name" ] || continue
     [ $FIRST -eq 1 ] || printf ','
-    # dst 是模块内的结构路径：$MODDIR/<partition>/fonts/<slot>
-    # 管理器按分区做 magic mount 时才能映射到正确位置
+    # 管理器原生 overlay 必须位于 module/system/ 下。
     case "$part" in
-        system|system_ext|product|vendor|odm|my_product|my_stock|mi_ext) ;;
-        *) part="system" ;;
+        system) dst="$MODDIR/system/fonts/$name" ;;
+        system_ext|product|vendor|odm) dst="$MODDIR/system/$part/fonts/$name" ;;
+        *) continue ;;
     esac
     printf '{"slot":"%s","src":"%s","partition":"%s","dst":"%s"}' \
-        "$(printf '%s' "$name" | sed 's/"/\\"/g')" \
-        "$(printf '%s' "$src" | sed 's/"/\\"/g')" \
-        "$(printf '%s' "$part" | sed 's/"/\\"/g')" \
-        "$MODDIR/$part/fonts/$name"
+        "$(printf '%s' "$name" | sed 's/\\/\\\\/g; s/"/\\"/g')" \
+        "$(printf '%s' "$src" | sed 's/\\/\\\\/g; s/"/\\"/g')" \
+        "$(printf '%s' "$part" | sed 's/\\/\\\\/g; s/"/\\"/g')" \
+        "$(printf '%s' "$dst" | sed 's/\\/\\\\/g; s/"/\\"/g')"
     FIRST=0
 done < "$PLAN_TMP"
 printf '],"skipped":[]}\n'
