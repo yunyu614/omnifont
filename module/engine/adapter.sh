@@ -23,13 +23,19 @@ _load_manager() {
     echo "$m"
 }
 _load_rom() {
-    for f in "$MODDIR/adapters/roms/"*.sh; do
-        [ -f "$f" ] || continue
-        case "$(basename "$f")" in generic.sh) continue ;; esac
-        unset ROM_ID; . "$f" 2>/dev/null
-        if [ -n "$ROM_ID" ] && rom_detect 2>/dev/null; then echo "$ROM_ID"; return 0; fi
-    done
-    echo Generic
+    rom=$(sh "$MODDIR/engine/detector.sh" rom 2>/dev/null)
+    case "$rom" in
+        HyperOS) ADAPTER_FILE="$MODDIR/adapters/roms/hyperos.sh" ;;
+        MIUI) ADAPTER_FILE="$MODDIR/adapters/roms/miui.sh" ;;
+        *) echo Unsupported; return 0 ;;
+    esac
+    if [ -f "$ADAPTER_FILE" ]; then
+        unset ROM_ID
+        . "$ADAPTER_FILE" 2>/dev/null
+        echo "$ROM_ID"
+    else
+        echo Unsupported
+    fi
 }
 _mgr_id=$(_load_manager); _rom_id=$(_load_rom)
 _capability() {
