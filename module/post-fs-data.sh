@@ -12,6 +12,8 @@
 MODDIR=${0%/*}
 [ -d "$MODDIR" ] || MODDIR=$(pwd)
 export MODDIR
+    . "$MODDIR/core/v4/boot-probe.sh" 2>/dev/null
+    ofv4_probe_record post-fs-data-entry
 
 LOG="$MODDIR/omnifont.log"
 # 在线更新中途断电/进程被杀时，先用不参与更新的 safety 恢复器还原程序目录。
