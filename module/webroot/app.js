@@ -1161,7 +1161,18 @@
       if (!sl || !sl.slots) sl = { slots: [], skipped: 0 };
 
       S.status = st;
-      S.fonts = st.fonts || [];
+      // 【关键】st.fonts 是字符串数组（不含 size），
+      // 直接赋值会让 f.size 变 undefined，界面显示 0kb 且无法应用。
+      // refreshFonts 里的修复会被这里覆盖，所以必须在同一处修。
+      let fl2 = null;
+      try { fl2 = await omni('fonts'); } catch (e) { fl2 = null; }
+      if (fl2 && Array.isArray(fl2.list)) {
+        S.fonts = fl2.list;
+      } else if (Array.isArray(st.fonts) && st.fonts.length && typeof st.fonts[0] === 'object') {
+        S.fonts = st.fonts;
+      } else {
+        S.fonts = (st.fonts || []).map((n) => ({ name: String(n), size: -1 }));
+      }
       S.slots = sl.slots || [];
       S.rom = sl.rom || st.rom || '';
       S.skipped = sl.skipped || 0;
