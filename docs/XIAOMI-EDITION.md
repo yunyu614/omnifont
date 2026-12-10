@@ -12,7 +12,7 @@ its mount provider is active or compatible.
 
 This branch preserves the existing font library, parser, WebUI, transaction
 lock, backup/recovery code, runtime FontManagerService reader and opt-in boot
-probe. It adds a Xiaomi-specific read-only profile and advisory plan.
+probe. It adds a Xiaomi-specific read-only profile and structured advisory plan, plus an opt-in experimental systemless backend limited to the validated Redmi K100PM / songyuan / HyperOS / Android 17 runtime map.
 
 The profile records:
 - Xiaomi/Redmi device and ROM properties;
@@ -61,7 +61,7 @@ device identifiers and build fingerprint for privacy.
 | Actual Typeface and glyph rendering | Requires device testing |
 | Recovery and uninstall | Existing mechanisms retained; Xiaomi backend audit required |
 
-## Release gate
+## K100PM experimental runtime map\n\nThe supplied K100PM profile reports `sans-serif` → `/system/fonts/Roboto-Regular.ttf`, generic `zh` → `/system/fonts/MiSansL3.otf`, `zh-Hans` → `/system/fonts/NotoSansCJK-Regular.ttc` face 2, `zh-Hant,zh-Bopo` → the same TTC face 3, Japanese → face 0, and Korean → face 1. The experimental builder keeps face 0/1 from the original collection and inserts the selected CJK source into face 2/3. It does not replace NotoSerifCJK, emoji, symbols, or other language fallback families. This is a targeted first test, not universal system-font coverage.\n\n## Release gate
 
 Do not mark a backend or manager as fully supported until install, apply,
 reboot persistence, SystemUI stability, language fallback, rollback and
