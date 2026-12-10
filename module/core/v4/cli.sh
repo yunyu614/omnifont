@@ -11,7 +11,7 @@ MODDIR=${0%/*}
 
 ofv4_usage() {
     echo "OmniFont v4"
-    echo "Usage: sh cli.sh {diagnose|inspect|profile-report|profile-dump|plan|apply}"
+    echo "Usage: sh cli.sh {diagnose|inspect|profile-report|profile-dump|profile-bundle|plan|apply}"
 }
 
 case "${1:-diagnose}" in
@@ -40,6 +40,13 @@ case "${1:-diagnose}" in
     profile-dump)
         ofv4_profile_inventory
         ofv4_profile_dump_json
+        ;;
+    profile-bundle)
+        ofv4_detect_manager
+        ofv4_detect_rom
+        ofv4_detect_manager_capabilities
+        ofv4_profile_inventory
+        ofv4_profile_bundle_json
         ;;
     plan)
         ofv4_backend_result false PROFILE_PLAN_NOT_IMPLEMENTED "Only read-only inspection is enabled in this build"
