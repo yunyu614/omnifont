@@ -13,13 +13,13 @@ echo "${MOCK_ROM:-HyperOS}"
 EOF
 cat > "$TMP/engine/classifier.sh" <<'EOF'
 #!/system/bin/sh
-printf 'Roboto-Regular.ttf\\tsystem\\t100\\tcore-main\\tsafe\\tsans-serif\\tlatin\\n'
+printf 'Roboto-Regular.ttf\tsystem\t100\tcore-main\tsafe\tsans-serif\tlatin\n'
 EOF
 cat > "$TMP/engine/lang.sh" <<'EOF'
 #!/system/bin/sh
 echo latin
 EOF
-printf 'base.ttf\\n' > "$TMP/config/current"
+printf 'base.ttf\n' > "$TMP/config/current"
 out=$(MODDIR="$TMP" MOCK_ROM=HyperOS sh "$ROOT/module/engine/planner.sh")
 printf '%s' "$out" | grep -q '"strategy":"theme-copy"' || { echo "HyperOS plan missing theme-copy: $out"; exit 1; }
 printf '%s' "$out" | grep -q '"Roboto-Regular.ttf"' || { echo "HyperOS target missing: $out"; exit 1; }
