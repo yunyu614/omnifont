@@ -22,7 +22,8 @@ ofv4_profile_inventory() {
     OFV4_MOUNTINFO=""
     OFV4_MOUNTINFO_STATUS=unavailable
     OFV4_MOUNT_NAMESPACE=unknown
-    OFV4_COLLECTOR_PID=$
+    OFV4_COLLECTOR_PID=$(readlink /proc/self 2>/dev/null)
+    case "$OFV4_COLLECTOR_PID" in ''|*[!0-9]*) OFV4_COLLECTOR_PID=0 ;; esac
     OFV4_METAMODULE=none
     OFV4_BUILD_DEVICE=$(getprop ro.product.device 2>/dev/null)
     OFV4_BUILD_MANUFACTURER=$(getprop ro.product.manufacturer 2>/dev/null)
