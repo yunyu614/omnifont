@@ -12,7 +12,7 @@ MODDIR=${0%/*}
 
 ofv4_usage() {
     echo "OmniFont v4"
-    echo "Usage: sh cli.sh {diagnose|inspect|profile-report|profile-dump|profile-bundle|plan|apply}"
+    echo "Usage: sh cli.sh {diagnose|inspect|profile-report|profile-dump|profile-bundle|boot-evidence|plan|apply}"
 }
 
 case "${1:-diagnose}" in
@@ -41,6 +41,11 @@ case "${1:-diagnose}" in
     profile-dump)
         ofv4_profile_inventory
         ofv4_profile_dump_json
+        ;;
+    boot-evidence)
+        ofv4_detect_manager
+        ofv4_profile_inventory
+        ofv4_boot_evidence_json
         ;;
     profile-bundle)
         ofv4_detect_manager
