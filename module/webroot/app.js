@@ -584,6 +584,14 @@
         </div>
         <div id="runtimeMapOut"></div>
         <div class="note" style="margin-top:12px">
+          小米专用诊断：采集 MIUI / HyperOS 设备信息、Root 管理器、字体配置文件、挂载命名空间和 FontManagerService 运行时配置。此操作只读。
+        </div>
+        <div class="actions">
+          <button class="btn ghost sm" id="btnXiaomiProfile">生成小米设备 Profile</button>
+          <button class="btn ghost sm" id="btnXiaomiPlan">分析字体覆盖候选</button>
+        </div>
+        <pre id="xiaomiProfileOut" class="result" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto"></pre>
+        <div class="note" style="margin-top:12px">
           开机字体诊断默认关闭。启用后，下次开机在模块挂载后、服务提交后和开机完成时，
           最多读取 2 秒 FontManagerService 配置，只记录 sans-serif 与中文 fallback 路径摘要，不修改字体。
         </div>
@@ -1052,6 +1060,33 @@
             rows + '</tbody></table></div>' : '');
       } catch (e) {
         $('#runtimeMapOut').innerHTML = '<div class="result k-bad">' + esc(String(e.message || e)) + '</div>';
+      } finally { busy(false); }
+    };
+
+    // Xiaomi Edition: read-only device profile and conservative advisory plan.
+    const xiaomiProfileButton = $('#btnXiaomiProfile');
+    const xiaomiPlanButton = $('#btnXiaomiPlan');
+    const xiaomiProfileOut = $('#xiaomiProfileOut');
+    if (xiaomiProfileButton) xiaomiProfileButton.onclick = async () => {
+      busy(true, '生成小米设备 Profile…');
+      try {
+        const profile = await omni('xiaomi-profile');
+        if (!profile || profile.schema !== 'omnifont.xiaomi-profile.v1') throw new Error(profile.error || 'Profile 格式不正确');
+        if (xiaomiProfileOut) xiaomiProfileOut.textContent = JSON.stringify(profile, null, 2);
+      } catch (e) {
+        if (xiaomiProfileOut) xiaomiProfileOut.textContent = String(e.message || e);
+        toast(String(e.message || e), true);
+      } finally { busy(false); }
+    };
+    if (xiaomiPlanButton) xiaomiPlanButton.onclick = async () => {
+      busy(true, '分析字体覆盖候选…');
+      try {
+        const plan = await omni('xiaomi-plan');
+        if (!plan || plan.schema !== 'omnifont.xiaomi-plan.v1') throw new Error(plan.error || '覆盖计划格式不正确');
+        if (xiaomiProfileOut) xiaomiProfileOut.textContent = JSON.stringify(plan, null, 2);
+      } catch (e) {
+        if (xiaomiProfileOut) xiaomiProfileOut.textContent = String(e.message || e);
+        toast(String(e.message || e), true);
       } finally { busy(false); }
     };
 
