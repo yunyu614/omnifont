@@ -19,6 +19,10 @@ const bundle = {
     ]
   },
   configuration_dump: {
+    runtime_font_config: {
+      status: 'service-config-observed', truncated: false,
+      text: 'Named Family (sans-serif)\\n  Family\\n    style = FontStyle {weight=400, slant=0}, path = /data/fonts/files/Roboto-Regular.ttf\\n      Font is updated from /system/fonts/Roboto-Regular.ttf\\nDump Fallback Families\\n  Fallback Family [0]: lang="zh-Hans"\\n    style = FontStyle {weight=400, slant=0}, path = /system/fonts/NotoSansCJK-Regular.ttc, index = 2'
+    },
     schema: 'omnifont.profile-dump.v1',
     sources: [
       { path: '/system/etc/fonts.xml', status: 'included', size_bytes: Buffer.byteLength(xml), sha256: 'a'.repeat(64), xml },
@@ -31,6 +35,15 @@ const result = bundleApi.analyzeBundle(bundle);
 assert.equal(result.ok, true);
 assert.equal(result.device.device, 'fixture');
 assert.equal(result.sourceStatus.length, 3);
+assert.equal(result.runtimeFontObservation.status, 'service-config-observed');
+assert.equal(result.runtimeFontObservation.fontEntryCount, 2);
+assert.equal(result.runtimeFontObservation.fontEntries[0].family.name, 'sans-serif');
+assert.equal(result.runtimeFontObservation.fontEntries[0].updated, true);
+assert.equal(result.runtimeFontObservation.fontEntries[0].originalFile, '/system/fonts/Roboto-Regular.ttf');
+assert.equal(result.runtimeFontObservation.fontEntries[0].inventoryEvidence.status, 'not-in-inventory');
+assert.equal(result.runtimeFontObservation.fontEntries[1].ttcIndex, 2);
+assert.equal(result.runtimeFontObservation.fontEntries[1].family.locale, 'zh-Hans');
+assert.equal(result.runtimeFontObservation.processTypefaceSelection, 'not-established');
 assert.equal(result.sourceStatus[1].status, 'too-large');
 assert.equal(result.mountObservation.schema, 'omnifont.mountinfo-observation.v1');
 assert.equal(result.mountObservation.mountCount, 2);
