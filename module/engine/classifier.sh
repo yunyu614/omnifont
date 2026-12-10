@@ -169,6 +169,7 @@ if [ "$TSV" = "1" ]; then
 fi
 if [ "$TSV" = "1" ] && [ -s "$TMPD/.tsvout" ]; then
     cp -f "$TMPD/.tsvout" "$CCACHE" 2>/dev/null
+    wc -l < "$TMPD/.tsvout" | tr -d ' ' > "$MODDIR/config/slot-total"
     printf '%s' "$CKEY" > "$CKEYFILE" 2>/dev/null
 fi
 
