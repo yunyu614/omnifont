@@ -173,6 +173,13 @@ slots-detail)
 apply)
     N="$1"; MODE="${2:-global}"
     case "$N" in ''|*/*|..*) echo '{"ok":false,"error":"非法字体名"}'; exit 1 ;; esac
+    ROM_NOW=$(sh "$MODDIR/engine/detector.sh" rom 2>/dev/null)
+    case "$ROM_NOW:$MODE" in
+        HyperOS:cjk|HyperOS:latin|MIUI:cjk|MIUI:latin)
+            echo '{"ok":false,"error":"HyperOS/MIUI 当前主题字体链只有单一入口，不支持中文与英文分别应用"}'
+            exit 1
+            ;;
+    esac
     F="$FONTS/$N"
     [ -f "$F" ] || { echo '{"ok":false,"error":"字体不存在"}'; exit 1; }
     case "$(od -An -tx1 -N4 "$F" 2>/dev/null | tr -d ' \n')" in
