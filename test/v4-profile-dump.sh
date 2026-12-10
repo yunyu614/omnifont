@@ -24,6 +24,7 @@ if (!/^[a-f0-9]{64}$/.test(data.sources[0].sha256)) throw Error('source hash');
 if (data.included_bytes !== Buffer.byteLength(original)) throw Error('included byte accounting');
 if (data.runtime_font_config.status !== 'service-config-observed') throw Error('runtime dump status');
 if (!data.runtime_font_config.text.includes('/data/fonts/files/Roboto-Regular.ttf')) throw Error('runtime dump content');
+if (!data.runtime_font_config.text.includes('\\n')) throw Error('runtime dump line separators');
 console.log('v4 profile dump XML/runtime snapshot roundtrip: PASS');
 NODE
 printf '<familyset><family name="NoFinalNewline"/></familyset>' > "$fixture/no-final-newline.xml"
