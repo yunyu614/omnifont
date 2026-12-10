@@ -62,6 +62,10 @@ case "$1" in
     manager) echo "$_mgr_id" ;; rom) echo "$_rom_id" ;; capability) _capability ;;
     strategy|font-dirs|font-xmls|protect|theme-chain)
         field="$1"
+        if [ "$_rom_id" != HyperOS ] && [ "$_rom_id" != MIUI ]; then
+            case "$field" in strategy) echo unsupported ;; font-dirs|font-xmls|protect|theme-chain) echo "" ;; esac
+            exit 0
+        fi
         for f in "$MODDIR/adapters/roms/"*.sh; do
             [ -f "$f" ] || continue; unset ROM_ID; . "$f" 2>/dev/null
             [ "$ROM_ID" = "$_rom_id" ] || continue
