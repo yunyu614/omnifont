@@ -64,6 +64,8 @@ printf '%s' "$PERM" | grep -qE "^-rw-r--r--.* module\.prop$" && ok "module.prop 
 
 sect "WebUI 声明"
 printf '%s' "$LIST" | grep -q " webroot/index.html$" && ok "webroot/index.html" || bad "缺 webroot/index.html"
+printf '%s' "$LIST" | grep -q " webroot/font-specimen.html$" && ok "webroot/font-specimen.html" || bad "缺字体样本测试页"
+printf '%s' "$LIST" | grep -q " webroot/v4/font-specimen-evidence.js$" && ok "font-specimen-evidence.js" || bad "缺字体样本证据解析器"
 _mp=$(mktemp 2>/dev/null || echo /tmp/.on_mp.$$)
 unzip -p "$ZIP" module.prop 2>/dev/null > "$_mp"
 if grep -q '^webui=' "$_mp" 2>/dev/null; then ok "module.prop 声明 webui=1"; else bad "module.prop 缺 webui 声明"; fi
