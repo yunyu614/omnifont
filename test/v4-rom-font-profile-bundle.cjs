@@ -66,7 +66,7 @@ customBundle.profile.font_inventory.push({
   path: '/product/fonts/VendorSans.ttf', exists: true, is_symlink: false, size_bytes: 64
 });
 const customResult = bundleApi.analyzeBundle(customBundle);
-const customReport = customResult.analysis.reports.find(x => x.rootKind === 'fonts-modification');
+const customReport = customResult.analysis.reports.find(x => x.rootKind === 'fonts-modification' && x.families.some(family => family.name === 'vendor-sans'));
 assert.ok(customReport);
 assert.equal(customReport.families[0].customizationType, 'new-named-family');
 assert.equal(customReport.families[0].fonts[0].inventory.status, 'present');
