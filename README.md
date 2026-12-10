@@ -27,7 +27,8 @@ OmniFont Xiaomi Edition 面向小米与 Redmi 设备。项目不再以跨 ROM �
 - 字体解析：TTF / OTF / TTC 元数据、字重、字形和字符覆盖分析。
 - 小米设备 Profile：设备型号、系统版本、配置文件、字体目录、Root 管理器、挂载命名空间。
 - 运行时字体配置：只读采集 FontManagerService dump，优先于静态 XML 作为运行时证据。
-- 覆盖候选分析：结构化列出 Latin、zh、zh-Hans、zh-Hant、日文和韩文运行时 family、字重、路径与 TTC face index。\n- K100PM 实验性覆盖：明确确认后才会通过 systemless overlay 替换默认 Latin、zh fallback 和中文 TTC face 2/3；保留 face 0/1，支持恢复。
+- 覆盖候选分析：结构化列出 Latin、zh、zh-Hans、zh-Hant、日文和韩文运行时 family、字重、路径与 TTC face index。
+- K100PM 实验性覆盖：明确确认后才会通过 systemless overlay 替换默认 Latin、zh fallback 和中文 TTC face 2/3；保留 face 0/1，支持恢复。
 - 事务安全：操作锁、备份、回滚、开机守卫和诊断日志。
 - WebUI：字体库、槽位、工具、设置、小米 Profile 和覆盖候选诊断。
 - 开机探针：默认关闭；用户显式启用后才在启动阶段采集有限的 FontManagerService 摘要。
@@ -63,7 +64,9 @@ MIUI / HyperOS 不同系统版本可能具有不同字体配置。磁盘上的 `
 WebUI「设置 / 字体覆盖范围」可执行：
 
 - **生成小米设备 Profile**：只读采集系统、管理器、字体配置、字体目录和运行时字体配置。
-- **分析字体覆盖候选**：生成只读建议。\n- **应用实验性系统字体覆盖**：仅 K100PM / songyuan / HyperOS / Android 17，应用前检查字体格式、Latin/CJK cmap、TTC 面数、Root 管理器和挂载事务。\n- **恢复实验性系统字体覆盖**：撤销本实验后端创建的三个 systemless 覆盖目标。
+- **分析字体覆盖候选**：生成只读建议。
+- **应用实验性系统字体覆盖**：仅 K100PM / songyuan / HyperOS / Android 17，应用前检查字体格式、Latin/CJK cmap、TTC 面数、Root 管理器和挂载事务。
+- **恢复实验性系统字体覆盖**：撤销本实验后端创建的三个 systemless 覆盖目标。
 
 命令行也可执行：
 
