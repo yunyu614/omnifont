@@ -33,6 +33,20 @@ _validate_font_file() {
 CMD="$1"
 shift 2>/dev/null
 
+# Serialize state-changing commands. Repeated taps fail fast instead of racing
+# over current/cjk/latin files or mounting the same transaction concurrently.
+case "$CMD" in
+    apply|rollback|restore|set-level|clear-split|font-del|import-out)
+        . "$MODDIR/core/operation-lock.sh" || exit 1
+        omni_lock_acquire || {
+            echo '{"ok":false,"error":"已有字体应用、回退或恢复任务正在执行，请稍后再试"}'
+            exit 1
+        }
+        export OMNI_LOCK_HELD=1
+        trap 'omni_lock_release' EXIT HUP INT TERM
+        ;;
+esac
+
 case "$CMD" in
 
 # ---------- 状态 ----------
