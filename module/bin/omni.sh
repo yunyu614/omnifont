@@ -92,42 +92,67 @@ force-rollback)
 slots-detail)
     CLASS_T=$(sh "$MODDIR/engine/classifier.sh" tsv 2>/dev/null)
     PLAN_J=$(sh "$MODDIR/engine/planner.sh" 2>/dev/null)
-
-    # name -> 计划源字体（一次 awk 建表，不在循环里重复解析）
-    PLAN_MAP=$(printf '%s' "$PLAN_J" | sed 's/},{/}\n{/g' \
-        | sed -n 's/.*"slot":"\([^"]*\)".*"src":"\([^"]*\)".*/\1\t\2/p')
     GEN="$MODDIR/system/fonts"
 
-    printf '{"ok":true,"slots":['
-    FIRST=1
-    printf '%s\n' "$CLASS_T" | while IFS='	' read -r name part size role risk fam lang; do
-        [ -n "$name" ] || continue
-
-        rep=$(printf '%s\n' "$PLAN_MAP" | awk -F'\t' -v n="$name" '$1==n{print $2; exit}')
-        st="untouched"
-        cur=""
-        if [ -L "$GEN/$name" ]; then
-            tgt=$(readlink -f "$GEN/$name" 2>/dev/null)
-            if [ -n "$tgt" ] && [ -f "$tgt" ]; then st="active"; cur=$(basename "$tgt"); else st="broken"; fi
-        elif [ -n "$rep" ]; then
-            st="pending"
-        fi
-
-        [ $FIRST -eq 1 ] || printf ','
-        printf '{"name":"%s","partition":"%s","role":"%s","risk":"%s","size":%s,"replace":"%s","state":"%s","current":"%s"}' \
-            "$(printf '%s' "$name" | sed 's/"/\\"/g')" \
-            "$(printf '%s' "$part" | sed 's/"/\\"/g')" \
-            "$role" "$risk" "${size:-0}" \
-            "$(printf '%s' "$rep" | sed 's/"/\\"/g')" \
-            "$st" \
-            "$(printf '%s' "$cur" | sed 's/"/\\"/g')"
-        FIRST=0
+    # 一次收集生成结构（name -> 目标），避免循环里 272 次 readlink
+    GEN_MAP=""
+    for f in "$GEN"/*.ttf "$GEN"/*.otf "$GEN"/*.ttc; do
+        [ -L "$f" ] || continue
+        GEN_MAP="$GEN_MAP$(basename "$f")	$(readlink -f "$f" 2>/dev/null)
+"
     done
-    printf ']}\n'
+
+    # 一次 awk 完成全部槽位输出。
+    # 原来每个槽位 fork 一次 awk 查计划表，272 个槽位在真机上要 20 秒。
+    printf '%s\n' "$CLASS_T" | awk -F'\t' -v planjson="$PLAN_J" -v genmap="$GEN_MAP" '
+    BEGIN {
+        n = split(planjson, parts, "},{")
+        for (i = 1; i <= n; i++) {
+            p = parts[i]
+            if (match(p, /"slot":"[^"]*"/)) {
+                s = substr(p, RSTART + 8, RLENGTH - 9)
+                if (match(p, /"src":"[^"]*"/)) {
+                    v = substr(p, RSTART + 7, RLENGTH - 8)
+                    plan[s] = v
+                }
+            }
+        }
+        m = split(genmap, lines, "\n")
+        for (i = 1; i <= m; i++) {
+            if (lines[i] == "") continue
+            split(lines[i], kv, "\t")
+            gen[kv[1]] = kv[2]
+        }
+        first = 1
+        printf "{\"ok\":true,\"slots\":["
+    }
+    {
+        name = $1
+        if (name == "") next
+        size = $3; role = $4; risk = $5
+        rep = (name in plan) ? plan[name] : ""
+        st = "untouched"; cur = ""
+        if (name in gen && gen[name] != "") {
+            st = "active"
+            n2 = split(gen[name], seg, "/")
+            cur = seg[n2]
+        } else if (rep != "") {
+            st = "pending"
+        } else if (name in gen) {
+            st = "broken"
+        }
+        if (size == "") size = 0
+        gsub(/"/, "\\\"", name)
+        gsub(/"/, "\\\"", rep)
+        gsub(/"/, "\\\"", cur)
+        if (!first) printf ","
+        first = 0
+        printf "{\"name\":\"%s\",\"partition\":\"%s\",\"role\":\"%s\",\"risk\":\"%s\",\"size\":%s,\"replace\":\"%s\",\"state\":\"%s\",\"current\":\"%s\"}", name, $2, role, risk, size, rep, st, cur
+    }
+    END { printf "]}\n" }
+    '
     ;;
 
-# ---------- 应用 / 还原 ----------
-# apply <字体> [global|cjk|latin]
 apply)
     N="$1"; MODE="${2:-global}"
     case "$N" in ''|*/*|..*) echo '{"ok":false,"error":"非法字体名"}'; exit 1 ;; esac

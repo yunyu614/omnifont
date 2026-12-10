@@ -1105,10 +1105,23 @@
     try {
       const r = await omni('status');
       S.status = r;
-      S.fonts = r.fonts || (await omni('fonts')).list || [];
+      // status 的 fonts 只是名字数组（无 size），必须用 omni fonts 拿完整对象。
+      // 之前直接取 r.fonts，导致 f.size 是 undefined，界面显示 0kb 且无法应用。
+      let fl = null;
+      try { fl = await omni('fonts'); } catch (e) { fl = null; }
+      if (fl && Array.isArray(fl.list) && fl.list.length) {
+        S.fonts = fl.list;
+      } else if (fl && Array.isArray(fl.list) && !fl.list.length) {
+        S.fonts = [];
+      } else if (Array.isArray(r.fonts) && r.fonts.length && typeof r.fonts[0] === 'object') {
+        S.fonts = r.fonts;
+      } else {
+        // 最后兜底：把名字数组转成对象，size 未知标 -1
+        S.fonts = (r.fonts || []).map((n) => ({ name: String(n), size: -1 }));
+      }
       if (!S.fonts.length) {
         const f = await omni('fonts');
-        if (f.ok) S.fonts = f.list || [];
+        if (f && Array.isArray(f.list)) S.fonts = f.list;
       }
       if (!S.selected || !S.fonts.some((f) => f.name === S.selected)) {
         S.selected = r.current || (S.fonts[0] && S.fonts[0].name) || '';
