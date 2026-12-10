@@ -14,6 +14,14 @@ To explicitly export the discovered XML contents for offline analysis, run:
 sh cli.sh profile-dump
 ```
 
+For a single collection containing both device metadata/font inventory and the explicitly exported XML, use:
+
+```sh
+sh cli.sh profile-bundle
+```
+
+This emits `omnifont.profile-bundle.v1` with nested `profile` (`omnifont.profile-report.v1`) and `configuration_dump` (`omnifont.profile-dump.v1`) objects. It is the preferred collection command for offline diagnosis because the XML references and observed partition inventory travel together. The same 4 MiB per-file and 12 MiB aggregate XML limits apply.
+
 `profile-dump` emits `omnifont.profile-dump.v1` JSON with each source path, SHA-256, status and XML text. It is opt-in and read-only. Each XML is capped at 4 MiB and the combined included content at 12 MiB; oversized or unreadable sources are listed with a status and `xml: null`. These hard ceilings cannot be raised by environment variables. The output can contain system font configuration contents, so review it before sharing.
 
 The command prints one JSON object with schema `omnifont.profile-report.v1`. It includes:
