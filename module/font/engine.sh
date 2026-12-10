@@ -20,7 +20,9 @@ MODDIR=${MODDIR:-$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)}
 F="$2"
 [ -f "$F" ] || { echo '{"ok":false,"error":"文件不存在"}'; exit 1; }
 
-_size() { stat -c %s "$F" 2>/dev/null || echo 0; }
+# -L 跟随软链：/system/fonts 下的槽位普遍是软链，
+# 直接 stat 拿到的是链接本身大小（33 字节），不是字体文件大小
+_size() { stat -Lc %s "$F" 2>/dev/null || echo 0; }
 
 _fmt() {
     V=$(sfnt_ver "$F" 2>/dev/null)
