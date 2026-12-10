@@ -20,6 +20,7 @@ ofv4_profile_inventory() {
     OFV4_FONT_DIRS=""
     OFV4_FONT_LINKS=""
     OFV4_MOUNTINFO=""
+    OFV4_MOUNTINFO_STATUS=unavailable
     OFV4_METAMODULE=none
     OFV4_BUILD_DEVICE=$(getprop ro.product.device 2>/dev/null)
     OFV4_BUILD_MANUFACTURER=$(getprop ro.product.manufacturer 2>/dev/null)
@@ -60,5 +61,5 @@ ofv4_profile_inventory() {
         OFV4_MOUNTINFO=$(grep -E ' /(system|system_ext|product|vendor|odm)(/| )| /data/system/theme(/| )' /proc/self/mountinfo 2>/dev/null | tr '\n' ';')
     fi
     export OFV4_FONT_CONFIGS OFV4_FONT_CONFIG_HASHES OFV4_FONT_DIRS OFV4_FONT_LINKS
-    export OFV4_METAMODULE OFV4_MOUNTINFO OFV4_BUILD_DEVICE OFV4_BUILD_MANUFACTURER OFV4_BUILD_INCREMENTAL
+    export OFV4_METAMODULE OFV4_MOUNTINFO OFV4_MOUNTINFO_STATUS OFV4_BUILD_DEVICE OFV4_BUILD_MANUFACTURER OFV4_BUILD_INCREMENTAL
 }
