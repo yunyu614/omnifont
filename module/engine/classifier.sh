@@ -28,7 +28,7 @@ TSV_REQ=0
 [ "$1" = "tsv" ] && TSV_REQ=1
 CCACHE="$MODDIR/config/class-cache.tsv"
 CKEYFILE="$MODDIR/config/class-cache.key"
-sh "$MODDIR/engine/scanner.sh" >/dev/null 2>&1
+SLOT_PATHS=$(sh "$MODDIR/engine/scanner.sh" tsv 2>/dev/null)
 CKEY="$(cat "$MODDIR/config/scan-cache.key" 2>/dev/null)|$(cat "$MODDIR/config/current" "$MODDIR/config/cjk" "$MODDIR/config/latin" 2>/dev/null | md5sum 2>/dev/null | cut -d' ' -f1)"
 
 if [ "$TSV_REQ" = "1" ] && [ -f "$CCACHE" ] && [ -f "$CKEYFILE" ] && \
@@ -38,13 +38,8 @@ if [ "$TSV_REQ" = "1" ] && [ -f "$CCACHE" ] && [ -f "$CKEYFILE" ] && \
 fi
 
 # 0) name → 真实路径（兜底分类用）
-SLOT_PATHS=$(sh "$MODDIR/engine/scanner.sh" tsv 2>/dev/null)
-
-# 1) 槽位原始信息：name <TAB> partition <TAB> size
-sh "$MODDIR/engine/scanner.sh" 2>/dev/null \
-    | sed 's/},{/}\n{/g' \
-    | sed -n 's/.*"name":"\([^"]*\)".*"partition":"\([^"]*\)".*"size":\([0-9]*\).*/\1\t\2\t\3/p' \
-    > "$TMPD/.slots"
+# 1) 槽位原始信息直接由本轮 TSV 扫描结果生成，避免再次扫描和 JSON 正则解析。
+printf '%s\n' "$SLOT_PATHS" | awk -F '\t' 'NF >= 4 { print $1 "\t" $3 "\t" $4 }' > "$TMPD/.slots"
 
 # 2) XML 引用关系：file <TAB> family <TAB> lang
 sh "$MODDIR/engine/xml-parser.sh" 2>/dev/null > "$TMPD/.xml"
