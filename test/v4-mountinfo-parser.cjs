@@ -8,6 +8,7 @@ const fixture = [
   '22 20 8:4 /path\\040with\\040space /product/fonts rw,relatime master:1 - ext4 /dev/block/dm-4 rw',
   '23 20 0:55 / /vendor rw,relatime - overlay overlay rw',
   '24 20 8:5 / /data/system/theme/fonts rw,nosuid - ext4 /dev/block/dm-5 rw',
+  '25 20 8:6 /alternate /system/fonts rw - ext4 /dev/block/dm-6 rw',
   'malformed line'
 ].join('\n');
 const result = parser.parse(fixture);
@@ -17,11 +18,13 @@ assert.equal(result.namespaceScope, 'current-process-mount-namespace');
 const namespaced = parser.parse(fixture, { namespaceId: 'mnt:[12345]' });
 assert.equal(namespaced.mountNamespace, 'mnt:[12345]');
 assert.equal(result.snapshotScope, 'filtered-target-relevant-mountpoints');
-assert.equal(result.mountCount, 6);
+assert.equal(result.mountCount, 7);
 const systemFonts = result.targetObservations.find(x => x.target === '/system/fonts');
 assert.equal(systemFonts.status, 'exact-mountpoint-observed');
 assert.equal(systemFonts.coveringMountpoint, '/system/fonts');
-assert.deepEqual(systemFonts.candidateMountIds, [21]);
+assert.deepEqual(systemFonts.candidateMountIds, [21, 25]);
+assert.equal(systemFonts.stackedOrAmbiguous, true);
+assert.equal(systemFonts.selection, 'ambiguous-stacked-mounts');
 const productFonts = result.targetObservations.find(x => x.target === '/product/fonts');
 assert.equal(productFonts.status, 'exact-mountpoint-observed');
 assert.equal(productFonts.candidateMountIds[0], 22);
