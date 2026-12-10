@@ -47,8 +47,11 @@ sh "$MODDIR/engine/boot-guard.sh" start 2>/dev/null
 # （HyperOS 的 /system/fonts/MiSansVF.ttf -> /product/fonts/...）。
 if [ -f "$MODDIR/config/manual" ]; then
     echo "[$(date '+%m-%d %H:%M')] manual mode: skip mount-engine" >> "$MODDIR/omnifont.log" 2>/dev/null
+    ofv4_probe_record post-fs-data-manual-mode-skip
     exit 0
 fi
 sh "$MODDIR/engine/mount-engine.sh" 2>/dev/null
+PROBE_PHASE=$(sed -n 's/^phase=//p' "$MODDIR/config/boot-state" 2>/dev/null | head -1)
+ofv4_probe_record "mount-engine-returned-phase-${PROBE_PHASE:-no-state}"
 
 exit 0
