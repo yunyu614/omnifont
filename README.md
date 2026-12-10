@@ -12,7 +12,7 @@
 
 1. **单一挂载来源**：扫描 → 分类 → 计划 → 挂载，四个环节解耦，WebUI 和开机脚本调同一套引擎。
 2. **不假设管理器生命周期**：Magisk / KernelSU / KernelSU-Next / SukiSU / APatch 各有 adapter，不共用未验证的假设。
-3. **不假设 ROM 字体链**：由 ROM adapter 选择经过验证的路径；HyperOS 新版系统优先验证 `/system/fonts` 实际字体槽位，不能把主题预览链当作系统字体已生效。
+3. **不假设 ROM 字体链**：由 ROM adapter 选择经过验证的路径；HyperOS / MIUI 走主题字体链：只把主题目标文件、PostScript 名称与 `theme_webview` 链校验通过标记为“主题字体链已验证”，不宣称已验证 SystemUI 的实际绘制结果；其它 ROM 则核对系统分区映射内容。
 4. **启动安全优先**：任何字体操作失败都不影响开机；连续失败自动回滚。
 5. **不知道就不动**：未识别的管理器/ROM 走 Generic adapter，只做已验证的最小操作。
 
