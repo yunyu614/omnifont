@@ -16,14 +16,14 @@ ofv4_detect_manager() {
     }
 
     # Explicit runtime variables are stronger than path heuristics.
-    if [ "${KSU:-}" = true ]; then
-        OFV4_MANAGER=kernelsu
-        OFV4_MANAGER_CONFIDENCE=high
-        _ofv4_add_evidence "env:KSU=true"
-    elif [ -n "${APATCH:-}" ] || [ -n "${APATCH_VER:-}" ]; then
+    if [ "${APATCH:-}" = true ] || [ -n "${APATCH_VER:-}" ]; then
         OFV4_MANAGER=apatch
         OFV4_MANAGER_CONFIDENCE=high
         _ofv4_add_evidence "env:APATCH"
+    elif [ "${KSU:-}" = true ]; then
+        OFV4_MANAGER=kernelsu
+        OFV4_MANAGER_CONFIDENCE=high
+        _ofv4_add_evidence "env:KSU=true"
     elif [ -n "${MAGISK_VER:-}" ] || [ -n "${MAGISK_VER_CODE:-}" ]; then
         OFV4_MANAGER=magisk
         OFV4_MANAGER_CONFIDENCE=high
