@@ -158,12 +158,12 @@ ofx_plan() {
   ofx_detect
   if [ "$OFX_ROM" != hyperos ] && [ "$OFX_ROM" != miui ]; then
     printf '{"schema":"omnifont.xiaomi-plan.v1","ok":false,"writable":false,"code":"UNSUPPORTED_OR_UNKNOWN_XIAOMI_ROM","message":"仅支持已识别的 MIUI / HyperOS；当前环境只允许只读诊断。","targets":[]}'
-    return 2
+    return 0
   fi
   ofx_runtime_dump
   if [ "$OFX_RUNTIME_STATUS" != observed ]; then
     printf '{"schema":"omnifont.xiaomi-plan.v1","ok":false,"writable":false,"code":"RUNTIME_CONFIG_UNAVAILABLE","message":"无法取得完整 FontManagerService 运行时配置，拒绝生成写入计划。","targets":[]}'
-    return 2
+    return 0
   fi
   # This planner is intentionally advisory until target paths, face indexes,
   # cmap/weight compatibility, provider mount timing and rollback are verified.
