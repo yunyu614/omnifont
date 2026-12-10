@@ -15,14 +15,14 @@ ofv4_probe_record post-fs-data-entry
 # Explicit opt-in creates a private state directory and enables event capture.
 ofv4_probe_enable >/dev/null
 [ -f "$OFV4_PROBE_ENABLED_FILE" ]
-ofv4_probe_record 'test-event'
+ofv4_probe_record 'test-"quoted"\\path'
 [ -s "$OFV4_PROBE_LOG" ]
 node - "$OFV4_PROBE_LOG" <<'NODE'
 const fs=require('node:fs');
 const lines=fs.readFileSync(process.argv[2],'utf8').trim().split('\n');
 if(lines.length!==1) throw Error('expected exactly one event');
 const d=JSON.parse(lines[0]);
-if(d.schema!=='omnifont.boot-probe.v1'||d.event!=='test-event') throw Error('schema/event');
+if(d.schema!=='omnifont.boot-probe.v1'||d.event!=='test-"quoted"\\path') throw Error('schema/event');
 for(const k of ['epoch','uptime_seconds','boot_id','mount_namespace','manager_hint','font_mountpoints']) {
   if(!(k in d)) throw Error('missing '+k);
 }
