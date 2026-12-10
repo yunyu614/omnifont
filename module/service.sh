@@ -18,6 +18,7 @@ export MODDIR
         sh "$MODDIR/engine/boot-guard.sh" commit 2>/dev/null
         PROBE_PHASE=$(sed -n 's/^phase=//p' "$MODDIR/config/boot-state" 2>/dev/null | head -1)
         sh "$MODDIR/core/v4/boot-probe.sh" record "service-commit-phase-${PROBE_PHASE:-no-state}"
+        sh "$MODDIR/core/v4/boot-probe.sh" font-snapshot service-commit
     fi
 ) &
 
