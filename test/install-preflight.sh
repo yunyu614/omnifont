@@ -40,8 +40,12 @@ done
 printf 'id=omnifont\nname=OmniFont\nversion=test\nversionCode=1\n' > "$TMP/module.prop"
 MODDIR="$TMP" sh "$TMP/customize.sh"
 [ -f "$TMP/config/installed_at" ] || { echo "valid package setup did not complete"; exit 1; }
-rm -f "$TMP/mount/backend/theme_copy.sh"
-if MODDIR="$TMP" sh "$TMP/customize.sh" >/dev/null 2>&1; then
-    echo "incomplete package was accepted"; exit 1
-fi
-printf 'OmniFont install preflight: pass\n'
+# Every runtime-critical dependency must independently trip the gate.
+for rel in $files; do
+    rm -f "$TMP/$rel"
+    if MODDIR="$TMP" sh "$TMP/customize.sh" >/dev/null 2>&1; then
+        echo "incomplete package was accepted after removing $rel"; exit 1
+    fi
+    printf '# restored fixture\n' > "$TMP/$rel"
+done
+printf 'OmniFont install preflight: pass (%s required files)\n' "$(printf '%s\n' "$files" | awk 'NF {n++} END {print n}')"
