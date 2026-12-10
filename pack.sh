@@ -33,7 +33,7 @@ mkdir -p module/system/fonts && touch module/system/fonts/.gitkeep
 
 # 打包（排除占位与临时）
 ( cd module && zip -r -q "../$OUT" . \
-    -x ".gitkeep" -x "*/.gitkeep" -x "*.log" -x "*.log.old" -x "__MACOSX/*" )
+    -x "*.log" -x "*.log.old" -x "__MACOSX/*" )
 
 # 校验
 unzip -l "$OUT" | tail -3
