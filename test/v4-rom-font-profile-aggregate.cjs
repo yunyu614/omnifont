@@ -25,8 +25,45 @@ const reportStyleInventory = [
  {path:'/system/fonts/Report.ttf',basename:'Report.ttf',exists:true,is_symlink:true,size_bytes:789}
 ];
 const reportStyle = agg.inspectFontFile('Report.ttf',reportStyleInventory);
-assert.equal(reportStyle.status,'symlink');
+assert.equal(reportStyle.status,'symlink-target-present');
 assert.equal(reportStyle.candidates[0].size,789);
 assert.equal(reportStyle.candidates[0].symlink,true);
+
+const missing = agg.inspectFontFile('Gone.ttf', [
+ {path:'/system/fonts/Gone.ttf',exists:false,is_symlink:false}
+]);
+assert.equal(missing.status,'missing');
+assert.equal(missing.candidates[0].exists,false);
+const dangling = agg.inspectFontFile('Broken.ttf', [
+ {path:'/product/fonts/Broken.ttf',exists:false,is_symlink:true,size_bytes:0}
+]);
+assert.equal(dangling.status,'dangling-symlink');
+assert.equal(dangling.candidates[0].symlink,true);
+const unverified = agg.inspectFontFile('Unknown.ttf', [
+ {path:'/system/fonts/Unknown.ttf',is_symlink:false}
+]);
+assert.equal(unverified.status,'existence-unverified');
+assert.equal(unverified.candidates[0].existenceKnown,false);
+const audit = agg.aggregate([
+ {path:'/system/etc/fonts.xml',xml:'<familyset><family name="one"><font>Roboto-Regular.ttf</font><font>Gone.ttf</font><font>Broken.ttf</font><font>Unseen.ttf</font></family></familyset>'},
+ {path:'/product/etc/fonts.xml',xml:'<familyset><family name="two"><font>Roboto-Regular.ttf</font></family></familyset>'}
+], [
+ {path:'/system/fonts/Roboto-Regular.ttf',exists:true,is_symlink:false,size_bytes:10},
+ {path:'/product/fonts/Roboto-Regular.ttf',exists:true,is_symlink:true,size_bytes:10},
+ {path:'/system/fonts/Gone.ttf',exists:false,is_symlink:false,size_bytes:0},
+ {path:'/product/fonts/Broken.ttf',exists:false,is_symlink:true,size_bytes:0}
+]);
+const byName = Object.fromEntries(audit.fontReferenceAudit.map(x=>[x.file,x]));
+assert.equal(byName['Roboto-Regular.ttf'].status,'multiple-candidates');
+assert.equal(byName['Roboto-Regular.ttf'].candidatePaths.length,2);
+assert.equal(byName['Roboto-Regular.ttf'].referenceCount,2);
+assert.equal(byName['Gone.ttf'].status,'missing');
+assert.equal(byName['Broken.ttf'].status,'dangling-symlink');
+assert.equal(byName['Unseen.ttf'].status,'not-in-inventory');
+assert.equal(audit.summary.fontReferenceStatusCounts['multiple-candidates'],1);
+assert.equal(audit.summary.fontReferenceStatusCounts.missing,1);
+assert.equal(audit.summary.fontReferenceStatusCounts['dangling-symlink'],1);
+assert.equal(audit.summary.fontReferenceStatusCounts['not-in-inventory'],1);
+
 assert.throws(()=>agg.aggregate([]),e=>e.code==='PROFILE_SOURCES');
 console.log('v4 ROM font profile aggregation tests: PASS');
