@@ -359,7 +359,7 @@
         </div>
       </div>
       <div class="card">
-        ${shown.length ? `<ul class="list">${rows}</ul>` : '<div class="empty"><p>没有匹配的槽位</p></div>'}
+        ${shown.length ? `<ul class="list">${rows}</ul>` : (S.slotsLoading ? '<div class="empty"><p>正在加载槽位明细…</p></div>' : '<div class="empty"><p>没有匹配的槽位</p></div>')}
       </div>
     </div>`;
   }
@@ -1179,7 +1179,7 @@
         S.selected = st.current || (S.fonts[0] && S.fonts[0].name) || '';
       }
       render();
-      if (S.tab === 'slots') loadSlots();
+      if (S.tab === 'slots') loadSlots(true);
     } catch (e) {
       S.status = { ok: false, error: String(e.message || e) };
       render();
