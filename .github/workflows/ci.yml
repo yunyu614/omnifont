@@ -30,6 +30,9 @@ jobs:
           sh -n module/core/v4/diagnose.sh
           sh -n test/v4-detect.sh
           sh test/v4-detect.sh
+          sh -n module/core/v4/manager-capabilities.sh
+          sh -n test/v4-manager-capabilities.sh
+          sh test/v4-manager-capabilities.sh
       - name: Check v4 profile report inventory
         run: |
           sh -n module/core/v4/profile-inspect.sh
