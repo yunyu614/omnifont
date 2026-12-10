@@ -35,6 +35,16 @@ assert.equal(customizationResult.reports[0].rootKind, 'fonts-modification');
 assert.equal(customizationResult.reports[0].families[0].customizationType, 'new-named-family');
 assert.equal(customizationResult.reports[0].families[0].fonts[0].inventory.status, 'present');
 assert.equal(customizationResult.reports[0].warnings.includes('CUSTOMIZATION_SOURCE_ROOT_MISMATCH_OR_UNSUPPORTED'), false);
+const mergeCandidate = agg.aggregate([
+  { path: '/system/etc/fonts.xml', xml: '<familyset><family name="sans-serif"><font>BaseSans.ttf</font></family><family name="serif"><font>BaseSerif.ttf</font></family></familyset>' },
+  { path: '/product/etc/fonts_customization.xml', xml: '<fonts-modification version="1"><family customizationType="new-named-family" name="sans-serif"><font>OEMSans.ttf</font></family><family customizationType="new-named-family" name="custom-family"><font>Custom.ttf</font></family><family customizationType="new-locale-family" lang="ja" operation="prepend"><font fallbackFor="sans-serif">Japanese.ttf</font></family><alias name="oem-sans" to="sans-serif"/></fonts-modification>' }
+], []);
+assert.equal(mergeCandidate.customizationMergePlan.status, 'candidate-only');
+assert.deepEqual(mergeCandidate.customizationMergePlan.baseFamiliesPotentiallyOverridden.map(x => x.family.name), ['sans-serif']);
+assert.deepEqual(mergeCandidate.customizationMergePlan.oemNamedFamiliesPotentiallyAdded.map(x => x.family.name), ['custom-family']);
+assert.equal(mergeCandidate.customizationMergePlan.localeFallbackOperations.length, 1);
+assert.equal(mergeCandidate.customizationMergePlan.oemAliases.length, 1);
+assert.equal(mergeCandidate.customizationMergePlan.mergeApplied, false);
 
 const missing = agg.inspectFontFile('Gone.ttf', [
  {path:'/system/fonts/Gone.ttf',exists:false,is_symlink:false}
