@@ -55,4 +55,19 @@ assert.throws(() => bundleApi.analyzeBundle({}), e => e.code === 'PROFILE_BUNDLE
 const noXml = structuredClone(bundle);
 noXml.configuration_dump.sources = [{path:'/system/etc/fonts.xml',status:'too-large',xml:null}];
 assert.throws(() => bundleApi.analyzeBundle(noXml), e => e.code === 'PROFILE_BUNDLE_NO_XML');
+const customBundle = structuredClone(bundle);
+const customXml = '<fonts-modification version="1"><family customizationType="new-named-family" name="vendor-sans"><font>VendorSans.ttf</font></family><alias name="vendor" to="vendor-sans"/></fonts-modification>';
+customBundle.configuration_dump.sources.push({
+  path: '/product/etc/fonts_customization.xml', status: 'included',
+  size_bytes: Buffer.byteLength(customXml), sha256: 'c'.repeat(64), xml: customXml
+});
+customBundle.profile.font_inventory.push({
+  path: '/product/fonts/VendorSans.ttf', exists: true, is_symlink: false, size_bytes: 64
+});
+const customResult = bundleApi.analyzeBundle(customBundle);
+const customReport = customResult.analysis.reports.find(x => x.rootKind === 'fonts-modification');
+assert.ok(customReport);
+assert.equal(customReport.families[0].customizationType, 'new-named-family');
+assert.equal(customReport.families[0].fonts[0].inventory.status, 'present');
+assert.equal(customReport.warnings.includes('CUSTOMIZATION_SOURCE_ROOT_MISMATCH_OR_UNSUPPORTED'), false);
 console.log('v4 profile bundle adapter tests: PASS');
