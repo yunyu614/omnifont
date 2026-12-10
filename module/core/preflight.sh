@@ -67,20 +67,11 @@ if [ "${OMNI_PREFLIGHT_SKIP_MANAGER:-0}" != "1" ]; then
             case "$OFV4_MANAGER:$manager" in
                 magisk:Magisk) ;;
                 kernelsu:KernelSU|kernelsu:KernelSU-Next|kernelsu:SukiSU|apatch:APatch)
-                    if [ "$OFV4_PROVIDER_VALIDATION" = metadata-confirmed ] &&
-                       [ "$OFV4_PROVIDER_DISABLED" = false ] &&
-                       [ "$OFV4_PROVIDER_SKIP_MOUNT" = false ] &&
-                       [ "$OFV4_PROVIDER_REMOVE_PENDING" = false ]; then
-                        :
-                    else
-                        [ -f "$CONFDIR/standalone-enabled" ] ||
-                            _fail MOUNT_PROVIDER_UNAVAILABLE "未检测到有效 metamodule；如需独立挂载，请先显式启用并通过能力检测"
-                        standalone=$(sh "$MODDIR/mount/backend/standalone_bind.sh" detect 2>/dev/null)
-                        case "$standalone" in
-                            *'"available":true'*) ;;
-                            *) _fail MOUNT_PROVIDER_UNAVAILABLE "metamodule 不可用，独立挂载能力检测也未通过" ;;
-                        esac
-                    fi
+                    [ "$OFV4_PROVIDER_VALIDATION" = metadata-confirmed ] &&
+                    [ "$OFV4_PROVIDER_DISABLED" = false ] &&
+                    [ "$OFV4_PROVIDER_SKIP_MOUNT" = false ] &&
+                    [ "$OFV4_PROVIDER_REMOVE_PENDING" = false ] ||
+                        _fail MOUNT_PROVIDER_UNAVAILABLE "未检测到有效启用的 metamodule；当前独立 bind 仅支持探测，不支持全局字体替换，拒绝假成功"
                     ;;
                 *) _fail MANAGER_DETECTION_CONFLICT "两套管理器检测结果不一致，拒绝执行挂载" ;;
             esac
