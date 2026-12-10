@@ -119,6 +119,8 @@
       targetPaths: TARGETS.slice(),
       mountCount: mounts.length,
       mounts,
+      mountNamespace: typeof options.namespaceId === 'string' ? options.namespaceId.slice(0, 128) : 'unknown',
+      targetObservations: observeTargets(mounts),
       malformedRecordCount: errors.length,
       errors,
       interpretation: {
