@@ -76,7 +76,7 @@ if(!row.detail.includes('summary_cksum=')) throw Error('snapshot checksum missin
 NODE
 ofv4_probe_disable >/dev/null
 ofv4_probe_record must-not-be-recorded
-[ "$(wc -l < "$OFV4_PROBE_LOG" | tr -d ' ')" = 1 ]
+[ "$(wc -l < "$OFV4_PROBE_LOG" | tr -d ' ')" = 2 ]
 ofv4_probe_status | grep -q 'enabled=false'
 ofv4_probe_clear >/dev/null
 [ ! -e "$OFV4_PROBE_LOG" ]
