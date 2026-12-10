@@ -66,6 +66,7 @@ jobs:
         run: |
           sh -n module/core/xiaomi/profile.sh
           sh -n module/core/xiaomi/plan.sh
+          sh -n module/core/xiaomi/apply.sh
           sh -n test/xiaomi-edition.sh
           sh test/xiaomi-edition.sh
           sh -n module/engine/detector.sh
