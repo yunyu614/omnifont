@@ -55,3 +55,35 @@ if (data.sources[0].status !== 'too-large' || data.sources[0].xml !== null) thro
 if (data.included_bytes !== 0) throw Error('oversized file accounting');
 console.log('v4 profile dump per-file cap: PASS');
 NODE
+
+OFV4_FONT_CONFIGS="$fixture/fonts.xml"
+OFV4_FONT_CONFIG_HASHES="$fixture/fonts.xml=testhash"
+OFV4_FONT_DIRS=''
+OFV4_BUILD_MANUFACTURER='Test'
+OFV4_BUILD_DEVICE='fixture'
+OFV4_BUILD_INCREMENTAL='fixture-build'
+OFV4_ANDROID_RELEASE='17'
+OFV4_ANDROID_SDK='36'
+OFV4_MANAGER='test-manager'
+OFV4_MANAGER_CONFIDENCE='high'
+OFV4_MOUNT_PROVIDER='unknown'
+OFV4_HAS_SYSTEM_OVERLAY='unknown'
+OFV4_METAMODULE='none'
+OFV4_ROM='test-rom'
+OFV4_ROM_VERSION='test'
+OFV4_ROM_CONFIDENCE='low'
+OFV4_ROM_CONFLICT='false'
+OFV4_ROM_EVIDENCE='fixture'
+OFV4_FINGERPRINT='fixture/fingerprint'
+OFV4_PROFILE_DUMP_MAX_FILE_BYTES=4194304
+OFV4_PROFILE_DUMP_MAX_TOTAL_BYTES=12582912
+ofv4_profile_bundle_json > "$tmp"
+node - "$tmp" "$fixture/fonts.xml" <<'NODE'
+const fs = require('node:fs');
+const data = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+if (data.schema !== 'omnifont.profile-bundle.v1' || data.read_only !== true) throw Error('bundle schema');
+if (data.profile.schema !== 'omnifont.profile-report.v1') throw Error('embedded profile report');
+if (data.configuration_dump.schema !== 'omnifont.profile-dump.v1') throw Error('embedded config dump');
+if (data.configuration_dump.sources[0].xml !== fs.readFileSync(process.argv[3], 'utf8')) throw Error('bundle XML');
+console.log('v4 profile bundle integration: PASS');
+NODE
