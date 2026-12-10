@@ -44,6 +44,18 @@ assert.equal(result.runtimeFontObservation.fontEntries[0].inventoryEvidence.stat
 assert.equal(result.runtimeFontObservation.fontEntries[1].ttcIndex, 2);
 assert.equal(result.runtimeFontObservation.fontEntries[1].family.locale, 'zh-Hans');
 assert.equal(result.runtimeFontObservation.processTypefaceSelection, 'not-established');
+assert.equal(result.fontLoadingSummary.schema, 'omnifont.font-loading-assessment.v1');
+assert.equal(result.fontLoadingSummary.stages.configurationParsing, 'parsed-references-observed');
+assert.equal(result.fontLoadingSummary.stages.appTypefaceSelection, 'not-established');
+assert.equal(result.fontLoadingSummary.stages.glyphRendering, 'not-established');
+const loadingByFile = Object.fromEntries(result.fontLoadingAssessment.map(x => [x.file, x]));
+assert.equal(loadingByFile['Roboto-Regular.ttf'].configStatus, 'referenced-by-parsed-config');
+assert.equal(loadingByFile['Roboto-Regular.ttf'].inventoryStatus, 'multiple-present-candidates');
+assert.equal(loadingByFile['Roboto-Regular.ttf'].runtimeStatus, 'runtime-path-observed');
+assert.equal(loadingByFile['Roboto-Regular.ttf'].runtimeMatches[0].originalFile, '/system/fonts/Roboto-Regular.ttf');
+assert.equal(loadingByFile['Broken.ttf'].inventoryStatus, 'dangling-symlink');
+assert.equal(loadingByFile['Broken.ttf'].runtimeStatus, 'not-observed-in-runtime-config');
+
 assert.equal(result.runtimeFontObservation.fontEntries[0].mountEvidence.path.status, 'no-visible-covering-mount');
 assert.equal(result.runtimeFontObservation.fontEntries[1].mountEvidence.path.status, 'candidate-only');
 assert.equal(result.runtimeFontObservation.fontEntries[1].mountEvidence.path.coveringMountpoint, '/system/fonts');
@@ -59,6 +71,17 @@ oversized.profile.mountinfo = 'x'.repeat(2 * 1024 * 1024 + 1);
 const rejectedMountinfo = bundleApi.analyzeBundle(oversized);
 assert.equal(rejectedMountinfo.mountObservation.status, 'rejected');
 assert.equal(rejectedMountinfo.mountObservation.errorCode, 'MOUNTINFO_TOO_LARGE');
+const unavailableRuntime = structuredClone(bundle);
+unavailableRuntime.configuration_dump.runtime_font_config = { status: 'permission-denied', text: null, truncated: false };
+const unavailableResult = bundleApi.analyzeBundle(unavailableRuntime);
+assert.equal(unavailableResult.fontLoadingSummary.stages.runtimeFontManager, 'unavailable');
+assert.equal(unavailableResult.fontLoadingAssessment[0].runtimeStatus, 'runtime-evidence-unavailable');
+const truncatedRuntime = structuredClone(bundle);
+truncatedRuntime.configuration_dump.runtime_font_config.truncated = true;
+truncatedRuntime.configuration_dump.runtime_font_config.text = 'Named Family (other)\\n  Font\\n    style = FontStyle {weight=400, slant=0}, path = /system/fonts/Other.ttf';
+const truncatedResult = bundleApi.analyzeBundle(truncatedRuntime);
+assert.equal(truncatedResult.fontLoadingAssessment.find(x => x.file === 'Broken.ttf').runtimeStatus, 'runtime-not-found-in-truncated-dump');
+
 const audit = Object.fromEntries(result.analysis.fontReferenceAudit.map(x => [x.file, x]));
 assert.equal(audit['Roboto-Regular.ttf'].status, 'present-in-multiple-source-roots');
 assert.equal(audit['Broken.ttf'].status, 'dangling-symlink');
