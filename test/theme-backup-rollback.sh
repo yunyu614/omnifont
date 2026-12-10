@@ -1,5 +1,5 @@
 #!/system/bin/sh
-set -eux
+set -eu
 ROOT=$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)
 SRC="$ROOT/module/mount/backend/theme_copy.sh"
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/omnifont-theme-backup.XXXXXX")
