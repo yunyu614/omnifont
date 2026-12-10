@@ -67,6 +67,11 @@ jobs:
           sh -n module/core/operation-lock.sh
           sh -n test/operation-lock.sh
           sh test/operation-lock.sh
+      - name: Check font scanner partition and cache behavior
+        run: |
+          sh -n module/engine/scanner.sh
+          sh -n test/scanner-cache.sh
+          sh test/scanner-cache.sh
       - name: Check interrupted-update recovery
         run: sh test/update-recovery.sh
       - name: Check multi-partition mount transaction
