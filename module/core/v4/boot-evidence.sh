@@ -64,6 +64,6 @@ ofv4_boot_evidence_json() {
     printf ',"mount_namespace":'; _ofv4_json_string "$namespace"
     printf ',"mountinfo_status":'; _ofv4_json_string "${OFV4_MOUNTINFO_STATUS:-unavailable}"
     printf ',"metamodule_marker":'; _ofv4_json_string "${OFV4_METAMODULE:-none}"
-    printf ',"limitations":["This is a point-in-time snapshot, not a per-stage execution trace.","Property-derived phase is an estimate and does not prove a lifecycle hook ran.","Mount namespace and mountinfo describe only this collector process.","No manager scripts, metamodule hooks, services, or font operations are executed."]}'
+    printf ',"limitations":["This is a point-in-time snapshot, not a per-stage execution trace.","Property-derived phase is an estimate and does not prove a lifecycle hook ran.","Mount namespace and mountinfo describe only this collector process.","No manager scripts, metamodule hooks, services, or font operations are executed."]'
     printf '}\n'
 }
