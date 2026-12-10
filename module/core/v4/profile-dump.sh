@@ -88,7 +88,7 @@ ofv4_runtime_font_config_json() {
     else
         printf 'null'
     fi
-    printf '}\\n'
+    printf '}'
 }
 
 ofv4_profile_dump_json() {
