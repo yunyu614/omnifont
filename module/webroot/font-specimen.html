@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f6fa">
+<title>OmniFont 字体样本测试</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6fa;--card:#fff;--ink:#202633;--muted:#687386;--line:#e5e9f0;--accent:#526ee8}
+@media(prefers-color-scheme:dark){:root{--bg:#10131a;--card:#191e28;--ink:#edf1f8;--muted:#a4afc1;--line:#303847;--accent:#91a4ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,sans-serif}
+main{max-width:850px;margin:auto;padding:22px 16px 48px}.head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:22px;margin:0}.sub,.hint{color:var(--muted);font-size:13px}.notice{margin:16px 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.controls,.specimen{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px;margin:12px 0}
+label{display:block;color:var(--muted);font-size:13px;margin-bottom:6px}select,button{font:inherit;border-radius:9px;padding:9px 12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button.primary{background:var(--accent);color:white;border-color:var(--accent)}.weights{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.weights label{border:1px solid var(--line);padding:6px 9px;border-radius:8px;margin:0;color:var(--ink)}
+.sample{font-size:21px;line-height:1.65;overflow-wrap:anywhere}.meta{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:12px;margin-bottom:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.row{border-top:1px solid var(--line);padding:10px 0}.row:first-child{border:0}.row strong{font-size:12px;color:var(--muted);display:block}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+#result{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 ui-monospace,monospace;color:var(--muted)}
+</style>
+</head>
+<body><main>
+<div class="head"><div><h1>OmniFont 字体样本测试</h1><div class="sub">系统字体 CSS / WebView 可视化检查</div></div><button class="primary" id="export">导出测试记录 JSON</button></div>
+<div class="notice"><strong>测试边界：</strong>本页只能观察当前浏览器或 WebView 的 CSS 字体表现，不代表 Android 原生 Typeface，也不能证明其他应用已使用目标字体。请结合系统配置报告和原生测试应用分别判断。</div>
+<section class="controls">
+<label for="family">字体族</label><select id="family">
+<option>sans-serif</option><option>serif</option><option>monospace</option><option>sans-serif-condensed</option><option>sans-serif-light</option><option>sans-serif-medium</option>
+</select>
+<div class="weights" id="weights"></div>
+<p class="hint">勾选字重后，下方按字重展示样本。实际字体回退由当前系统与 WebView 决定。</p>
+</section>
+<div id="specimens" class="grid"></div>
+<section class="specimen"><strong>CSS 字体可用性检查</strong><p class="hint">document.fonts.check 只表示字体请求检查结果，不等同于字形来源或渲染正确性。</p><pre id="result">正在检查…</pre></section>
+<div class="hint">建议：分别在系统字体替换前、替换后运行并保存 JSON；两份记录可用于对照 WebView 环境变化，但不能替代原生应用验证。</div>
+</main>
+<script src="v4/font-specimen-evidence.js"></script>
+<script>
+(function(){
+'use strict';
+const api=window.OmniFontFontSpecimenEvidence;
+const family=document.getElementById('family'), weights=document.getElementById('weights'), specimens=document.getElementById('specimens'), result=document.getElementById('result');
+const labels={300:'300 细体',400:'400 常规',500:'500 中等',700:'700 粗体',900:'900 特粗'};
+api.weights.forEach(w=>{const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.value=w;c.checked=true;c.addEventListener('change',render);l.append(c,document.createTextNode(' '+labels[w]));weights.append(l);});
+function selected(){return Array.from(weights.querySelectorAll('input:checked')).map(x=>Number(x.value));}
+function render(){
+ const fam=family.value, ws=selected(); specimens.replaceChildren();
+ ws.forEach(w=>{const card=document.createElement('section');card.className='specimen';const title=document.createElement('div');title.className='meta';title.textContent='font-weight: '+w;card.append(title);
+ Object.entries(api.samples).forEach(([key,value])=>{const row=document.createElement('div');row.className='row';const name=document.createElement('strong');name.textContent=({chinese:'中文',english:'English',numbers:'数字',symbols:'符号'})[key];const sample=document.createElement('div');sample.className='sample';sample.style.fontFamily=fam+', sans-serif';sample.style.fontWeight=String(w);sample.textContent=value;row.append(name,sample);card.append(row);});specimens.append(card);});
+ const checks={};ws.forEach(w=>{checks[w]=document.fonts&&document.fonts.check?document.fonts.check(w+' 16px "'+fam+'"'):null;});
+ const report=api.buildReport({capturedAt:new Date().toISOString(),userAgent:navigator.userAgent,language:navigator.language,devicePixelRatio:window.devicePixelRatio,viewport:{width:innerWidth,height:innerHeight},fontChecks:checks},{family:fam,weights:ws});
+ result.textContent=JSON.stringify(report,null,2);window.__omnifontSpecimenReport=report;
+}
+family.addEventListener('change',render);
+document.getElementById('export').addEventListener('click',()=>{render();const blob=new Blob([JSON.stringify(window.__omnifontSpecimenReport,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='omnifont-font-specimen-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+render();
+})();
+</script>
+</body></html>
