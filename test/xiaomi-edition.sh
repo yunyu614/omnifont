@@ -2,9 +2,49 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 PROFILE="$ROOT/module/core/xiaomi/profile.sh"
-[ -f "$PROFILE" ]
+FIXTURE="$ROOT/test/fixtures/xiaomi/k100pm-runtime-font-dump.txt"
+[ -f "$PROFILE" ] && [ -f "$FIXTURE" ]
 sh -n "$PROFILE"
 sh -n "$ROOT/module/core/xiaomi/plan.sh"
 grep -q 'writable.*false' "$PROFILE"
 grep -q 'TTC face index' "$ROOT/docs/XIAOMI-EDITION.md"
-echo "Xiaomi Edition static checks passed"
+
+# Source only for deterministic property/runtime fixture tests.
+OFX_TEST_SOURCE_ONLY=1 MODDIR="$ROOT/module" . "$PROFILE"
+ofx_prop() {
+  case "$1" in
+    ro.product.brand) echo Redmi ;;
+    ro.product.manufacturer) echo Xiaomi ;;
+    ro.product.device) echo songyuan ;;
+    ro.product.model) echo "Redmi K100PM" ;;
+    ro.mi.os.version.name) echo OS4.0 ;;
+    ro.miui.ui.version.name) echo V816 ;;
+    ro.build.version.sdk) echo 37 ;;
+    ro.build.version.release) echo 17 ;;
+    *) echo "" ;;
+  esac
+}
+ofx_detect
+[ "$OFX_ROM" = hyperos ] || { echo "HyperOS+legacy MIUI properties misclassified: $OFX_ROM"; exit 1; }
+[ "$OFX_ROM_VERSION" = OS4.0 ]
+[ "$OFX_ROM_EVIDENCE" = ro.mi.os.version.name+legacy-miui-compat-property ]
+
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT HUP INT TERM
+OFX_RUNTIME_DUMP_FILE="$FIXTURE" ofx_plan > "$tmp"
+node - "$tmp" <<'NODE'
+const fs = require('node:fs');
+const plan = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+if (plan.schema !== 'omnifont.xiaomi-plan.v1' || plan.writable !== false) throw Error('schema / read-only gate');
+const byGroup = Object.fromEntries(plan.candidates.map(x => [x.group, x]));
+for (const group of ['latin-default','cjk-generic','cjk-simplified','cjk-traditional','japanese','korean']) {
+  if (!byGroup[group]) throw Error('missing candidate group: ' + group);
+}
+if (byGroup['cjk-generic'].path !== '/system/fonts/MiSansL3.otf') throw Error('wrong zh fallback path');
+if (byGroup['cjk-simplified'].ttc_index !== 2) throw Error('zh-Hans TTC face index lost');
+if (byGroup['cjk-traditional'].ttc_index !== 3) throw Error('zh-Hant TTC face index lost');
+if (byGroup.korean.ttc_index !== 1) throw Error('Korean TTC face index lost');
+if (byGroup.japanese.ttc_index !== null) throw Error('Japanese face index should remain unspecified');
+if (plan.candidates.some(x => x.group === 'emoji')) throw Error('emoji font must not be included');
+console.log('Xiaomi Edition profile and runtime mapping tests: PASS');
+NODE
