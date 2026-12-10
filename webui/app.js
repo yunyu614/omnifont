@@ -802,7 +802,7 @@
       S.slotsLoaded = false;
       S.slots = [];
       await refreshSlots();
-      if (S.slotsLoaded) toast('扫描到 ' + S.slots.length + ' 个槽位);
+      if (S.slotsLoaded) toast('扫描到 ' + S.slots.length + ' 个槽位');
       else if (S.slotError) toast(S.slotError, true);
     };
 
