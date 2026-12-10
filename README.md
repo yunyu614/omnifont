@@ -24,6 +24,7 @@ v4 正在进行架构验收。GitHub Actions 覆盖脚本语法、字体解析�
 - **启动保护**：核验启动阶段挂载结果、SystemUI 稳定性和字体内容，异常时进入回滚流程。
 - **WebUI**：提供字体库、状态、诊断和字体样本检查界面；支持只读查看 FontManagerService 运行时字体家族、路径、字重、斜体、TTC face index 与可变轴。
 - **运行时证据**：优先区分系统服务配置、应用 Typeface 选择和实际字形渲染；前者不能冒充后两者。详见 [运行时字体映射说明](docs/V4-RUNTIME-FONT-MAP.md)。
+- **开机字体探针**：默认关闭；显式启用后，在 post-mount、service commit 和 boot-completed 阶段采集限时、限量的 FontManagerService 路径摘要，帮助定位开机时序问题，不写入字体或系统配置。
 
 ## Root 管理器适配
 
@@ -59,7 +60,7 @@ ROM 识别、挂载点可见、文件内容一致和 Android 实际加载字体�
 
 ## 构建与安装
 
-在仓库根目录执行 `bash pack.sh`，输出文件名由 `module/module.prop` 的 version 字段决定，例如 `dist/OmniFont-v4.0.0-rc.1.zip`。详细说明见 [BUILD.md](BUILD.md)。
+在仓库根目录执行 `bash pack.sh`，输出文件名由 `module/module.prop` 的 version 字段决定，例如 `dist/OmniFont-v4.0.0-rc.2.zip`。详细说明见 [BUILD.md](BUILD.md)。
 
 下载 Actions Artifact 后，先解压外层 Artifact，再将内部的 `OmniFont-*.zip` 交给 Root 管理器安装。不要刷写外层 Artifact 压缩包。首次测试前保留原字体备份和模块恢复能力。
 
