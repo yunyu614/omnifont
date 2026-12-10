@@ -1,0 +1,193 @@
+#!/system/bin/sh
+# Experimental Xiaomi runtime overlay for the validated Redmi K100PM profile.
+# This is deliberately opt-in and fails closed on any unrecognized mapping.
+MODDIR=${MODDIR:-$(cd -- "$(dirname -- "$0")/../.." 2>/dev/null && pwd)}
+export MODDIR
+OFX_TEST_SOURCE_ONLY=1 . "$MODDIR/core/xiaomi/profile.sh"
+STATE="$MODDIR/config/xiaomi-runtime-overlay.state"
+MOUNT_BACKEND="$MODDIR/mount/backend/magic_mount.sh"
+TAB=$(printf '\t')
+
+ofx_apply_error() {
+  _code="$1"; _message="$2"
+  printf '{"ok":false,"code":"%s","message":"%s","writable":false}\n' "$_code" "$_message"
+  return 1
+}
+ofx_valid_leaf() {
+  case "$1" in ''|.|..|.*|*/*) return 1 ;; esac
+  printf '%s' "$1" | LC_ALL=C grep '[[:cntrl:]]' >/dev/null 2>&1 && return 1
+  return 0
+}
+ofx_percent() {
+  printf '%s' "$1" | sed -n "s/.*\"$2\":\\([0-9][0-9]*\\).*/\\1/p" | head -1
+}
+ofx_validate_source() {
+  _name="$1"; _required="$2"; _file="$MODDIR/fonts/$_name"
+  ofx_valid_leaf "$_name" || { echo "invalid-name"; return 1; }
+  [ -s "$_file" ] || { echo "missing-file"; return 1; }
+  _fmt=$(sh "$MODDIR/font/engine.sh" format "$_file" 2>/dev/null)
+  case "$_fmt" in TTF|OTF) ;; *) echo "unsupported-format"; return 1 ;; esac
+  _valid=$(sh "$MODDIR/font/engine.sh" validate "$_file" 2>/dev/null)
+  case "$_valid" in *'"ok":true'*) ;; *) echo "font-validation-failed"; return 1 ;; esac
+  _coverage=$(sh "$MODDIR/font/engine.sh" coverage "$_file" 2>/dev/null) || { echo "cmap-unavailable"; return 1; }
+  case "$_required" in
+    latin) _pct=$(ofx_percent "$_coverage" latin); _min=70 ;;
+    cjk) _pct=$(ofx_percent "$_coverage" cjk); _min=50 ;;
+    *) echo "invalid-coverage-class"; return 1 ;;
+  esac
+  case "$_pct" in ''|*[!0-9]*) echo "coverage-unavailable"; return 1 ;; esac
+  [ "$_pct" -ge "$_min" ] || { echo "coverage-below-threshold:$_pct"; return 1; }
+  echo "ok"
+}
+ofx_runtime_map_ok() {
+  printf '%s\n' "$OFX_RUNTIME_DUMP" | awk '
+    /^  Named Family \(sans-serif\)/ { family="latin"; next }
+    /^  Fallback Family .*lang="zh"/ && $0 !~ /zh-Hans|zh-Hant/ { family="zh"; next }
+    /^  Fallback Family .*lang="zh-Hans"/ { family="zhHans"; next }
+    /^  Fallback Family .*lang="zh-Hant/ { family="zhHant"; next }
+    /^  Fallback Family .*lang="ja"/ { family="ja"; next }
+    /^  Fallback Family .*lang="ko"/ { family="ko"; next }
+    /style = FontStyle/ {
+      if (family=="latin" && /path = \/system\/fonts\/Roboto-Regular[.]ttf/) latin=1
+      if (family=="zh" && /path = \/system\/fonts\/MiSansL3[.]otf/) zh=1
+      if (family=="zhHans" && /path = \/system\/fonts\/NotoSansCJK-Regular[.]ttc, index = 2/) zhHans=1
+      if (family=="zhHant" && /path = \/system\/fonts\/NotoSansCJK-Regular[.]ttc, index = 3/) zhHant=1
+      if (family=="ja" && /path = \/system\/fonts\/NotoSansCJK-Regular[.]ttc/) ja=1
+      if (family=="ko" && /path = \/system\/fonts\/NotoSansCJK-Regular[.]ttc, index = 1/) ko=1
+    }
+    END { if (latin && zh && zhHans && zhHant && ja && ko) print "ok"; else print "mismatch" }
+  '
+}
+ofx_manager_gate() {
+  . "$MODDIR/core/v4/manager-detect.sh" 2>/dev/null
+  . "$MODDIR/core/v4/manager-capabilities.sh" 2>/dev/null
+  ofv4_detect_manager
+  ofv4_detect_manager_capabilities
+  case "$OFV4_MANAGER" in
+    kernelsu|kernelsu_next|sukisu|apatch)
+      [ "$OFV4_PROVIDER_VALIDATION" = metadata-confirmed ] || return 1
+      [ "$OFV4_PROVIDER_DISABLED" = false ] || return 1
+      [ "$OFV4_PROVIDER_SKIP_MOUNT" = false ] || return 1
+      [ "$OFV4_PROVIDER_REMOVE_PENDING" = false ] || return 1
+      ;;
+    magisk)
+      [ "$(sh "$MODDIR/engine/adapter.sh" magic 2>/dev/null)" = 1 ] || return 1
+      ;;
+    *) return 1 ;;
+  esac
+}
+ofx_txn_is_ours() {
+  [ -f "$MODDIR/config/mount-txn" ] || return 1
+  awk -F '\t' '
+    NF>=4 {
+      n++
+      if (!(($1=="system") && ($2=="Roboto-Regular.ttf" || $2=="MiSansL3.otf" || $2=="NotoSansCJK-Regular.ttc"))) bad=1
+    }
+    END { exit !(n==3 && !bad) }
+  ' "$MODDIR/config/mount-txn" 2>/dev/null
+}
+ofx_apply() {
+  ofx_detect
+  [ "$OFX_ROM" = hyperos ] || { ofx_apply_error "ROM_NOT_VALIDATED" "当前实验后端仅验证了 HyperOS；MIUI 或未知系统暂不开放写入。"; return 1; }
+  [ "$OFX_DEVICE" = songyuan ] && [ "$OFX_SDK" = 37 ] || {
+    ofx_apply_error "DEVICE_PROFILE_NOT_VALIDATED" "当前可写实验 Profile 仅对应 Redmi K100PM / songyuan / Android 17；其他设备只允许诊断。"
+    return 1
+  }
+  ofx_manager_gate || { ofx_apply_error "ROOT_PROVIDER_NOT_VALIDATED" "当前 Root 管理器或挂载提供者能力未通过安全门禁。"; return 1; }
+  ofx_runtime_dump
+  [ "$OFX_RUNTIME_STATUS" = observed ] || { ofx_apply_error "RUNTIME_CONFIG_UNAVAILABLE" "无法读取完整 FontManagerService 配置。"; return 1; }
+  [ "$(ofx_runtime_map_ok)" = ok ] || { ofx_apply_error "RUNTIME_MAP_MISMATCH" "运行时字体路径或 TTC face index 与已验证的 songyuan Profile 不一致，拒绝写入。"; return 1; }
+  for _target in /system/fonts/Roboto-Regular.ttf /system/fonts/MiSansL3.otf /system/fonts/NotoSansCJK-Regular.ttc; do
+    [ -s "$_target" ] || { ofx_apply_error "SYSTEM_TARGET_MISSING" "系统目标字体文件缺失：$_target"; return 1; }
+  done
+  _faces=$(sh "$MODDIR/font/engine.sh" ttc-faces /system/fonts/NotoSansCJK-Regular.ttc 2>/dev/null)
+  [ "$_faces" = 4 ] || { ofx_apply_error "TTC_LAYOUT_UNSUPPORTED" "系统 NotoSansCJK-Regular.ttc 面数不是 4，不能保证 face index。"; return 1; }
+
+  _current=$(cat "$MODDIR/config/current" 2>/dev/null | tr -d '\r\n')
+  [ -n "$_current" ] || { ofx_apply_error "NO_ACTIVE_FONT" "请先在字体库选择一个字体。"; return 1; }
+  _latin=$(cat "$MODDIR/config/latin" 2>/dev/null | tr -d '\r\n')
+  _cjk=$(cat "$MODDIR/config/cjk" 2>/dev/null | tr -d '\r\n')
+  [ -n "$_latin" ] || _latin="$_current"
+  [ -n "$_cjk" ] || _cjk="$_current"
+  _latin_ok=$(ofx_validate_source "$_latin" latin) || { ofx_apply_error "LATIN_FONT_UNSUITABLE" "Latin 字体校验失败：$_latin（$_latin_ok）。"; return 1; }
+  _cjk_ok=$(ofx_validate_source "$_cjk" cjk) || { ofx_apply_error "CJK_FONT_UNSUITABLE" "中文字体校验失败：$_cjk（$_cjk_ok）。"; return 1; }
+
+  # Only replace face 2/3 (zh-Hans/zh-Hant); preserve face 0/1 (ja/ko) byte-derived SFNTs.
+  WORK="$MODDIR/tmp/xiaomi-runtime-$$"
+  mkdir -p "$WORK" || { ofx_apply_error "WORKDIR_FAILED" "无法创建 TTC 构建目录。"; return 1; }
+  chmod 0700 "$WORK" 2>/dev/null
+  trap 'rm -rf "$WORK" 2>/dev/null' EXIT HUP INT TERM
+  cp -p /system/fonts/NotoSansCJK-Regular.ttc "$WORK/original.ttc" 2>/dev/null || {
+    ofx_apply_error "TTC_COPY_FAILED" "无法读取并暂存原始 CJK TTC。"; return 1
+  }
+  cp -p "$MODDIR/fonts/$_latin" "$WORK/latin-source.ttf" 2>/dev/null || { ofx_apply_error "LATIN_COPY_FAILED" "无法暂存 Latin 字体。"; return 1; }
+  cp -p "$MODDIR/fonts/$_cjk" "$WORK/cjk-source.ttf" 2>/dev/null || { ofx_apply_error "CJK_COPY_FAILED" "无法暂存中文字体。"; return 1; }
+
+  OF_TTC_FONTS_DIR="$WORK" OF_TTC_OUT_DIR="$WORK" sh "$MODDIR/bin/ttc.sh" first original.ttc 0 "$WORK/face0.ttf" >/dev/null 2>&1 || {
+    ofx_apply_error "TTC_FACE0_FAILED" "无法提取原始 TTC face 0。"; return 1
+  }
+  OF_TTC_FONTS_DIR="$WORK" OF_TTC_OUT_DIR="$WORK" sh "$MODDIR/bin/ttc.sh" first original.ttc 1 "$WORK/face1.ttf" >/dev/null 2>&1 || {
+    ofx_apply_error "TTC_FACE1_FAILED" "无法提取原始 TTC face 1。"; return 1
+  }
+  _pack=$(OF_TTC_FONTS_DIR="$WORK" OF_TTC_OUT_DIR="$WORK" sh "$MODDIR/bin/ttc.sh" pack "face0.ttf,face1.ttf,cjk-source.ttf,cjk-source.ttf" 2>/dev/null)
+  case "$_pack" in *'"ok":true'*) ;; *) ofx_apply_error "TTC_BUILD_FAILED" "无法构建保留日文/韩文 face 的中文 TTC。"; return 1 ;; esac
+  _ttc_name=$(printf '%s' "$_pack" | sed -n 's/.*"file":"\([^"]*\)".*/\1/p')
+  [ -n "$_ttc_name" ] && [ -s "$WORK/$_ttc_name" ] || { ofx_apply_error "TTC_OUTPUT_MISSING" "TTC 构建产物不存在。"; return 1; }
+  cp -p "$WORK/$_ttc_name" "$WORK/OmniFont-Xiaomi-CJK.ttc" 2>/dev/null || {
+    ofx_apply_error "TTC_STAGE_FAILED" "无法暂存最终 TTC。"; return 1
+  }
+  _face_check=$(sh "$MODDIR/font/engine.sh" faces "$WORK/OmniFont-Xiaomi-CJK.ttc" 2>/dev/null)
+  case "$_face_check" in *'"ok":true'*'"faces":4'* ) ;; *) ofx_apply_error "TTC_FACE_VERIFY_FAILED" "新 TTC 面数或完整性校验失败。"; return 1 ;; esac
+  case "$_face_check" in *'"ok":false'*) ofx_apply_error "TTC_FACE_VERIFY_FAILED" "新 TTC 包含损坏 face。"; return 1 ;; esac
+
+  if [ -f "$STATE" ]; then
+    ofx_txn_is_ours || { ofx_apply_error "FOREIGN_MOUNT_TRANSACTION" "已有字体覆盖事务不属于 Xiaomi Runtime Overlay；请先从原功能恢复。"; return 1; }
+    _rollback=$(sh "$MOUNT_BACKEND" rollback 2>/dev/null)
+    case "$_rollback" in *'"ok":true'*) rm -f "$STATE" ;; *) ofx_apply_error "PREVIOUS_OVERLAY_RESTORE_FAILED" "无法先恢复上一版小米覆盖，已停止更新。"; return 1 ;; esac
+  else
+    [ ! -s "$MODDIR/config/mount-txn" ] || { ofx_apply_error "EXISTING_MOUNT_TRANSACTION" "检测到已有系统字体覆盖事务；为避免覆盖其他字体设置，请先恢复旧事务。"; return 1; }
+    for _slot in Roboto-Regular.ttf MiSansL3.otf NotoSansCJK-Regular.ttc; do
+      [ ! -e "$MODDIR/system/fonts/$_slot" ] && [ ! -L "$MODDIR/system/fonts/$_slot" ] || {
+        ofx_apply_error "EXISTING_MODULE_FONT" "模块目录已有 $_slot，无法确认归属，拒绝覆盖。"; return 1
+      }
+    done
+  fi
+
+  printf 'Roboto-Regular.ttf\tlatin-source.ttf\tsystem\nMiSansL3.otf\tcjk-source.ttf\tsystem\nNotoSansCJK-Regular.ttc\tOmniFont-Xiaomi-CJK.ttc\tsystem\n' > "$WORK/plan.tsv"
+  _apply_out=$(OFX_MOUNT_FONTS_DIR="$WORK" sh "$MOUNT_BACKEND" apply "$WORK/plan.tsv" 2>/dev/null)
+  case "$_apply_out" in *'"ok":true'*) ;; *) ofx_apply_error "MOUNT_APPLY_FAILED" "systemless overlay 后端拒绝应用：$_apply_out"; return 1 ;; esac
+  _verify=$(sh "$MOUNT_BACKEND" verify-payload 2>/dev/null)
+  case "$_verify" in *'"ok":true'*) ;; *)
+    sh "$MOUNT_BACKEND" rollback >/dev/null 2>&1
+    ofx_apply_error "PAYLOAD_VERIFY_FAILED" "覆盖文件校验失败，已请求回滚。"
+    return 1
+    ;;
+  esac
+  {
+    echo "schema=omnifont.xiaomi-runtime-overlay.v1"
+    echo "device=$OFX_DEVICE"
+    echo "rom=$OFX_ROM"
+    echo "rom_version=$OFX_ROM_VERSION"
+    echo "sdk=$OFX_SDK"
+    echo "latin=$_latin"
+    echo "cjk=$_cjk"
+    echo "ttc_faces=4"
+    echo "replaced_chinese_faces=2,3"
+    echo "preserved_japanese_korean_faces=0,1"
+  } > "$STATE"
+  chmod 0600 "$STATE" 2>/dev/null
+  printf '{"ok":true,"backend":"xiaomi-runtime-overlay","targets":3,"latin_font":"%s","cjk_font":"%s","ttc_faces":4,"preserved_faces":[0,1],"replaced_faces":[2,3],"requires_reboot":true,"message":"已生成并校验小米系统字体覆盖文件；请重启后检查 FontManagerService、中文、日文和韩文字形。"}\n' "$_latin" "$_cjk"
+}
+ofx_restore() {
+  [ -f "$STATE" ] || { ofx_apply_error "NO_XIAOMI_OVERLAY" "没有由 Xiaomi Runtime Overlay 创建的覆盖记录。"; return 1; }
+  ofx_txn_is_ours || { ofx_apply_error "FOREIGN_MOUNT_TRANSACTION" "当前挂载事务与小米实验覆盖记录不一致，拒绝自动恢复。"; return 1; }
+  _out=$(sh "$MOUNT_BACKEND" rollback 2>/dev/null)
+  case "$_out" in *'"ok":true'*) rm -f "$STATE"; printf '{"ok":true,"restored":true,"requires_reboot":true,"message":"小米实验性系统字体覆盖已恢复，请重启验证原字体。"}\n' ;; *)
+    ofx_apply_error "RESTORE_FAILED" "覆盖恢复失败：$_out"; return 1 ;;
+  esac
+}
+case "${1:-apply}" in
+  apply) ofx_apply ;;
+  restore) ofx_restore ;;
+  *) echo '{"ok":false,"error":"usage: xiaomi/apply.sh apply|restore"}'; exit 2 ;;
+esac
