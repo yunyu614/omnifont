@@ -92,27 +92,31 @@ force-rollback)
 slots-detail)
     CLASS_T=$(sh "$MODDIR/engine/classifier.sh" tsv 2>/dev/null)
     PLAN_J=$(sh "$MODDIR/engine/planner.sh" 2>/dev/null)
-    GEN="$MODDIR/system/fonts"
+    PARTS="system system_ext product vendor odm my_product my_stock mi_ext"
 
-    # 收集系统当前真正生效的映射；仅模块目录存在文件不代表已挂载。
-    GEN_MAP=""
-    for f in "$GEN"/*.ttf "$GEN"/*.otf "$GEN"/*.ttc; do
-        [ -e "$f" ] || [ -L "$f" ] || continue
-        base=$(basename "$f")
-        sys="/system/fonts/$base"
-        [ -f "$sys" ] || continue
-        src="$f"
-        [ -L "$src" ] && src=$(readlink -f "$src" 2>/dev/null)
-        [ -n "$src" ] && [ -f "$src" ] || continue
-        # 同时识别标准软链挂载和 HyperOS manual 真文件覆盖。
-        if cmp -s "$src" "$sys" 2>/dev/null; then
-            GEN_MAP="$GEN_MAP$base\t$src\n"
-        fi
+    # 收集所有分区真实映射。必须写真实 TSV；shell 双引号中的 \t/\n
+    # 不会自动变成制表符/换行符，旧实现因此无法正确解析 GEN_MAP。
+    GEN_MAP_FILE="$MODDIR/config/.gen-map.$$"
+    : > "$GEN_MAP_FILE"
+    for part in $PARTS; do
+        GEN="$MODDIR/$part/fonts"
+        SYSDIR="/$part/fonts"
+        for f in "$GEN"/*.ttf "$GEN"/*.otf "$GEN"/*.ttc; do
+            [ -e "$f" ] || [ -L "$f" ] || continue
+            base=$(basename "$f")
+            sys="$SYSDIR/$base"
+            [ -f "$sys" ] || continue
+            src="$f"
+            [ -L "$src" ] && src=$(readlink -f "$src" 2>/dev/null)
+            [ -n "$src" ] && [ -f "$src" ] || continue
+            if cmp -s "$src" "$sys" 2>/dev/null; then
+                printf '%s\t%s\t%s\n' "$part" "$base" "$src" >> "$GEN_MAP_FILE"
+            fi
+        done
     done
 
-    # 一次 awk 完成全部槽位输出。
-    # 原来每个槽位 fork 一次 awk 查计划表，272 个槽位在真机上要 20 秒。
-    printf '%s\n' "$CLASS_T" | awk -F'\t' -v planjson="$PLAN_J" -v genmap="$GEN_MAP" '
+    # 一次 awk 完成全部槽位输出，按“分区/槽位名”做唯一键，避免跨分区同名冲突。
+    printf '%s\n' "$CLASS_T" | awk -F'\t' -v planjson="$PLAN_J" -v genfile="$GEN_MAP_FILE" '
     BEGIN {
         n = split(planjson, parts, "},{")
         for (i = 1; i <= n; i++) {
@@ -121,16 +125,19 @@ slots-detail)
                 s = substr(p, RSTART + 8, RLENGTH - 9)
                 if (match(p, /"src":"[^"]*"/)) {
                     v = substr(p, RSTART + 7, RLENGTH - 8)
-                    plan[s] = v
+                    part = "system"
+                    if (match(p, /"partition":"[^"]*"/))
+                        part = substr(p, RSTART + 13, RLENGTH - 14)
+                    plan[part "/" s] = v
                 }
             }
         }
-        m = split(genmap, lines, "\n")
-        for (i = 1; i <= m; i++) {
-            if (lines[i] == "") continue
-            split(lines[i], kv, "\t")
-            gen[kv[1]] = kv[2]
+        while ((getline line < genfile) > 0) {
+            split(line, kv, "\t")
+            if (kv[1] != "" && kv[2] != "")
+                gen[kv[1] "/" kv[2]] = kv[3]
         }
+        close(genfile)
         first = 1
         printf "{\"ok\":true,\"slots\":["
     }
@@ -138,15 +145,16 @@ slots-detail)
         name = $1
         if (name == "") next
         size = $3; role = $4; risk = $5
-        rep = (name in plan) ? plan[name] : ""
+        key = $2 "/" name
+        rep = (key in plan) ? plan[key] : ""
         st = "untouched"; cur = ""
-        if (name in gen && gen[name] != "") {
+        if (key in gen && gen[key] != "") {
             st = "active"
-            n2 = split(gen[name], seg, "/")
+            n2 = split(gen[key], seg, "/")
             cur = seg[n2]
         } else if (rep != "") {
             st = "pending"
-        } else if (name in gen) {
+        } else if (key in gen) {
             st = "broken"
         }
         if (size == "") size = 0
@@ -159,9 +167,8 @@ slots-detail)
     }
     END { printf "]}\n" }
     '
-    ;;
-
-apply)
+    rm -f "$GEN_MAP_FILE" 2>/dev/null
+    ;;apply)
     N="$1"; MODE="${2:-global}"
     case "$N" in ''|*/*|..*) echo '{"ok":false,"error":"非法字体名"}'; exit 1 ;; esac
     F="$FONTS/$N"
