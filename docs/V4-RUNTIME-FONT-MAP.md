@@ -25,6 +25,18 @@ Android 运行时字体配置不一定等同于磁盘上的 `fonts.xml`。Androi
 | 进程 Typeface 观测 | 指定进程观测到的 Typeface 信息 | 所有应用或所有文本均相同 |
 | 字形渲染样本 | 指定测试文本在指定环境中的渲染结果 | 未测试字符、应用或字重的表现 |
 
+## 开机时序诊断
+
+WebUI「字体覆盖范围」中新增开机诊断控制。探针默认关闭；用户显式启用后，下一次开机才会在 post-mount、service commit 和 boot-completed 阶段尝试读取 FontManagerService。每次最多等待 2 秒，仅保留 `sans-serif` 与中文 `zh` / `zh-Hans` / `zh-Hant` fallback 的路径摘要，过滤输出上限为 4 KiB，并记录摘要校验值。失败、超时或输出格式不识别均作为不可用证据记录。
+
+使用方式：
+1. 在 WebUI 的「字体覆盖范围」区域点击「启用开机诊断」。
+2. 重启设备，等待系统启动完成。
+3. 返回同一区域点击「查看开机记录」，比较不同阶段的路径摘要。
+4. 诊断完成后点击「关闭诊断」。已有记录会保留，直到用户主动清除。
+
+探针只读，不修改字体、XML、挂载或 FontManager 设置。它能帮助判断不同启动阶段服务配置是否变化，但不能证明文件字节内容、应用 Typeface 选择或最终字形渲染。记录保存在 `/data/adb/omnifont/boot-probe/`，包含 boot ID、时间、挂载命名空间等诊断信息；分享前请检查隐私信息。
+
 ## TTC 与可变字体约束
 
 - TTC 路径可能被多个 fallback family 共用，但每个 family 指向不同 face index。
