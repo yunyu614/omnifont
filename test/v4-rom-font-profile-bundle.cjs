@@ -14,7 +14,7 @@ const bundle = {
     mountinfo: '40 1 0:50 / /system rw - overlay overlay rw\n41 40 8:1 /fonts /system/fonts rw - ext4 /dev/block/dm-1 rw',
     font_inventory: [
       { path: '/system/fonts/Roboto-Regular.ttf', exists: true, is_symlink: false, size_bytes: 100 },
-      { path: '/product/fonts/Roboto-Regular.ttf', exists: true, is_symlink: true, size_bytes: 100 },
+      { path: '/product/fonts/Roboto-Regular.ttf', resolved_path: '/system/fonts/Roboto-Regular.ttf', exists: true, is_symlink: true, size_bytes: 100 },
       { path: '/system/fonts/Broken.ttf', exists: false, is_symlink: true, size_bytes: 0 }
     ]
   },
@@ -44,6 +44,12 @@ assert.equal(rejectedMountinfo.mountObservation.errorCode, 'MOUNTINFO_TOO_LARGE'
 const audit = Object.fromEntries(result.analysis.fontReferenceAudit.map(x => [x.file, x]));
 assert.equal(audit['Roboto-Regular.ttf'].status, 'multiple-candidates');
 assert.equal(audit['Broken.ttf'].status, 'dangling-symlink');
+const productCandidate = audit['Roboto-Regular.ttf'].candidates.find(x => x.path === '/product/fonts/Roboto-Regular.ttf');
+assert.equal(productCandidate.mountEvidence.inventoryPath.status, 'no-visible-covering-mount');
+assert.equal(productCandidate.mountEvidence.resolvedTarget.status, 'candidate-only');
+assert.equal(productCandidate.mountEvidence.resolvedTarget.candidates[0].mountId, 41);
+assert.equal(productCandidate.mountEvidence.fontSelection, 'not-established');
+assert.equal(result.analysis.mountEvidenceSummary.providerIdentity, 'unknown');
 assert.ok(result.analysis.reports[0].warnings.includes('OEM_CUSTOMIZATION_SEMANTICS_UNRESOLVED') === false);
 assert.throws(() => bundleApi.analyzeBundle({}), e => e.code === 'PROFILE_BUNDLE_SCHEMA');
 const noXml = structuredClone(bundle);
