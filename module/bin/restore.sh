@@ -5,7 +5,8 @@ MODDIR=$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)
 [ -n "$MODDIR" ] || MODDIR=$(pwd)
 CONFDIR="$MODDIR/config"
 
-# 清生成目录
+# 先按事务记录清理所有分区的模块软链，再清理 system 手动覆盖目录。
+sh "$MODDIR/mount/backend/magic_mount.sh" rollback >/dev/null 2>&1
 rm -rf "$MODDIR/system" 2>/dev/null
 mkdir -p "$MODDIR/system/fonts" 2>/dev/null
 
