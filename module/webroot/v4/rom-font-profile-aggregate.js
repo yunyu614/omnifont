@@ -23,20 +23,24 @@
       if (!item || typeof item.path !== 'string') return;
       const slash = item.path.lastIndexOf('/');
       const dir = item.path.slice(0, slash), name = item.path.slice(slash + 1);
-      if (name === base && allowed.includes(dir)) {
-        const isSymlink = item.isSymlink === true || item.is_symlink === true;
-        const size = Number.isFinite(item.size) ? item.size :
-          Number.isFinite(item.size_bytes) ? item.size_bytes : null;
-        candidates.push({
-        path: item.path, exists: item.exists !== false, symlink: isSymlink,
-        size,
+      if (name !== base || !allowed.includes(dir)) return;
+      const isSymlink = item.isSymlink === true || item.is_symlink === true;
+      const existenceKnown = typeof item.exists === 'boolean';
+      const exists = existenceKnown ? item.exists : null;
+      const size = Number.isFinite(item.size) ? item.size :
+        Number.isFinite(item.size_bytes) ? item.size_bytes : null;
+      let status = 'existence-unverified';
+      if (exists === false) status = isSymlink ? 'dangling-symlink' : 'missing';
+      else if (exists === true) status = isSymlink ? 'symlink-target-present' : 'present';
+      candidates.push({
+        path: item.path, exists, existenceKnown, symlink: isSymlink, size,
         sha256: typeof item.sha256 === 'string' ? item.sha256 : null,
-        status: item.exists === false ? 'missing' : isSymlink ? 'symlink' : 'present'
+        status
       });
-      }
     });
     if (!candidates.length) return { file, status: 'not-in-inventory', candidates: [] };
-    return { file, status: candidates.length > 1 ? 'multiple-candidates' : candidates[0].status, candidates };
+    const status = candidates.length > 1 ? 'multiple-candidates' : candidates[0].status;
+    return { file, status, candidates };
   }
   function aggregate(sources, inventory, options) {
     if (!Array.isArray(sources) || !sources.length) fail('PROFILE_SOURCES', 'At least one configuration source is required');
@@ -71,20 +75,44 @@
     });
     const duplicateFamilies = Object.keys(familyMap).filter(k => familyMap[k].length > 1).map(name => ({ name, definitions: familyMap[name] }));
     const aliasConflicts = Object.keys(aliasMap).filter(k => new Set(aliasMap[k].map(x => x.alias.to + ':' + x.alias.weight)).size > 1).map(name => ({ name, definitions: aliasMap[name] }));
-    const fontCandidates = Object.keys(fileMap).map(file => ({ file, references: fileMap[file] })).filter(x => {
-      const all = x.references.flatMap(r => r.inventory.candidates || []);
-      return all.length > 1 || x.references.some(r => r.inventory.status !== 'present');
+    const fontReferenceAudit = Object.keys(fileMap).map(file => {
+      const references = fileMap[file];
+      const inventories = references.map(r => r.inventory);
+      const candidates = inventories.flatMap(x => x.candidates || []);
+      const statuses = inventories.map(x => x.status);
+      const uniqueCandidatePaths = Array.from(new Set(candidates.map(x => x.path)));
+      const issue = candidates.length > 1 || statuses.some(x => x !== 'present');
+      return {
+        file, referenceCount: references.length,
+        sources: Array.from(new Set(references.map(x => x.source))),
+        status: candidates.length > 1 ? 'multiple-candidates' :
+          statuses.includes('dangling-symlink') ? 'dangling-symlink' :
+          statuses.includes('missing') ? 'missing' :
+          statuses.includes('existence-unverified') ? 'existence-unverified' :
+          statuses.includes('not-in-inventory') ? 'not-in-inventory' :
+          candidates.length === 1 ? candidates[0].status : 'not-in-inventory',
+        candidatePaths: uniqueCandidatePaths,
+        candidates,
+        needsReview: issue
+      };
     });
+    const fontCandidates = fontReferenceAudit.filter(x => x.needsReview);
+    const fontStatusCounts = fontReferenceAudit.reduce((counts, x) => {
+      counts[x.status] = (counts[x.status] || 0) + 1;
+      return counts;
+    }, Object.create(null));
     return {
       ok: true, format: 'android-font-profile-aggregate', readOnly: true,
       sourceCount: parsed.length, reports: parsed,
       conflicts: { duplicateFamilies, aliasConflicts, fontCandidates },
+      fontReferenceAudit,
       summary: {
         familyDefinitions: parsed.reduce((n, r) => n + r.familyCount, 0),
         aliasDefinitions: parsed.reduce((n, r) => n + r.aliasCount, 0),
         duplicateFamilyNames: duplicateFamilies.length,
         aliasConflictNames: aliasConflicts.length,
-        fontFilesNeedingReview: fontCandidates.length
+        fontFilesNeedingReview: fontCandidates.length,
+        fontReferenceStatusCounts: fontStatusCounts
       },
       limitations: ['Inventory is caller-supplied and is not independently verified by this JavaScript module', 'Only basename font references are resolved; subdirectories and traversal paths are rejected', 'Multiple partition matches are reported without choosing a precedence', 'OEM customization and Android inheritance semantics are not interpreted', 'No configuration or font file is modified']
     };
