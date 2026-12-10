@@ -35,6 +35,13 @@ jobs:
         run: bash pack.sh
       - name: Verify module ZIP
         run: sh test/verify-zip.sh "dist/OmniFont-$(sed -n 's/^version=//p' module/module.prop | head -1).zip"
+      - name: Upload installable module ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: OmniFont-v3.0.0-r6
+          path: dist/OmniFont-*.zip
+          if-no-files-found: error
+          retention-days: 14
       - name: Ensure source index restored
         run: grep -q 'app.js?v=__BUILD__' module/webroot/index.html
       - name: Ensure no transient backup is packaged
