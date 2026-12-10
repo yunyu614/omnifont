@@ -78,3 +78,10 @@ When a bundle contains both base `familyset` reports and OEM `fonts-modification
 This mirrors the broad structure of the AOSP merge path, where OEM named families can override same-named base families and OEM aliases are added to the font configuration. It deliberately does not execute the merge, apply locale fallback operations, or resolve product/ROM-specific deviations. The plan is marked `candidate-only`, with `mergeApplied: false` and runtime Typeface selection `not-established`.
 
 AOSP reference: `FontListParser.readFamilies` combines OEM named families and aliases with the base `familyset`: https://android.googlesource.com/platform/frameworks/base/+/4fda9095ba9b/graphics/java/android/graphics/FontListParser.java
+
+
+## Source-aware font directory resolution
+
+Font references are now checked against a source-specific font directory when the configuration path provides a defensible clue. Canonical AOSP paths such as `/system/etc/fonts.xml` and `/product/etc/fonts_customization.xml` map to `/system/fonts` and `/product/fonts` respectively. Other known partition `/etc/` paths use a medium-confidence partition inference. Unknown source paths fall back to all known font roots with low confidence; callers may provide an explicit `fontRoots` override.
+
+A same-basename file found in different source roots is not automatically treated as an ambiguity: if each XML source resolves to one candidate in its own inferred root, the audit reports `present-in-multiple-source-roots`. Multiple candidates within the same source remain `multiple-candidates` and require review. This prevents a base system font and an OEM product font with the same filename from being incorrectly conflated.
