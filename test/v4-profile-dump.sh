@@ -7,7 +7,7 @@ ROOT=${0%/*}/..
 tmp=$(mktemp)
 fixture=$(mktemp -d)
 trap 'rm -f "$tmp"; rm -rf "$fixture"' EXIT HUP INT TERM
-printf '<familyset>\n  <family name="A&amp;B"><font>R.ttf</font></family>\n</familyset>\n' > "$fixture/fonts.xml"
+printf '<familyset>\n  <family name="A&amp;B"><font>R.ttf</font></family>\n</familyset>\n' > "$fixture/fonts.xml"\nprintf 'Named Family (sans-serif)\\n  Family\\n    style = FontStyle {weight=400, slant=0}, path = /data/fonts/files/Roboto-Regular.ttf\\n' > "$fixture/runtime-font-dump.txt"\nOFV4_RUNTIME_FONT_DUMP_PATH="$fixture/runtime-font-dump.txt"
 OFV4_FONT_CONFIGS="$fixture/fonts.xml"
 ofv4_profile_dump_json > "$tmp"
 node - "$tmp" "$fixture/fonts.xml" <<'NODE'
@@ -18,8 +18,8 @@ if (data.schema !== 'omnifont.profile-dump.v1' || data.read_only !== true) throw
 if (data.sources.length !== 1 || data.sources[0].status !== 'included') throw Error('included source');
 if (data.sources[0].xml !== original) throw Error('XML content roundtrip');
 if (!/^[a-f0-9]{64}$/.test(data.sources[0].sha256)) throw Error('source hash');
-if (data.included_bytes !== Buffer.byteLength(original)) throw Error('included byte accounting');
-console.log('v4 profile dump XML roundtrip: PASS');
+if (data.included_bytes !== Buffer.byteLength(original)) throw Error('included byte accounting');\nif (data.runtime_font_config.status !== 'service-config-observed') throw Error('runtime dump status');\nif (!data.runtime_font_config.text.includes('/data/fonts/files/Roboto-Regular.ttf')) throw Error('runtime dump content');
+console.log('v4 profile dump XML/runtime snapshot roundtrip: PASS');
 NODE
 printf '<familyset><family name="NoFinalNewline"/></familyset>' > "$fixture/no-final-newline.xml"
 OFV4_FONT_CONFIGS="$fixture/no-final-newline.xml"
