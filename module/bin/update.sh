@@ -39,17 +39,25 @@ CUR_VER=$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1 | 
 [ -n "$CUR_VER" ] || CUR_VER="v0"
 
 ver_gt() {
-    a=$(printf '%s' "$1" | tr -d 'v' | tr '.' ' ')
-    b=$(printf '%s' "$2" | tr -d 'v' | tr '.' ' ')
-    set -- $a; A1=${1:-0}; A2=${2:-0}; A3=${3:-0}
-    set -- $b; B1=${1:-0}; B2=${2:-0}; B3=${3:-0}
-    [ "$A1" -gt "$B1" ] 2>/dev/null && return 0
-    [ "$A1" -lt "$B1" ] 2>/dev/null && return 1
-    [ "$A2" -gt "$B2" ] 2>/dev/null && return 0
-    [ "$A2" -lt "$B2" ] 2>/dev/null && return 1
-    [ "$A3" -gt "$B3" ] 2>/dev/null && return 0
+    # 支持 v3.0.0 与 v3.0.0-r6 这类发布标签；同一基础版本比较 -rN。
+    av=${1#v}; bv=${2#v}
+    ar=0; br=0
+    case "$av" in *-r*) ar=${av##*-r}; av=${av%-r*} ;; esac
+    case "$bv" in *-r*) br=${bv##*-r}; bv=${bv%-r*} ;; esac
+    oldifs=$IFS
+    IFS=.
+    set -- $av; a1=${1:-0}; a2=${2:-0}; a3=${3:-0}
+    set -- $bv; b1=${1:-0}; b2=${2:-0}; b3=${3:-0}
+    IFS=$oldifs
+    case "$a1$a2$a3$ar$b1$b2$b3$br" in *[!0-9]*) return 1 ;; esac
+    [ "$a1" -gt "$b1" ] 2>/dev/null && return 0
+    [ "$a1" -lt "$b1" ] 2>/dev/null && return 1
+    [ "$a2" -gt "$b2" ] 2>/dev/null && return 0
+    [ "$a2" -lt "$b2" ] 2>/dev/null && return 1
+    [ "$a3" -gt "$b3" ] 2>/dev/null && return 0
+    [ "$a3" -lt "$b3" ] 2>/dev/null && return 1
+    [ "$ar" -gt "$br" ] 2>/dev/null && return 0
     return 1
-}
 
 fetch_api() {
     for M in $MIRRORS; do
