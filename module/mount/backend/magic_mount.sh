@@ -219,7 +219,7 @@ _apply() {
 
     # ---- 4. 原子写入事务记录 ----
     mkdir -p "$CONFDIR" 2>/dev/null
-    TXN_TMP="$TXN.tmp.$"
+    TXN_TMP="$TXN.tmp.$$"
     recorded=0
     if ! {
         echo "txn=$txn"

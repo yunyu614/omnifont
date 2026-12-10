@@ -15,11 +15,16 @@ FONTS="$MODDIR/fonts"
 
 TSV_OUT=0
 case "$1" in tsv) TSV_OUT=1 ;; esac
+mkdir -p "$CONFDIR" 2>/dev/null
+PLAN_TMP="$CONFDIR/.plan.tmp.$$"
+TAB=$(printf '\t')
+trap 'rm -f "$PLAN_TMP"' 0 HUP INT TERM
 
 rom_type=$(sh "$MODDIR/engine/detector.sh" rom 2>/dev/null)
 level=""
 [ -f "$CONFDIR/level" ] && level=$(cat "$CONFDIR/level" 2>/dev/null | tr -d '\r\n')
 [ -n "$level" ] || level="core"
+case "$level" in safe|core|all) ;; *) level="core" ;; esac
 
 cur=""; cjk=""; latin=""
 [ -f "$CONFDIR/current" ] && cur=$(cat "$CONFDIR/current" 2>/dev/null | tr -d '\r\n')
@@ -70,9 +75,14 @@ CLASS=$(sh "$MODDIR/engine/classifier.sh" tsv 2>/dev/null)
 [ "$TSV_OUT" = "1" ] || printf '{"ok":true,"strategy":"module-mount","level":"%s","targets":[' "$level"
 FIRST=1
 # 从 classifier 输出里逐个取 name/role/risk/partition
-printf '%s\n' "$CLASS" | while IFS='	' read -r name part size role risk fam lang; do
+printf '%s\n' "$CLASS" | while IFS="$TAB" read -r name part size role risk fam lang; do
     [ -n "$name" ] || continue
     [ "$risk" = "protected" ] && continue
+    case "$level" in
+        safe) [ "$role" = "core-main" ] || continue ;;
+        core) case "$role" in core-main|core-cjk|core-latin) ;; *) continue ;; esac ;;
+        all) [ "$risk" = "safe" ] || continue ;;
+    esac
 
     # 选择源字体
     #
@@ -121,8 +131,6 @@ printf '%s\n' "$CLASS" | while IFS='	' read -r name part size role risk fam lang
             src="$cur"
             ;;
     esac
-    # level 过滤：core 只换核心，all 换所有 safe
-    [ "$level" = "core" ] && case "$role" in core-main|core-cjk|core-latin) ;; *) continue ;; esac
     [ -n "$src" ] || continue
     [ -f "$FONTS/$src" ] || continue
     # TTC 槽位与 TTF 源的兼容性：
@@ -131,20 +139,20 @@ printf '%s\n' "$CLASS" | while IFS='	' read -r name part size role risk fam lang
     # 因此放行，由 status/mount 层标记为 medium 风险。
 
     echo "$name	$src	$part"
-done > "$MODDIR/config/.plan.tmp" 2>/dev/null
+done > "$PLAN_TMP" 2>/dev/null
 
 # 输出
 if [ "$TSV_OUT" = "1" ]; then
-    while IFS='	' read -r name src part; do
+    while IFS="$TAB" read -r name src part; do
         [ -n "$name" ] || continue
         printf '%s\t%s\t%s\n' "$name" "$src" "$part"
-    done < "$MODDIR/config/.plan.tmp"
-    rm -f "$MODDIR/config/.plan.tmp"
+    done < "$PLAN_TMP"
+    rm -f "$PLAN_TMP"
     exit 0
 fi
 
 FIRST=1
-while IFS='	' read -r name src part; do
+while IFS="$TAB" read -r name src part; do
     [ -n "$name" ] || continue
     [ $FIRST -eq 1 ] || printf ','
     # dst 是模块内的结构路径：$MODDIR/<partition>/fonts/<slot>
@@ -159,7 +167,7 @@ while IFS='	' read -r name src part; do
         "$(printf '%s' "$part" | sed 's/"/\\"/g')" \
         "$MODDIR/$part/fonts/$name"
     FIRST=0
-done < "$MODDIR/config/.plan.tmp"
+done < "$PLAN_TMP"
 printf '],"skipped":[]}\n'
-rm -f "$MODDIR/config/.plan.tmp"
+rm -f "$PLAN_TMP"
 exit 0

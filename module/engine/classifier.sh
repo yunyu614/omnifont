@@ -18,7 +18,8 @@ MODDIR=${MODDIR:-$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)}
 TMPROOT="$MODDIR/tmp"
 mkdir -p "$TMPROOT" 2>/dev/null || exit 1
 chmod 0700 "$TMPROOT" 2>/dev/null
-TMPD="$TMPROOT/classifier.$"
+TAB=$(printf '\t')
+TMPD="$TMPROOT/classifier.$$"
 (umask 077; mkdir "$TMPD") 2>/dev/null || exit 1
 trap 'rm -rf "$TMPD"' 0 HUP INT TERM
 
@@ -27,6 +28,7 @@ TSV_REQ=0
 [ "$1" = "tsv" ] && TSV_REQ=1
 CCACHE="$MODDIR/config/class-cache.tsv"
 CKEYFILE="$MODDIR/config/class-cache.key"
+sh "$MODDIR/engine/scanner.sh" >/dev/null 2>&1
 CKEY="$(cat "$MODDIR/config/scan-cache.key" 2>/dev/null)|$(cat "$MODDIR/config/current" "$MODDIR/config/cjk" "$MODDIR/config/latin" 2>/dev/null | md5sum 2>/dev/null | cut -d' ' -f1)"
 
 if [ "$TSV_REQ" = "1" ] && [ -f "$CCACHE" ] && [ -f "$CKEYFILE" ] && \

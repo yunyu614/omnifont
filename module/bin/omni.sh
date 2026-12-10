@@ -64,7 +64,7 @@ fonts)
         done < "$HISTORY"
     fi
     # 2. 其余字体按体积降序读取；不使用命令替换拆分文件名。
-    FONT_LIST="$MODDIR/tmp/fonts.$"
+    FONT_LIST="$MODDIR/tmp/fonts.$$"
     mkdir -p "$MODDIR/tmp" 2>/dev/null
     chmod 0700 "$MODDIR/tmp" 2>/dev/null
     ls -1 -S "$FONTS" 2>/dev/null > "$FONT_LIST"
@@ -215,7 +215,7 @@ apply)
 
     # 应用配置先做快照。后端返回失败（包括安全管理模式）时恢复旧配置，
     # 防止“应用失败但 current 已改写”，导致下次开机守卫撤销原有字体。
-    APPLY_SAVE="$CONFDIR/.apply-state.$"
+    APPLY_SAVE="$CONFDIR/.apply-state.$$"
     mkdir -p "$APPLY_SAVE" || { echo '{"ok":false,"error":"无法创建应用状态快照"}'; exit 1; }
     for key in current cjk latin previous history; do
         if [ -f "$CONFDIR/$key" ]; then
@@ -277,7 +277,7 @@ rollback)
     [ -n "$PREV" ] || { echo '{"ok":false,"error":"没有可回退的字体"}'; exit 1; }
     [ -f "$FONTS/$PREV" ] || { echo '{"ok":false,"error":"上一个字体已从库中删除"}'; exit 1; }
 
-    ROLLBACK_SAVE="$CONFDIR/.rollback-state.$"
+    ROLLBACK_SAVE="$CONFDIR/.rollback-state.$$"
     mkdir -p "$ROLLBACK_SAVE" || { echo '{"ok":false,"error":"无法创建回退状态快照"}'; exit 1; }
     for key in current cjk latin previous; do
         if [ -f "$CONFDIR/$key" ]; then
@@ -326,7 +326,7 @@ import-out)
         [ "$active" != "$N" ] || { echo '{"ok":false,"error":"不能覆盖正在使用的字体"}'; exit 1; }
     done
     mkdir -p "$FONTS" || { echo '{"ok":false,"error":"无法创建字体库"}'; exit 1; }
-    TMP_IMPORT="$FONTS/.import-$.tmp"
+    TMP_IMPORT="$FONTS/.import-$$.tmp"
     cp -f "$SRC" "$TMP_IMPORT" 2>/dev/null || { rm -f "$TMP_IMPORT"; echo '{"ok":false,"error":"导入复制失败"}'; exit 1; }
     VALIDATION=$(_validate_font_file "$TMP_IMPORT")
     case "$VALIDATION" in

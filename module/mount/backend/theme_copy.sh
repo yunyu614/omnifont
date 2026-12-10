@@ -221,7 +221,7 @@ _apply() {
         _rollback >/dev/null 2>&1
         echo '{"ok":false,"backend":"theme_copy","error":"WebView 字体目录不存在，已尝试恢复"}'; return 1
     }
-    webview_tmp="$WEBVIEW.omnifont.$"
+    webview_tmp="$WEBVIEW.omnifont.$$"
     rm -f "$webview_tmp" 2>/dev/null
     if ! ln -s "$TARGET" "$webview_tmp" 2>/dev/null ||
        ! mv -f "$webview_tmp" "$WEBVIEW" 2>/dev/null; then

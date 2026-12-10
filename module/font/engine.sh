@@ -169,7 +169,7 @@ _unicode_coverage() {
     TMPROOT="$MODDIR/tmp"
     mkdir -p "$TMPROOT" 2>/dev/null || { echo '{"ok":false,"error":"无法创建字体解析临时目录"}'; return 1; }
     chmod 0700 "$TMPROOT" 2>/dev/null
-    TMP="$TMPROOT/omnifont_cmap.$"
+    TMP="$TMPROOT/omnifont_cmap.$$"
     dd if="$F" bs=1 skip="$coff" count="$clen" 2>/dev/null | od -An -tu1 -v > "$TMP" 2>/dev/null
 
     awk -v total="$clen" '
