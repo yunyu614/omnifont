@@ -1,7 +1,7 @@
 id=omnifont
 name=OmniFont 字体管家
-version=v4.0.0-rc.1
-versionCode=40001
+version=v4.0.0-rc.2
+versionCode=40002
 author=yunyu614
 description=跨分区字体扫描与解析、事务化字体应用、备份恢复与开机守卫；支持 Magisk、KernelSU、KernelSU Next、SukiSU、APatch。具体 ROM 与挂载后端以设备检测结果为准。
 webui=1
