@@ -307,11 +307,19 @@ _rollback() {
                 p=$(sed -n 's/^target_perm=//p' "$BACKUP/meta.txt" | head -1)
                 u=$(sed -n 's/^target_uid=//p' "$BACKUP/meta.txt" | head -1)
                 g=$(sed -n 's/^target_gid=//p' "$BACKUP/meta.txt" | head -1)
-                [ -n "$p" ] && chmod "$p" "$TARGET" 2>/dev/null || :
-                [ -n "$u" ] && [ -n "$g" ] && chown "$u:$g" "$TARGET" 2>/dev/null || :
+                if [ -n "$p" ]; then
+                    chmod "$p" "$TARGET" 2>/dev/null || problems="$problems target-mode-restore-failed;"
+                fi
+                if [ -n "$u" ] && [ -n "$g" ]; then
+                    chown "$u:$g" "$TARGET" 2>/dev/null || problems="$problems target-owner-restore-failed;"
+                fi
                 c=$(sed -n 's/^target_context=//p' "$BACKUP/meta.txt" | head -1)
-                if [ -n "$c" ] && command -v chcon >/dev/null 2>&1; then
-                    chcon "$c" "$TARGET" 2>/dev/null || problems="$problems target-context-restore-failed;"
+                if [ -n "$c" ]; then
+                    if command -v chcon >/dev/null 2>&1; then
+                        chcon "$c" "$TARGET" 2>/dev/null || problems="$problems target-context-restore-failed;"
+                    else
+                        problems="$problems target-context-restore-unavailable;"
+                    fi
                 fi
                 [ -z "$problems" ] && restored=file ;;
             link)
