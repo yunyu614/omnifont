@@ -1174,9 +1174,10 @@
     }
     try {
       // 首页只取状态和字体库；昂贵的全量槽位分类延迟到用户打开「槽位」页时再执行。
-      const results = await Promise.all([omni('status'), omni('fonts')]);
-      const st = results[0] || { ok: false };
-      const fl = results[1] || {};
+      const home = await omni('home');
+      if (!home || home.ok === false) throw new Error(home && home.error ? home.error : '首页数据读取失败');
+      const st = home.status || { ok: false };
+      const fl = home.fonts || {};
       S.status = st;
       if (Array.isArray(fl.list)) {
         S.fonts = fl.list;
