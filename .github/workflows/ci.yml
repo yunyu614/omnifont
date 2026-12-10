@@ -59,6 +59,11 @@ jobs:
         run: sh test/update-recovery.sh
       - name: Check multi-partition mount transaction
         run: sh test/mount-transaction.sh
+      - name: Check font apply preflight
+        run: |
+          sh -n module/core/preflight.sh
+          sh -n test/preflight.sh
+          sh test/preflight.sh
       - name: Check v4 font parser
         run: |
           node --check module/webroot/v4/font-parser.js
