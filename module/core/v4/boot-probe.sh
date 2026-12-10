@@ -11,7 +11,7 @@ _ofv4_probe_escape() {
         gsub(/"/, "\\\"");
         gsub(/\r/, "\\r");
         gsub(/\t/, "\\t");
-        gsub(/\n/, "\\n");
+        gsub(/\n/, "\n");
         printf "%s", $0
     }'
 }
@@ -47,7 +47,7 @@ ofv4_probe_status_json() {
     records=0
     [ -f "$OFV4_PROBE_LOG" ] && records=$(wc -l < "$OFV4_PROBE_LOG" 2>/dev/null | tr -d ' ')
     case "$records" in ''|*[!0-9]*) records=0 ;; esac
-    printf '{"schema":"omnifont.boot-probe-status.v1","enabled":%s,"records":%s}\\n' "$enabled" "$records"
+    printf '{"schema":"omnifont.boot-probe-status.v1","enabled":%s,"records":%s}\n' "$enabled" "$records"
 }
 ofv4_probe_report_json() {
     enabled=false
