@@ -191,6 +191,18 @@ if [ -n "$FT" ]; then
     sh "$MOD/font/engine.sh" validate "$FT" 2>/dev/null | grep -q '"ok":true'         && ok "font/engine validate" || bad "font/engine validate 失败"
     V=$(sh "$MOD/font/engine.sh" coverage "$FT" 2>/dev/null)
     case "$V" in latin|cjk|unknown) ok "font/engine coverage = $V" ;; *) bad "coverage 异常: $V" ;; esac
+
+    # 语言判定（槽位匹配依赖它）
+    LT=$(MODDIR="$MOD" sh "$MOD/engine/lang.sh" /system/fonts/NotoSerif-Regular.ttf 2>/dev/null)
+    case "$LT" in latin|both) ok "lang 判定拉丁字体 = $LT" ;; *) bad "lang 拉丁 = ${LT:-空}" ;; esac
+    if [ -f /system/fonts/NotoSansCJK-Regular.ttc ]; then
+        CT=$(MODDIR="$MOD" sh "$MOD/engine/lang.sh" /system/fonts/NotoSansCJK-Regular.ttc 2>/dev/null)
+        case "$CT" in cjk|both) ok "lang 判定 CJK 字体 = $CT" ;; *) bad "lang CJK = ${CT:-空}" ;; esac
+        T0=$(date +%s)
+        MODDIR="$MOD" sh "$MOD/font/engine.sh" unicode /system/fonts/NotoSansCJK-Regular.ttc >/dev/null 2>&1
+        T1=$(date +%s); DT=$((T1-T0))
+        [ "$DT" -le 10 ] && ok "unicode 扫 CJK TTC ${DT}s" || bad "unicode 扫 CJK TTC ${DT}s 超 10s"
+    fi
 else
     printf '  (无测试字体，跳过)
 '

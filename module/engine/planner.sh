@@ -71,12 +71,51 @@ printf '%s\n' "$CLASS" | while IFS='	' read -r name part size role risk fam lang
     [ "$risk" = "protected" ] && continue
 
     # 选择源字体
+    #
+    # 【关键】槽位语言必须和字体语言匹配。
+    # fonts.xml 里 sans-serif 家族第一位的槽位（Roboto-Regular.ttf 等）是西文入口，
+    # 中文字体自带西文字形，占用它会把西文设计整体换成中文字体的西文
+    # （FontMM issue #6 记录过这个坑）。
+    #
+    # 判定依赖 engine/lang.sh：latin / cjk / both / min / unknown
+    #   both 两种槽位都能用；latin 只能进西文槽；cjk 只能进中文槽；
+    #   min/unknown 只在没有更合适字体时兜底。
     src=""
     case "$role" in
-        core-main)  src="$cur"; [ -n "$src" ] || src="$cjk"; [ -n "$src" ] || src="$latin" ;;
-        core-cjk)   src="$cjk"; [ -n "$src" ] || src="$cur" ;;
-        core-latin) src="$latin"; [ -n "$src" ] || src="$cur" ;;
-        *)          src="$cur" ;;
+        core-main)
+            # 系统主入口：必须西文优先，纯中文字体不能顶
+            src="$latin"; [ -n "$src" ] || src="$cur"
+            if [ -n "$src" ]; then
+                fl=$(sh "$MODDIR/engine/lang.sh" "$FONTS/$src" 2>/dev/null)
+                case "$fl" in
+                    latin|both) ;;
+                    *) src="" ;;
+                esac
+            fi
+            ;;
+        core-cjk)
+            src="$cjk"; [ -n "$src" ] || src="$cur"
+            if [ -n "$src" ]; then
+                fl=$(sh "$MODDIR/engine/lang.sh" "$FONTS/$src" 2>/dev/null)
+                case "$fl" in
+                    cjk|both) ;;
+                    *) src="" ;;
+                esac
+            fi
+            ;;
+        core-latin)
+            src="$latin"; [ -n "$src" ] || src="$cur"
+            if [ -n "$src" ]; then
+                fl=$(sh "$MODDIR/engine/lang.sh" "$FONTS/$src" 2>/dev/null)
+                case "$fl" in
+                    latin|both) ;;
+                    *) src="" ;;
+                esac
+            fi
+            ;;
+        *)
+            src="$cur"
+            ;;
     esac
     # level 过滤：core 只换核心，all 换所有 safe
     [ "$level" = "core" ] && case "$role" in core-main|core-cjk|core-latin) ;; *) continue ;; esac

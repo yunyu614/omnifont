@@ -161,6 +161,105 @@ _unicode_coverage() {
     [ -n "$base" ] || base=0
     r=$(find_table "$F" "cmap" "$base" 2>/dev/null) || { echo '{"ok":false,"error":"无 cmap 表"}'; return 1; }
     set -- $r
+    coff=$1; clen=$2
+    [ -n "$clen" ] && [ "$clen" -gt 16 ] 2>/dev/null || { echo '{"ok":false,"error":"cmap 表长度异常"}'; return 1; }
+
+    # 一次性 dump cmap 表为十进制字节流，交给 awk 解析。
+    # 旧实现每组调 u32（xxd fork），15284 组要 86 秒；这里只有 1 次 dd + 1 次 od。
+    TMP="${TMPDIR:-/tmp}/omnifont_cmap.$$"
+    dd if="$F" bs=1 skip="$coff" count="$clen" 2>/dev/null | od -An -tu1 -v > "$TMP" 2>/dev/null
+
+    awk -v total="$clen" '
+    BEGIN {
+        # Script 范围（与任务书一致）
+        RS_=32;   RE_=591
+        # 用数组存范围
+        split("32:591:latin 880:1023:greek 1024:1279:cyrillic 1424:1535:hebrew 1536:1791:arabic 8192:11263:symbols 12352:12543:kana 19968:40959:cjk 44032:55215:hangul 127744:129791:emoji", R, " ")
+        nR = 10
+        for (i = 1; i <= nR; i++) {
+            split(R[i], pv, ":")
+            rstart[i] = pv[1]; rend[i] = pv[2]; rname[i] = pv[3]
+            hit[i] = 0
+        }
+    }
+    { for (i = 1; i <= NF; i++) b[n++] = $i + 0 }
+    END {
+        if (n < 16) { print "{\"ok\":false,\"error\":\"cmap 数据不足\"}"; exit 1 }
+        # 在表内扫描子表：offset(4) len(2) ver(2)，直到找 format 4 或 12
+        # cmap header: version(2) numTables(2)
+        ntab = b[2] * 256 + b[3]
+        off4 = -1; off12 = -1
+        for (t = 0; t < ntab; t++) {
+            sp0 = 4 + t * 8
+            if (sp0 + 7 >= n) break
+            soff = ((b[sp0+4]*256 + b[sp0+5])*256 + b[sp0+6])*256 + b[sp0+7]
+            if (soff + 3 >= n) continue
+            fmt = b[soff]*256 + b[soff+1]
+            if (fmt == 12 && off12 < 0) off12 = soff
+            if (fmt == 4  && off4  < 0) off4  = soff
+        }
+        fmt = 0; cnt = 0
+        if (off12 >= 0) {
+            fmt = 12
+            ng = (((b[off12+12]*256 + b[off12+13])*256 + b[off12+14])*256 + b[off12+15])
+            cnt = ng
+            cap = (ng > 100000) ? 100000 : ng
+            for (g = 0; g < cap; g++) {
+                gp = off12 + 16 + g * 12
+                if (gp + 7 >= n) break
+                gs = (((b[gp]*256 + b[gp+1])*256 + b[gp+2])*256 + b[gp+3])
+                ge = (((b[gp+4]*256 + b[gp+5])*256 + b[gp+6])*256 + b[gp+7])
+                addRange(gs, ge)
+            }
+        } else if (off4 >= 0) {
+            fmt = 4
+            segx2 = b[off4+6]*256 + b[off4+7]
+            segs = int(segx2 / 2)
+            cnt = segs
+            for (g = 0; g < segs; g++) {
+                ep = off4 + 14 + g * 2
+                sp = off4 + 16 + segs * 2 + g * 2
+                if (ep + 1 >= n || sp + 1 >= n) break
+                ec = b[ep]*256 + b[ep+1]
+                sc = b[sp]*256 + b[sp+1]
+                if (sc > ec) continue
+                addRange(sc, ec)
+            }
+        } else {
+            print "{\"ok\":false,\"error\":\"没有可用的 cmap 子表（format 4/12）\"}"
+            exit 1
+        }
+        out = ""
+        for (i = 1; i <= nR; i++) {
+            tot = rend[i] - rstart[i] + 1
+            pct = (tot > 0) ? int(hit[i] * 100 / tot) : 0
+            if (pct > 100) pct = 100
+            out = out (i > 1 ? "," : "") "\"" rname[i] "\":" pct
+        }
+        printf "{\"ok\":true,\"cmapFormat\":%d,\"entries\":%d,\"ranges\":{%s}}\n", fmt, cnt, out
+    }
+    function addRange(gs, ge,   i, a, b2, rs, re) {
+        for (i = 1; i <= nR; i++) {
+            rs = rstart[i] + 0; re = rend[i] + 0
+            if (ge < rs || gs > re) continue
+            a = (gs > rs) ? gs : rs
+            b2 = (ge < re) ? ge : re
+            if (b2 >= a) hit[i] += b2 - a + 1
+        }
+    }
+    ' "$TMP" 2>/dev/null
+
+    RC=$?
+    rm -f "$TMP" 2>/dev/null
+    return $RC
+}
+
+_coverage() {
+    # TTC 的 cmap 在第一个面的表目录里，不能用绝对 0
+    base=$(_face_offset 0 2>/dev/null || echo 0)
+    [ -n "$base" ] || base=0
+    r=$(find_table "$F" "cmap" "$base" 2>/dev/null) || { echo '{"ok":false,"error":"无 cmap 表"}'; return 1; }
+    set -- $r
     coff=$1
     n=$(u16 "$F" $((coff + 2)) 2>/dev/null || echo 0)
     [ "$n" -gt 0 ] 2>/dev/null || { echo '{"ok":false,"error":"cmap 子表数为零"}'; return 1; }
