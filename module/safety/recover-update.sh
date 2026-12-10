@@ -37,6 +37,11 @@ if [ -f "$BK/safety/recover-update.sh" ]; then
 elif [ -f "$BK/.no-recover-update" ]; then
     rm -f "$MODDIR/safety/recover-update.sh" 2>/dev/null
 fi
+# post-fs-data 最后原子恢复：在所有目录和辅助脚本恢复完成前，保留当前可重复执行的恢复入口。
+if [ -f "$BK/post-fs-data.sh" ]; then
+    cp -p "$BK/post-fs-data.sh" "$MODDIR/post-fs-data.sh.tmp" 2>/dev/null &&
+        mv -f "$MODDIR/post-fs-data.sh.tmp" "$MODDIR/post-fs-data.sh" 2>/dev/null || FAIL=1
+fi
 
 for f in module.prop post-fs-data.sh service.sh uninstall.sh; do
     [ -s "$MODDIR/$f" ] || { log "恢复复核缺少 $f"; FAIL=1; }
