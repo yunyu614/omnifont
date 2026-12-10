@@ -122,7 +122,15 @@ ofv4_profile_dump_json() {
     done
     set +f
     IFS=$old_ifs
-    printf '],"included_bytes":%s,"limits":{"per_file_bytes":%s,"total_bytes":%s}}\n' "$total" "$max_file" "$max_total"
+    printf '],"included_bytes":%s,"runtime_font_config":{"status":' "$total"
+    _ofv4_json_string "$runtime_status"
+    printf ',"truncated":%s,"size_bytes":%s,"text":' "$runtime_truncated" "$runtime_bytes"
+    if [ "$runtime_status" = service-config-observed ]; then
+        _ofv4_json_string "$runtime_dump"
+    else
+        printf 'null'
+    fi
+    printf '},"limits":{"per_file_bytes":%s,"total_bytes":%s,"runtime_dump_bytes":2097152}}\n' "$max_file" "$max_total"
 }
 
 # One-shot evidence bundle: profile metadata/inventory plus explicitly requested XML.
