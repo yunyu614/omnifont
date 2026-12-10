@@ -1,0 +1,38 @@
+'use strict';
+const assert = require('node:assert/strict');
+const bundleApi = require('../module/webroot/v4/rom-font-profile-bundle.js');
+const xml = '<familyset><family name="sans-serif"><font>Roboto-Regular.ttf</font><font>Broken.ttf</font></family></familyset>';
+const bundle = {
+  schema: 'omnifont.profile-bundle.v1', read_only: true,
+  profile: {
+    schema: 'omnifont.profile-report.v1',
+    device: { manufacturer: 'Xiaomi', device: 'fixture' },
+    manager: { name: 'kernelsu' }, rom: { family: 'hyperos', confidence: 'low' },
+    font_inventory: [
+      { path: '/system/fonts/Roboto-Regular.ttf', exists: true, is_symlink: false, size_bytes: 100 },
+      { path: '/product/fonts/Roboto-Regular.ttf', exists: true, is_symlink: true, size_bytes: 100 },
+      { path: '/system/fonts/Broken.ttf', exists: false, is_symlink: true, size_bytes: 0 }
+    ]
+  },
+  configuration_dump: {
+    schema: 'omnifont.profile-dump.v1',
+    sources: [
+      { path: '/system/etc/fonts.xml', status: 'included', size_bytes: Buffer.byteLength(xml), sha256: 'a'.repeat(64), xml },
+      { path: '/vendor/etc/fonts_customization.xml', status: 'too-large', size_bytes: 5000000, sha256: 'b'.repeat(64), xml: null }
+    ]
+  }
+};
+const result = bundleApi.analyzeBundle(bundle);
+assert.equal(result.ok, true);
+assert.equal(result.device.device, 'fixture');
+assert.equal(result.sourceStatus.length, 2);
+assert.equal(result.sourceStatus[1].status, 'too-large');
+const audit = Object.fromEntries(result.analysis.fontReferenceAudit.map(x => [x.file, x]));
+assert.equal(audit['Roboto-Regular.ttf'].status, 'multiple-candidates');
+assert.equal(audit['Broken.ttf'].status, 'dangling-symlink');
+assert.ok(result.analysis.reports[0].warnings.includes('OEM_CUSTOMIZATION_SEMANTICS_UNRESOLVED') === false);
+assert.throws(() => bundleApi.analyzeBundle({}), e => e.code === 'PROFILE_BUNDLE_SCHEMA');
+const noXml = structuredClone(bundle);
+noXml.configuration_dump.sources = [{path:'/system/etc/fonts.xml',status:'too-large',xml:null}];
+assert.throws(() => bundleApi.analyzeBundle(noXml), e => e.code === 'PROFILE_BUNDLE_NO_XML');
+console.log('v4 profile bundle adapter tests: PASS');
