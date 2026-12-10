@@ -35,6 +35,20 @@ ofx_detect
 [ "$OFX_ROM_VERSION" = OS4.0 ]
 [ "$OFX_ROM_EVIDENCE" = ro.mi.os.version.name+legacy-miui-compat-property ]
 
+# Exercise the apply planner's exact runtime map and transaction ownership gate
+# without touching the host module directory or system font paths.
+TMPROOT=$(mktemp -d)
+mkdir -p "$TMPROOT/config"
+OFX_TEST_SOURCE_ONLY=1 MODDIR="$TMPROOT" . "$ROOT/module/core/xiaomi/apply.sh"
+OFX_RUNTIME_DUMP=$(cat "$FIXTURE")
+[ "$(ofx_runtime_map_ok)" = ok ] || { echo "K100PM runtime mapping gate rejected fixture"; exit 1; }
+[ "$(ofx_percent '{"ranges":{"latin":100,"cjk":64}}' cjk)" = 64 ]
+printf 'system\tRoboto-Regular.ttf\tsrc.ttf\tdeadbeef\nsystem\tMiSansL3.otf\tsrc.ttf\tdeadbeef\nsystem\tNotoSansCJK-Regular.ttc\tsrc.ttc\tdeadbeef\n' > "$TMPROOT/config/mount-txn"
+ofx_txn_is_ours || { echo "Xiaomi transaction ownership check rejected its own plan"; exit 1; }
+printf 'system\tForeign.ttf\tsrc.ttf\tdeadbeef\n' >> "$TMPROOT/config/mount-txn"
+if ofx_txn_is_ours; then echo "foreign transaction unexpectedly accepted"; exit 1; fi
+rm -rf "$TMPROOT"
+
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT HUP INT TERM
 OFX_RUNTIME_DUMP_FILE="$FIXTURE" ofx_plan > "$tmp"
