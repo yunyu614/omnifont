@@ -253,77 +253,74 @@ _verify() {
 }
 
 _rollback() {
-    restored="none"; problems=""
-    # 无元数据意味着模块从未成功备份，不能推断系统原文件原本不存在。
-    # fail-safe：不碰系统目标和 WebView 链，避免“首次安装前点恢复”误删系统文件。
+    problems=""
+    restored="unchanged"
+    [ -f "$TARGET.tmp" ] && rm -f "$TARGET.tmp" 2>/dev/null
     if [ ! -f "$BACKUP/meta.txt" ]; then
-        rm -f "$TARGET.tmp" 2>/dev/null
         echo '{"ok":true,"backend":"theme_copy","restored":"unknown","note":"无备份记录，未修改系统主题文件"}'
         return 0
     fi
-    # 1. 恢复原始主题字体（按类型恢复）
-    ttype=""
-    [ -f "$BACKUP/meta.txt" ] && ttype=$(sed -n 's/^target_type=//p' "$BACKUP/meta.txt" 2>/dev/null)
-    case "$ttype" in
-        file)
-            if [ -f "$BACKUP/Roboto-Regular.ttf" ]; then
-                cp -f "$BACKUP/Roboto-Regular.ttf" "$TARGET" 2>/dev/null && restored="file" || problems="$problems restore-file-failed;"
-                # 还原权限/属主
-                p=$(sed -n 's/^target_perm=//p' "$BACKUP/meta.txt" 2>/dev/null)
-                u=$(sed -n 's/^target_uid=//p' "$BACKUP/meta.txt" 2>/dev/null)
-                g=$(sed -n 's/^target_gid=//p' "$BACKUP/meta.txt" 2>/dev/null)
-                [ -n "$p" ] && chmod "$p" "$TARGET" 2>/dev/null
-                [ -n "$u" ] && [ -n "$g" ] && chown "$u:$g" "$TARGET" 2>/dev/null
-                # context 尽力还原（失败明确报告）
-                c=$(sed -n 's/^target_context=//p' "$BACKUP/meta.txt" 2>/dev/null)
+    _backup_valid || {
+        echo '{"ok":false,"backend":"theme_copy","error":"备份完整性校验失败，拒绝恢复"}'
+        return 1
+    }
+    applied_hash=""
+    [ -f "$BACKUP/applied.sha256" ] && applied_hash=$(cat "$BACKUP/applied.sha256" 2>/dev/null)
+    current_hash=""
+    [ -f "$TARGET" ] && current_hash=$(_hash_file "$TARGET" 2>/dev/null)
+    if [ -n "$applied_hash" ] && [ "$current_hash" = "$applied_hash" ]; then
+        ttype=$(sed -n 's/^target_type=//p' "$BACKUP/meta.txt" | head -1)
+        case "$ttype" in
+            file)
+                cp -p "$BACKUP/Roboto-Regular.ttf" "$TARGET.restore.$$" 2>/dev/null &&
+                    mv -f "$TARGET.restore.$$" "$TARGET" 2>/dev/null || problems="$problems target-file-restore-failed;"
+                p=$(sed -n 's/^target_perm=//p' "$BACKUP/meta.txt" | head -1)
+                u=$(sed -n 's/^target_uid=//p' "$BACKUP/meta.txt" | head -1)
+                g=$(sed -n 's/^target_gid=//p' "$BACKUP/meta.txt" | head -1)
+                [ -n "$p" ] && chmod "$p" "$TARGET" 2>/dev/null || :
+                [ -n "$u" ] && [ -n "$g" ] && chown "$u:$g" "$TARGET" 2>/dev/null || :
+                c=$(sed -n 's/^target_context=//p' "$BACKUP/meta.txt" | head -1)
                 if [ -n "$c" ] && command -v chcon >/dev/null 2>&1; then
-                    chcon "$c" "$TARGET" 2>/dev/null || problems="$problems context-restore-failed;"
+                    chcon "$c" "$TARGET" 2>/dev/null || problems="$problems target-context-restore-failed;"
                 fi
-            else
-                problems="$problems backup-missing;"
-            fi
-            ;;
-        link)
-            lk=$(sed -n 's/^target_link=//p' "$BACKUP/meta.txt" 2>/dev/null)
-            rm -f "$TARGET" 2>/dev/null
-            [ -n "$lk" ] && ln -sf "$lk" "$TARGET" 2>/dev/null && restored="link"
-            ;;
-        *)
-            # 原本不存在 → 删掉我们创建的
-            rm -f "$TARGET" 2>/dev/null
-            restored="absent"
-            ;;
-    esac
-    rm -f "$TARGET.tmp" 2>/dev/null
-
-    # 2. 恢复 webview：优先用备份的原始指向
-    orig=""
-    [ -f "$BACKUP/webview-link.txt" ] && orig=$(cat "$BACKUP/webview-link.txt" 2>/dev/null)
-    if [ -z "$orig" ] && [ -f "$BACKUP/webview-file.bak" ]; then
-        rm -f "$WEBVIEW" 2>/dev/null
-        cp -f "$BACKUP/webview-file.bak" "$WEBVIEW" 2>/dev/null
-        printf '{"ok":true,"backend":"theme_copy","restored":"file"}\n'
-        return 0
-    fi
-    # 没有备份就不猜原始路径，只删掉我们创建的软链
-    if [ -n "$orig" ]; then
-        rm -f "$WEBVIEW" 2>/dev/null
-        ln -sf "$orig" "$WEBVIEW" 2>/dev/null
-        printf '{"ok":true,"backend":"theme_copy","restored":"%s","problems":"%s"}\n' "$orig" "$problems"
+                [ -z "$problems" ] && restored=file ;;
+            link)
+                lk=$(cat "$BACKUP/target-link.txt" 2>/dev/null)
+                if [ -n "$lk" ] && ln -sfn "$lk" "$TARGET" 2>/dev/null; then restored=link
+                else problems="$problems target-link-restore-failed;"; fi ;;
+            none)
+                if rm -f "$TARGET" 2>/dev/null; then restored=absent
+                else problems="$problems target-remove-failed;"; fi ;;
+            *) problems="$problems invalid-target-type;" ;;
+        esac
+    elif [ -n "$applied_hash" ]; then
+        problems="$problems target-changed-after-apply-not-overwritten;"
     else
-        # 原始状态没有 WebView 文件/链接时，只移除当前仍指向本模块目标的链接；
-        # 不触碰后来被系统或用户替换成其他目标的链接。
-        cur=$(readlink "$WEBVIEW" 2>/dev/null)
-        if [ "$cur" = "$TARGET" ]; then
-            rm -f "$WEBVIEW" 2>/dev/null
-            webview_restored="absent"
-        else
-            webview_restored="unchanged"
-        fi
-        printf '{"ok":true,"backend":"theme_copy","restored":"%s","webview":"%s","problems":"%s","note":"原始状态无 WebView 文件/链接"}\n' "$restored" "$webview_restored" "$problems"
+        restored=not-applied
     fi
+    webview_current=$(readlink "$WEBVIEW" 2>/dev/null)
+    if [ "$webview_current" = "$TARGET" ]; then
+        wtype=$(sed -n 's/^webview_type=//p' "$BACKUP/meta.txt" | head -1)
+        case "$wtype" in
+            link)
+                orig=$(cat "$BACKUP/webview-link.txt" 2>/dev/null)
+                if [ -n "$orig" ] && ln -sfn "$orig" "$WEBVIEW" 2>/dev/null; then :
+                else problems="$problems webview-link-restore-failed;"; fi ;;
+            file)
+                rm -f "$WEBVIEW" 2>/dev/null
+                cp -p "$BACKUP/webview-file.bak" "$WEBVIEW" 2>/dev/null || problems="$problems webview-file-restore-failed;" ;;
+            none)
+                rm -f "$WEBVIEW" 2>/dev/null || problems="$problems webview-remove-failed;" ;;
+            *) problems="$problems invalid-webview-type;" ;;
+        esac
+    fi
+    if [ -n "$problems" ]; then
+        printf '{"ok":false,"backend":"theme_copy","restored":"%s","problems":"%s"}\n' "$restored" "$problems"
+        return 1
+    fi
+    printf '{"ok":true,"backend":"theme_copy","restored":"%s"}\n' "$restored"
+    return 0
 }
-
 _backup_status() {
     if [ ! -f "$BACKUP/meta.txt" ]; then
         echo '{"ok":true,"hasBackup":false}'
