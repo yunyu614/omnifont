@@ -66,6 +66,17 @@ case "$1" in
         ;;
 esac
 
+# Direct boot-time and manager-triggered mounts share the same lock as WebUI
+# apply/rollback commands. Nested calls inherit OMNI_LOCK_HELD from omni.sh.
+if [ "${OMNI_LOCK_HELD:-0}" != "1" ]; then
+    . "$MODDIR/core/operation-lock.sh" || exit 1
+    omni_lock_acquire || {
+        echo '{"ok":false,"error":"已有字体挂载事务正在执行，本次挂载未启动"}'
+        exit 1
+    }
+    trap 'omni_lock_release' EXIT HUP INT TERM
+fi
+
 mkdir -p "$TXNDIR" 2>/dev/null
 
 # 当前配置摘要（决定是否需要重做）
