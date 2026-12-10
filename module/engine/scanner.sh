@@ -45,7 +45,7 @@ CACHE_TSV="$MODDIR/config/scan-cache.tsv"
 KEYFILE="$MODDIR/config/scan-cache.key"
 
 # 缓存 key：系统指纹 + API + 字体目录状态（目录变了就失效）
-SCAN_KEY="$(getprop ro.build.fingerprint 2>/dev/null)|$(getprop ro.build.version.sdk 2>/dev/null)|$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1)"
+SCAN_KEY="$(getprop ro.build.fingerprint 2>/dev/null)|$(getprop ro.build.version.sdk 2>/dev/null)|$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1)|scan-v2"
 
 TSV=0
 [ "$1" = "tsv" ] && TSV=1
