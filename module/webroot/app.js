@@ -1137,6 +1137,7 @@
   async function loadSlots(force) {
     if (S.slotsLoading || (S.slotsLoaded && !force)) return;
     S.slotsLoading = true;
+    if (S.tab === 'slots') render();
     try {
       const sl = await omni('slots-detail');
       if (sl && Array.isArray(sl.slots)) {
