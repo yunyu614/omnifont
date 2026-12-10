@@ -5,8 +5,8 @@
 ofv4_json_escape() {
     printf '%s' "$1" | awk '{
         if (NR > 1) printf "\\n";
-        gsub(/\\r/, "\\r");
-        gsub(/\\t/, "\\t");
+        gsub(/\r/, "\\r");
+        gsub(/\t/, "\\t");
         gsub(/\\/, "\\\\");
         gsub(/"/, "\\\"");
         printf "%s", $0
