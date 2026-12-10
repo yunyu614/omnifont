@@ -62,6 +62,11 @@ jobs:
           sh test/v4-manager-detect.sh
       - name: Check updater version comparison
         run: sh test/update-version.sh
+      - name: Check shared font operation lock
+        run: |
+          sh -n module/core/operation-lock.sh
+          sh -n test/operation-lock.sh
+          sh test/operation-lock.sh
       - name: Check interrupted-update recovery
         run: sh test/update-recovery.sh
       - name: Check multi-partition mount transaction
