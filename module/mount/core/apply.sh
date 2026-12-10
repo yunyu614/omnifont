@@ -138,9 +138,13 @@ case "$verr" in
     *'"ok":true'*) ;;
     *)
         _log error "验证失败: $verr，开始回滚"
-        sh "$MT/backend/$backend.sh" rollback >/dev/null 2>&1
-        printf '{"ok":false,"txn":"%s","backend":"%s","error":"验证失败，已回滚","detail":%s}\n' \
-            "$txn" "$backend" "$(sh "$MODDIR/core/jstr.sh" "$verr")"
+        rb=$(sh "$MT/backend/$backend.sh" rollback 2>/dev/null)
+        case "$rb" in
+            *'"ok":true'*) rb_state="restored" ;;
+            *) rb_state="restore-failed"; _log error "回滚未确认成功: $rb" ;;
+        esac
+        printf '{"ok":false,"txn":"%s","backend":"%s","error":"验证失败","rollback":"%s","detail":%s,"rollbackDetail":%s}\n' \
+            "$txn" "$backend" "$rb_state" "$(sh "$MODDIR/core/jstr.sh" "$verr")" "$(sh "$MODDIR/core/jstr.sh" "$rb")"
         exit 1
         ;;
 esac
