@@ -21,8 +21,8 @@ case "${1:-diagnose}" in
         ofv4_detect_rom
         ofv4_detect_manager_capabilities
         ofv4_profile_inventory
-        printf 'manager=%s\nmanager_confidence=%s\nrom=%s\nrom_version=%s\nandroid_sdk=%s\n' \
-            "$OFV4_MANAGER" "$OFV4_MANAGER_CONFIDENCE" "$OFV4_ROM" "$OFV4_ROM_VERSION" "$OFV4_ANDROID_SDK"
+        printf 'manager=%s\nmanager_confidence=%s\nrom=%s\nrom_version=%s\nrom_confidence=%s\nrom_evidence=%s\nandroid_sdk=%s\n'
+            "$OFV4_MANAGER" "$OFV4_MANAGER_CONFIDENCE" "$OFV4_ROM" "$OFV4_ROM_VERSION" "${OFV4_ROM_CONFIDENCE:-none}" "${OFV4_ROM_EVIDENCE:-none}" "$OFV4_ANDROID_SDK"
         printf 'mount_provider=%s\nsystem_overlay=%s\nmetamodule=%s\n' \
             "$OFV4_MOUNT_PROVIDER" "$OFV4_HAS_SYSTEM_OVERLAY" "$OFV4_METAMODULE"
         printf 'font_configs=%s\nfont_directories=%s\nfont_symlinks=%s\n' \
