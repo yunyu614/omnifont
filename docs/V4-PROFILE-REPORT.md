@@ -48,14 +48,6 @@ The opt-in `profile-dump` and `profile-bundle` commands also attempt the read-on
 
 The offline runtime evidence parser recognizes AOSP named-family, fallback-family, font path, TTC index, variation-axis, and updated-from records. It reports the current FontManagerService configuration returned by the service command. This is stronger than merely reading a static XML file, but it does **not** prove that a particular application process, Typeface request, or text run selected or rendered a given font. Runtime paths are cross-referenced against the shallow file inventory without claiming the inventory is exhaustive.
 
-The offline bundle analyzer also emits `fontLoadingSummary` and `fontLoadingAssessment` (`omnifont.font-loading-assessment.v1`). For every font filename referenced by parsed static configuration, it correlates:
-- parsed configuration references and their source paths;
-- matching candidate paths in the collected font inventory, including missing and dangling-symlink states;
-- mount visibility for candidate paths in the collector's mount namespace;
-- same-basename paths in the FontManagerService dump, including an `updated-from` original path when present.
-
-Stage labels are intentionally conservative: `candidate-mount-visible` is not proof of mount ownership or success; `runtime-path-observed` means only that a matching basename appears in the service dump; `not-observed-in-runtime-config` is not a failure verdict when the dump is truncated or OEM-formatted. A missing runtime dump is reported as unavailable, not as evidence that Android has no FontManagerService. The final two stages, app Typeface selection and glyph rendering, remain `not-established` because this offline collector has no per-process Typeface instrumentation or rendering probe.
-
 Android 12 introduced FontManagerService-managed updatable fonts. AOSP stores managed font files under `/data/fonts` (including `/data/fonts/files`) and keeps a guarded configuration under `/data/fonts/config`. OmniFont inventories file metadata under `/data/fonts/files`; it does not read private service configuration files or modify the updatable-font store. Android 15+ `font_fallback.xml` is included among configuration candidates alongside legacy `fonts.xml`.
 
 AOSP references:
