@@ -54,7 +54,7 @@
             tag: axis.attrs.tag || null,
             styleValue: axis.attrs.stylevalue === undefined ? null : Number(axis.attrs.stylevalue)
           }));
-          const validAxes = axes.filter(axis => typeof axis.tag === 'string' && /^[\\x20-\\x7e]{4}$/.test(axis.tag) && Number.isFinite(axis.styleValue));
+          const validAxes = axes.filter(axis => typeof axis.tag === 'string' && /^[\x20-\x7e]{4}$/.test(axis.tag) && Number.isFinite(axis.styleValue));
           return {
             file: (f.text || '').trim(),
             index: f.attrs.index === undefined ? 0 : Number(f.attrs.index),
@@ -150,7 +150,8 @@
       model: 'static-xml-structure-only',
       families: families.map((family, index) => ({
         index, name: family.name, role: family.role, lang: family.lang,
-        variant: family.variant, fallbackFor: family.fallbackFor,
+        variant: family.variant,
+        fontFallbacks: family.fonts.map((font, fontIndex) => font.fallbackFor ? { fontIndex, fallbackFor: font.fallbackFor, file: font.file } : null).filter(Boolean),
         documentOrder: family.documentOrder, sourcePath: family.sourcePath
       })),
       fallbackGroups,
