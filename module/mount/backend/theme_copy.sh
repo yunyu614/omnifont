@@ -207,11 +207,19 @@ _apply() {
         echo '{"ok":false,"backend":"theme_copy","error":"替换失败"}'; return 1;
     }
 
-    # 修链；链接失败必须恢复目标文件，不能返回假成功。
-    [ -L "$WEBVIEW" ] && rm -f "$WEBVIEW" 2>/dev/null
-    if ! ln -sf "$TARGET" "$WEBVIEW" 2>/dev/null; then
+    # 在同目录创建临时软链，再原子替换，避免先删除原链后创建失败导致丢失。
+    webview_dir=$(dirname "$WEBVIEW")
+    [ -d "$webview_dir" ] || {
         _rollback >/dev/null 2>&1
-        echo '{"ok":false,"backend":"theme_copy","error":"WebView 字体链接创建失败，已尝试恢复"}'; return 1
+        echo '{"ok":false,"backend":"theme_copy","error":"WebView 字体目录不存在，已尝试恢复"}'; return 1
+    }
+    webview_tmp="$WEBVIEW.omnifont.$"
+    rm -f "$webview_tmp" 2>/dev/null
+    if ! ln -s "$TARGET" "$webview_tmp" 2>/dev/null ||
+       ! mv -f "$webview_tmp" "$WEBVIEW" 2>/dev/null; then
+        rm -f "$webview_tmp" 2>/dev/null
+        _rollback >/dev/null 2>&1
+        echo '{"ok":false,"backend":"theme_copy","error":"WebView 字体链接原子替换失败，已尝试恢复"}'; return 1
     fi
 
     # 应用后立即走同一套 verify 逻辑，确保返回成功前目标与字体链均有效。
