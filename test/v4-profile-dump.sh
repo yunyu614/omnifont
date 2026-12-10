@@ -21,6 +21,15 @@ if (!/^[a-f0-9]{64}$/.test(data.sources[0].sha256)) throw Error('source hash');
 if (data.included_bytes !== Buffer.byteLength(original)) throw Error('included byte accounting');
 console.log('v4 profile dump XML roundtrip: PASS');
 NODE
+printf '<familyset><family name="NoFinalNewline"/></familyset>' > "$fixture/no-final-newline.xml"
+OFV4_FONT_CONFIGS="$fixture/no-final-newline.xml"
+ofv4_profile_dump_json > "$tmp"
+node - "$tmp" "$fixture/no-final-newline.xml" <<'NODE'
+const fs = require('node:fs');
+const data = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+if (data.sources[0].xml !== fs.readFileSync(process.argv[3], 'utf8')) throw Error('no-final-newline roundtrip');
+console.log('v4 profile dump no-final-newline roundtrip: PASS');
+NODE
 printf '1234567' > "$fixture/one.xml"
 printf 'abcdefg' > "$fixture/two.xml"
 OFV4_FONT_CONFIGS="$fixture/one.xml;$fixture/two.xml"
