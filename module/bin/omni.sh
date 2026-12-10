@@ -329,9 +329,16 @@ restore)  sh "$MODDIR/bin/restore.sh" ;;
 # ---------- 删除字体 ----------
 font-del)
     N="$1"
-    case "$N" in */*|..*) echo '{"ok":false,"error":"非法文件名"}'; exit 1 ;; esac
+    case "$N" in ''|*/*|..*) echo '{"ok":false,"error":"非法文件名"}'; exit 1 ;; esac
     F="$FONTS/$N"
     [ -f "$F" ] || { echo '{"ok":false,"error":"字体不存在"}'; exit 1; }
+    for key in current cjk latin; do
+        active=$(cat "$CONFDIR/$key" 2>/dev/null | tr -d ' \r\n')
+        if [ "$active" = "$N" ]; then
+            echo '{"ok":false,"error":"该字体正在使用，请先切换字体或还原系统字体"}'
+            exit 1
+        fi
+    done
     rm -f "$F" && echo '{"ok":true}'
     ;;
 
