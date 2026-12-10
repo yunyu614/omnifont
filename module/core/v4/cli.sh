@@ -7,12 +7,13 @@ MODDIR=${0%/*}
 . "$MODDIR/profile-inspect.sh"
 . "$MODDIR/profile-report.sh"
 . "$MODDIR/boot-evidence.sh"
+. "$MODDIR/boot-probe.sh"
 . "$MODDIR/profile-dump.sh"
 . "$MODDIR/backend-contract.sh"
 
 ofv4_usage() {
     echo "OmniFont v4"
-    echo "Usage: sh cli.sh {diagnose|inspect|profile-report|profile-dump|profile-bundle|boot-evidence|plan|apply}"
+    echo "Usage: sh cli.sh {diagnose|inspect|profile-report|profile-dump|profile-bundle|boot-evidence|probe-enable|probe-disable|probe-status|probe-clear|plan|apply}"
 }
 
 case "${1:-diagnose}" in
@@ -54,6 +55,10 @@ case "${1:-diagnose}" in
         ofv4_profile_inventory
         ofv4_profile_bundle_json
         ;;
+    probe-enable) ofv4_probe_enable ;;
+    probe-disable) ofv4_probe_disable ;;
+    probe-status) ofv4_probe_status ;;
+    probe-clear) ofv4_probe_clear ;;
     plan)
         ofv4_backend_result false PROFILE_PLAN_NOT_IMPLEMENTED "Only read-only inspection is enabled in this build"
         exit 2
