@@ -49,6 +49,15 @@ esac
 
 case "$CMD" in
 
+# ---------- 首页聚合状态（单次 Root bridge 调用）----------
+home)
+    HOME_STATUS=$(sh "$MODDIR/bin/status.sh" 2>/dev/null)
+    HOME_FONTS=$(sh "$MODDIR/bin/omni.sh" fonts 2>/dev/null)
+    case "$HOME_STATUS" in *'"ok":true'*) ;; *) echo '{"ok":false,"error":"首页状态读取失败"}'; exit 1 ;; esac
+    case "$HOME_FONTS" in *'"ok":true'*) ;; *) echo '{"ok":false,"error":"字体库读取失败"}'; exit 1 ;; esac
+    printf '{"ok":true,"status":%s,"fonts":%s}\\n' "$HOME_STATUS" "$HOME_FONTS"
+    ;;
+
 # ---------- 状态 ----------
 status)
     sh "$MODDIR/bin/status.sh"
