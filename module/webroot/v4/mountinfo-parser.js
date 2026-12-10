@@ -45,6 +45,10 @@
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index].trim();
       if (!line) continue;
+      if (line === 'OMNIFONT_MOUNTINFO_CAPTURE_TRUNCATED') {
+        errors.push({ line: index + 1, code: 'CAPTURE_TRUNCATED' });
+        continue;
+      }
       const fields = line.split(' ');
       const separator = fields.indexOf('-');
       if (separator < 6 || separator + 3 >= fields.length) {
