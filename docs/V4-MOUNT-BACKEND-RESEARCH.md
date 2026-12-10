@@ -116,6 +116,6 @@ The mountinfo parser now emits a target observation for each known system/font d
 
 This is a path-coverage calculation, not a claim about the final VFS mount stack or font selection. Candidate records retain mount IDs so later observations can be compared without guessing provider ownership. The parser never promotes a candidate to a verified provider mount.
 
-The collector also records the current process mount-namespace link (for example, `mnt:[402653xxxx]`) and its collector PID. This makes separate profile bundles easier to compare and helps detect that two observations came from different mount namespaces. The namespace identifier is not a stable cross-reboot identity; it is only a runtime namespace inode label. A PID is likewise only meaningful within the captured boot/session.
+The collector also records the current process mount-namespace link (for example, `mnt:[402653xxxx]`). This makes separate profile bundles easier to compare and helps detect that two observations came from different mount namespaces. The namespace identifier is not a stable cross-reboot identity; it is only a runtime namespace inode label.
 
 When comparing an app/CLI observation with a system service observation, do not assume they share a namespace. A future collector must obtain mountinfo from the exact process context being evaluated, or explicitly report that the comparison is unavailable. Even a matching namespace label and exact target mountpoint do not establish Android Typeface selection or persistence after reboot.
