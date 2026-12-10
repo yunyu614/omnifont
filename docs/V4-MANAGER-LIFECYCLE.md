@@ -81,3 +81,20 @@ Official references:
 - KernelSU module boot scripts: https://kernelsu.org/guide/module.html
 - KernelSU metamodule execution order: https://kernelsu.org/guide/metamodule.html
 - APatch module lifecycle: https://apatch.dev/apm-guide
+
+## Optional OmniFont lifecycle probe (default off)
+
+The lifecycle probe is opt-in and records only OmniFont's own entry into the existing module hooks. It does not install additional hooks and does not invoke manager or third-party module scripts.
+
+From the installed module's `module/core/v4` directory, run:
+
+- `sh cli.sh probe-status` — report whether capture is enabled and the log path.
+- `sh cli.sh probe-enable` — explicitly enable capture for subsequent OmniFont hook invocations.
+- `sh cli.sh probe-disable` — stop future capture; existing records are retained.
+- `sh cli.sh probe-clear` — delete current and one rotated probe log.
+
+Records are written under `/data/adb/omnifont/boot-probe.jsonl` with directory mode 0700 and file mode 0600. The current log is bounded to approximately 256 KiB with one rotated copy. Each JSONL record includes the event name, wall-clock epoch, uptime, boot ID, this hook process's mount namespace, manager environment hint, boot-complete / boot-animation properties, and a narrowly filtered list of font mountpoint paths.
+
+The probe is disabled unless the user explicitly creates its enable marker via the CLI. Hook calls while disabled return without creating the state directory or log. The probe does not read font contents, alter mounts, edit system configuration, wait for boot, poll properties, or capture the full mount table. The mountpoint list is observational only and does not prove that a font is selected or rendered. A missing event can mean the relevant hook was not invoked, the module was disabled, or logging was unavailable; it is not by itself proof of a specific failure.
+
+The first event is recorded at entry to OmniFont's existing `post-fs-data.sh`, `post-mount.sh`, and `service.sh` hooks. Because Magisk does not provide the same `post-mount.sh` lifecycle contract as KernelSU/APatch, no Magisk post-mount event should be expected. The service event is emitted by the service script's own process before its existing background verification work.
