@@ -29,7 +29,7 @@
       if (canonical[sourcePath]) {
         return { roots: [canonical[sourcePath]], basis: 'canonical-aosp-config-path', confidence: 'high' };
       }
-      const match = /^\\/(system|system_ext|product|vendor|odm)\\/etc\\//.exec(sourcePath);
+      const match = /^\/(system|system_ext|product|vendor|odm)\/etc\//.exec(sourcePath);
       if (match) return {
         roots: ['/' + match[1] + '/fonts'],
         basis: rootKind === 'fonts-modification' ? 'partition-path-inference-for-customization' : 'partition-path-inference',
