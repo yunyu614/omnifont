@@ -77,8 +77,11 @@ ofv4_probe_font_snapshot() {
         ofv4_probe_record "runtime-font-snapshot-$_stage" "runtime_status=timeout-command-unavailable"
         return 0
     fi
-    _raw=$(timeout 2 cmd font dump 2>/dev/null)
-    _dump_rc=$?
+    if _raw=$(timeout 2 cmd font dump 2>/dev/null); then
+        _dump_rc=0
+    else
+        _dump_rc=$?
+    fi
     if [ "$_dump_rc" -ne 0 ]; then
         ofv4_probe_record "runtime-font-snapshot-$_stage" "runtime_status=timeout-or-command-failed;exit_code=$_dump_rc"
         return 0
