@@ -136,7 +136,7 @@
       else if (mountStatuses.includes('candidate-only')) mountStatus = 'candidate-mount-visible';
       else if (mountStatuses.includes('no-visible-covering-mount')) mountStatus = 'no-visible-covering-mount';
       const runtimeStatus = runtimeMatches.length
-        ? 'runtime-path-observed'
+        ? 'runtime-basename-observed'
         : runtimeFontObservation.status === 'unavailable' || runtimeFontObservation.status === 'analyzer-unavailable'
           ? 'runtime-evidence-unavailable'
           : runtimeFontObservation.truncated === true || runtimeFontObservation.status === 'service-config-observed-truncated'
