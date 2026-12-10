@@ -15,6 +15,7 @@ _rom_type() {
     miui=$(getprop ro.miui.ui.version.name 2>/dev/null)
     brand=$(getprop ro.product.brand 2>/dev/null | tr 'A-Z' 'a-z')
     manufacturer=$(getprop ro.product.manufacturer 2>/dev/null | tr 'A-Z' 'a-z')
+    case "$brand:$manufacturer" in xiaomi:*|redmi:*|*:xiaomi) ;; *) echo Unsupported; return ;; esac
     if [ -n "$hyper" ] && [ -n "$miui" ]; then echo Unsupported; return; fi
     [ -n "$hyper" ] && { echo HyperOS; return; }
     [ -n "$miui" ] && { echo MIUI; return; }
