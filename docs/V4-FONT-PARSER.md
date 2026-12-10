@@ -85,3 +85,6 @@ AOSP reference: `FontListParser.readFamilies` combines OEM named families and al
 Font references are now checked against a source-specific font directory when the configuration path provides a defensible clue. Canonical AOSP paths such as `/system/etc/fonts.xml` and `/product/etc/fonts_customization.xml` map to `/system/fonts` and `/product/fonts` respectively. Other known partition `/etc/` paths use a medium-confidence partition inference. Unknown source paths fall back to all known font roots with low confidence; callers may provide an explicit `fontRoots` override.
 
 A same-basename file found in different source roots is not automatically treated as an ambiguity: if each XML source resolves to one candidate in its own inferred root, the audit reports `present-in-multiple-source-roots`. Multiple candidates within the same source remain `multiple-candidates` and require review. This prevents a base system font and an OEM product font with the same filename from being incorrectly conflated.
+
+
+The font entry parser follows AOSP's current `FontListParser` treatment of the `style` attribute: only the literal `italic` sets the italic flag; other values are treated as upright/normal for the parsed style and retained with a warning rather than silently discarded. Font collection `index` defaults to zero and is preserved.
