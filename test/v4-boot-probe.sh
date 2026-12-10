@@ -15,7 +15,7 @@ ofv4_probe_record post-fs-data-entry
 # Explicit opt-in creates a private state directory and enables event capture.
 ofv4_probe_enable >/dev/null
 [ -f "$OFV4_PROBE_ENABLED_FILE" ]
-ofv4_probe_record 'test-"quoted"\\path'
+ofv4_probe_record 'test-"quoted"\path'
 [ -s "$OFV4_PROBE_LOG" ]
 node - "$OFV4_PROBE_LOG" <<'NODE'
 const fs=require('node:fs');
