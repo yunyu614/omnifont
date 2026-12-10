@@ -21,7 +21,7 @@ const bundle = {
   configuration_dump: {
     runtime_font_config: {
       status: 'service-config-observed', truncated: false,
-      text: 'Named Family (sans-serif)\\n  Family\\n    style = FontStyle {weight=400, slant=0}, path = /data/fonts/files/Roboto-Regular.ttf\\n      Font is updated from /system/fonts/Roboto-Regular.ttf\\nDump Fallback Families\\n  Fallback Family [0]: lang="zh-Hans"\\n    style = FontStyle {weight=400, slant=0}, path = /system/fonts/NotoSansCJK-Regular.ttc, index = 2'
+      text: 'Named Family (sans-serif)\n  Family\n    style = FontStyle {weight=400, slant=0}, path = /data/fonts/files/Roboto-Regular.ttf\n      Font is updated from /system/fonts/Roboto-Regular.ttf\nDump Fallback Families\n  Fallback Family [0]: lang="zh-Hans"\n    style = FontStyle {weight=400, slant=0}, path = /system/fonts/NotoSansCJK-Regular.ttc, index = 2'
     },
     schema: 'omnifont.profile-dump.v1',
     sources: [
