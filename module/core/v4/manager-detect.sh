@@ -31,15 +31,24 @@ ofv4_detect_manager() {
     fi
 
     if [ "$OFV4_MANAGER" = unknown ]; then
-        if [ -d /data/adb/ksu ] || [ -d /data/adb/ksud ]; then
+        _has_ksu=0 _has_apatch=0 _has_magisk=0
+        [ -d /data/adb/ksu ] || [ -d /data/adb/ksud ] && _has_ksu=1
+        [ -d /data/adb/ap ] || [ -d /data/adb/apatch ] && _has_apatch=1
+        [ -d /data/adb/magisk ] || [ -x /data/adb/magisk/magisk ] && _has_magisk=1
+        _count=$((_has_ksu + _has_apatch + _has_magisk))
+        if [ "$_count" -gt 1 ]; then
+            OFV4_MANAGER=ambiguous
+            OFV4_MANAGER_CONFIDENCE=low
+            _ofv4_add_evidence "multiple-manager-path-signatures"
+        elif [ "$_has_ksu" = 1 ]; then
             OFV4_MANAGER=kernelsu
             OFV4_MANAGER_CONFIDENCE=medium
             _ofv4_add_evidence "path:/data/adb/ksu"
-        elif [ -d /data/adb/ap ] || [ -d /data/adb/apatch ]; then
+        elif [ "$_has_apatch" = 1 ]; then
             OFV4_MANAGER=apatch
             OFV4_MANAGER_CONFIDENCE=medium
             _ofv4_add_evidence "path:/data/adb/ap"
-        elif [ -d /data/adb/magisk ] || [ -x /data/adb/magisk/magisk ]; then
+        elif [ "$_has_magisk" = 1 ]; then
             OFV4_MANAGER=magisk
             OFV4_MANAGER_CONFIDENCE=medium
             _ofv4_add_evidence "path:/data/adb/magisk"
