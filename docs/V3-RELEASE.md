@@ -236,3 +236,49 @@ Boot Guard 覆盖：空挂载回滚 / 无事务记录回滚 / 有效事务 mount
 2. **真机零验证**：全部挂载路径未在设备上跑过。
 3. **容器无 /data**：主题备份恢复的真实路径行为未测，只做了备份状态与幂等性。
 4. **TTC 逐面 validate**：仍未实现。
+
+---
+
+## 第七批修复（v3.0.0-r4 字体引擎）
+
+### 新增能力
+
+| 子命令 | 说明 |
+|---|---|
+| `faces` | TTC 逐面验证，每面独立检查表目录/名称/字重/字形数，报告损坏面序号 |
+| `unicode` | Unicode 覆盖统计，10 个 script 范围的百分比 |
+
+### 原始缺陷
+
+| 文件 | 问题 | 影响 |
+|---|---|---|
+| `font/engine.sh` | 只有 `ttc-faces` 读面数，无逐面验证 | 含损坏面的 TTC 被静默判为完全可用 |
+| `font/engine.sh` | `_size()` 用 `stat -c %s` | 软链槽位返回链接本身大小（33B），`info.size` 与 `_validate` 越界检查全部基于错误值 |
+| `font/engine.sh` | 无 cmap 码位覆盖统计 | 无法判断字体能覆盖哪些 script |
+| `font/engine.sh` | case 里有两个 `faces)` 分支 | 旧的 `_faces` 抢占新的 `_faces_report` |
+
+### 实测（容器真实字体）
+
+```text
+NotoSansCJK-Regular.ttc  faces=5
+  [0] Noto Sans CJK JP / Regular w=400 tables=23 ok=True
+  [1] Noto Sans CJK KR / Regular
+  [2] Noto Sans CJK SC / Regular
+  [3] Noto Sans CJK TC / Regular
+  [4] Noto Sans CJK HK / Regular
+
+NotoSansCJK-Regular.ttc  unicode fmt12 15284 组
+  cjk 99% kana 98% hangul 99% latin 43%
+
+NotoSerif-Regular.ttf    unicode fmt4 173 段
+  latin 94% greek 88% cyrillic 100%
+
+MiSansArabicVF.ttf       fvar wght:150-700(330)
+MiSansArabicVF.ttf       size 159072（软链，修复前 33）
+```
+
+### 仍未完成
+
+1. **TTC 的 fvar**：`fvar_axes` 不接受面偏移，对 TTC 只读第一个面的轴（实际 TTC 通常无 fvar）
+2. **glyphs 溢出**：maxp 的 numGlyphs 是 u16，CJK 字体报 65535 并标 `glyphOverflow:1`，真实字形数需读 `maxp` 以外的表
+3. **静态字体 `variable:1` 误报**：`is_variable` 只看 fvar 表存在，NotoSerif 被判可变（待确认是否真有 fvar）
