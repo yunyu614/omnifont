@@ -6,14 +6,14 @@ ROOT=${0%/*}/..
 
 MOCK_ROM=hyperos
 getprop() {
-    case "$1:$MOCK_ROM" in
-        ro.mi.os.version.name:hyperos) printf 'OS-test' ;;
-        ro.miui.ui.version.name:miui) printf 'V816' ;;
-        ro.build.version.oplusrom:coloros) printf '16' ;;
-        ro.vivo.os.version:originos) printf '6' ;;
-        ro.build.version.oneui:oneui) printf '8.0' ;;
-        ro.build.version.emui:emui) printf '14' ;;
-        ro.build.version.magic:magicui) printf '9' ;;
+    case "$1" in
+        ro.mi.os.version.name) [ "$MOCK_ROM" = hyperos ] && printf 'OS-test' ;;
+        ro.miui.ui.version.name) [ "$MOCK_ROM" = miui ] && printf 'V816' ;;
+        ro.build.version.oplusrom) [ "$MOCK_ROM" = coloros ] && printf '16' ;;
+        ro.vivo.os.version) [ "$MOCK_ROM" = originos ] && printf '6' ;;
+        ro.build.version.oneui) [ "$MOCK_ROM" = oneui ] && printf '8.0' ;;
+        ro.build.version.emui) [ "$MOCK_ROM" = emui ] && printf '14' ;;
+        ro.build.version.magic) [ "$MOCK_ROM" = magicui ] && printf '9' ;;
         ro.build.version.sdk) printf '35' ;;
         ro.build.version.release) printf '15' ;;
         ro.build.fingerprint) printf 'test/device/fingerprint' ;;
@@ -44,13 +44,15 @@ mkdir -p "$tmp/magisk"
 ofv4_detect_manager
 [ "$OFV4_MANAGER" = ambiguous ]
 
-ofv4_detect_rom
-[ "$OFV4_ROM" = hyperos ]
+# Exercise each ROM family without depending on the CI host.
+for pair in hyperos:hyperos miui:miui coloros:coloros originos:originos oneui:oneui emui:emui magicui:magicui; do
+    MOCK_ROM=${pair%%:*}
+    expected=${pair#*:}
+    ofv4_detect_rom
+    [ "$OFV4_ROM" = "$expected" ] || {
+        echo "ROM detection failed: expected=$expected actual=$OFV4_ROM" >&2
+        exit 1
+    }
+done
 [ "$OFV4_ANDROID_SDK" = 35 ]
-MOCK_ROM=miui; ofv4_detect_rom; [ "$OFV4_ROM" = miui ]
-MOCK_ROM=coloros; ofv4_detect_rom; [ "$OFV4_ROM" = coloros ]
-MOCK_ROM=originos; ofv4_detect_rom; [ "$OFV4_ROM" = originos ]
-MOCK_ROM=oneui; ofv4_detect_rom; [ "$OFV4_ROM" = oneui ]
-MOCK_ROM=emui; ofv4_detect_rom; [ "$OFV4_ROM" = emui ]
-MOCK_ROM=magicui; ofv4_detect_rom; [ "$OFV4_ROM" = magicui ]
 printf 'v4 detection tests: PASS\n'
