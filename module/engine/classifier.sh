@@ -15,7 +15,12 @@
 
 MODDIR=${MODDIR:-$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)}
 
-TMPD=$(mktemp -d 2>/dev/null || echo "${TMPDIR:-/tmp}")
+TMPROOT="$MODDIR/tmp"
+mkdir -p "$TMPROOT" 2>/dev/null || exit 1
+chmod 0700 "$TMPROOT" 2>/dev/null
+TMPD="$TMPROOT/classifier.$"
+(umask 077; mkdir "$TMPD") 2>/dev/null || exit 1
+trap 'rm -rf "$TMPD"' 0 HUP INT TERM
 
 # tsv 模式加缓存：planner 每次都调，全量 classify 要 20s+
 TSV_REQ=0
@@ -165,5 +170,5 @@ if [ "$TSV" = "1" ] && [ -s "$TMPD/.tsvout" ]; then
     printf '%s' "$CKEY" > "$CKEYFILE" 2>/dev/null
 fi
 
-rm -rf "$TMPD"/* "$TMPD" 2>/dev/null
+rm -rf "$TMPD" 2>/dev/null
 exit 0

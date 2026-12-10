@@ -19,6 +19,7 @@ MODDIR=${MODDIR:-$(cd -- "$(dirname -- "$0")/../.." 2>/dev/null && pwd)}
 FONTS="$MODDIR/fonts"
 CONFDIR="$MODDIR/config"
 TXN="$CONFDIR/mount-txn"
+TAB=$(printf '\t')
 
 PARTS="system system_ext product vendor odm my_product my_stock mi_ext"
 
@@ -29,7 +30,8 @@ _known_part() {
     return 1
 }
 _safe_leaf() {
-    case "$1" in ''|.|..|*/*) return 1 ;; esac
+    case "$1" in ''|.|..|.*|*/*) return 1 ;; esac
+    printf '%s' "$1" | LC_ALL=C grep '[[:cntrl:]]' >/dev/null 2>&1 && return 1
     return 0
 }
 

@@ -18,13 +18,13 @@ case "$1" in tsv) TSV_OUT=1 ;; esac
 
 rom_type=$(sh "$MODDIR/engine/detector.sh" rom 2>/dev/null)
 level=""
-[ -f "$CONFDIR/level" ] && level=$(cat "$CONFDIR/level" 2>/dev/null | tr -d ' \r\n')
+[ -f "$CONFDIR/level" ] && level=$(cat "$CONFDIR/level" 2>/dev/null | tr -d '\r\n')
 [ -n "$level" ] || level="core"
 
 cur=""; cjk=""; latin=""
-[ -f "$CONFDIR/current" ] && cur=$(cat "$CONFDIR/current" 2>/dev/null | tr -d ' \r\n')
-[ -f "$CONFDIR/cjk" ] && cjk=$(cat "$CONFDIR/cjk" 2>/dev/null | tr -d ' \r\n')
-[ -f "$CONFDIR/latin" ] && latin=$(cat "$CONFDIR/latin" 2>/dev/null | tr -d ' \r\n')
+[ -f "$CONFDIR/current" ] && cur=$(cat "$CONFDIR/current" 2>/dev/null | tr -d '\r\n')
+[ -f "$CONFDIR/cjk" ] && cjk=$(cat "$CONFDIR/cjk" 2>/dev/null | tr -d '\r\n')
+[ -f "$CONFDIR/latin" ] && latin=$(cat "$CONFDIR/latin" 2>/dev/null | tr -d '\r\n')
 
 # 无任何配置 → 空计划
 if [ -z "$cur$cjk$latin" ]; then

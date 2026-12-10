@@ -90,9 +90,9 @@ while [ "$i" -lt "$CNT" ]; do
 
     strpos=$((NOFF + SOFF + soff))
 
-    # platform 3 = Windows，字符串是 UTF-16BE；platform 1 = Mac，ASCII
+    # platform 0/3 = Unicode/Windows，字符串是 UTF-16BE；platform 1 = Mac，ASCII。
     case "$pid" in
-        3)
+        3|0)
             need=$((NEWLEN * 2))
             if [ "$slen" -lt "$need" ] 2>/dev/null; then
                 skipped=$((skipped + 1))
@@ -105,6 +105,8 @@ while [ "$i" -lt "$CNT" ]; do
                     wr_u16 "$code" "$F" $((strpos + j * 2))
                     j=$((j + 1))
                 done
+                # NameRecord.length 必须同步更新；仅补 NUL 不会改变按 length 读取的结果。
+                wr_u16 "$need" "$F" $((rec + 8))
                 # 剩余空间清零
                 k=$((NEWLEN * 2))
                 while [ "$k" -lt "$slen" ]; do
@@ -114,11 +116,13 @@ while [ "$i" -lt "$CNT" ]; do
                 changed=$((changed + 1))
             fi
             ;;
-        1|0)
+        1)
             if [ "$slen" -lt "$NEWLEN" ] 2>/dev/null; then
                 skipped=$((skipped + 1))
             else
                 printf '%s' "$NEW" | dd of="$F" bs=1 seek="$strpos" conv=notrunc 2>/dev/null
+                # NameRecord.length 必须同步更新。
+                wr_u16 "$NEWLEN" "$F" $((rec + 8))
                 # 剩余补 0
                 k=$NEWLEN
                 while [ "$k" -lt "$slen" ]; do

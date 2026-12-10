@@ -10,6 +10,7 @@
 FONTS="$MODDIR/fonts"
 CONFDIR="$MODDIR/config"
 BACKUP="$MODDIR/backup"
+TOOLSOUT="$MODDIR/tools-out"
 LOG="$MODDIR/omnifont.log"
 
 # 系统主题字体目录（theme_data_file 权限域，SystemUI 可读）

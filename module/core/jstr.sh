@@ -19,7 +19,18 @@ BEGIN { ORS = ""; printf "\"" }
         else if (c == "\"") printf "\\\""
         else if (c == "\t") printf "\\t"
         else if (c == "\r") printf "\\r"
-        else                printf "%s", c
+        else {
+            matched = 0
+            for (code = 1; code < 32; code++) {
+                ctrl = sprintf("%c", code)
+                if (c == ctrl) {
+                    printf "\\u%04x", code
+                    matched = 1
+                    break
+                }
+            }
+            if (!matched) printf "%s", c
+        }
     }
 }
 END { printf "\"" }

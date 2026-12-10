@@ -43,9 +43,8 @@ status)
 # ---------- 字体列表 ----------
 fonts)
     CUR=""
-    [ -f "$CONF" ] && CUR=$(cat "$CONF" 2>/dev/null | tr -d '\r\n ')
-    HIST=""
-    [ -f "$CONFDIR/history" ] && HIST=$(cat "$CONFDIR/history" 2>/dev/null | tr '\n' ' ')
+    [ -f "$CONF" ] && CUR=$(cat "$CONF" 2>/dev/null | tr -d '\r\n')
+    HISTORY="$CONFDIR/history"
 
     printf '{"ok":true,"list":['
     FIRST=1
@@ -58,15 +57,23 @@ fonts)
         FIRST=0
     }
 
-    # 1. 使用历史（最近用过的排前面）
-    for n in $HIST; do
+    # 1. 历史按行读取，支持中文和空格文件名。
+    if [ -f "$HISTORY" ]; then
+        while IFS= read -r n; do
+            [ -f "$FONTS/$n" ] && emit "$FONTS/$n"
+        done < "$HISTORY"
+    fi
+    # 2. 其余字体按体积降序读取；不使用命令替换拆分文件名。
+    FONT_LIST="$MODDIR/tmp/fonts.$"
+    mkdir -p "$MODDIR/tmp" 2>/dev/null
+    chmod 0700 "$MODDIR/tmp" 2>/dev/null
+    ls -1 -S "$FONTS" 2>/dev/null > "$FONT_LIST"
+    while IFS= read -r n; do
+        case "$n" in *.ttf|*.TTF|*.otf|*.OTF|*.ttc|*.TTC) ;; *) continue ;; esac
+        if [ -f "$HISTORY" ] && grep -F -x -e "$n" "$HISTORY" >/dev/null 2>&1; then continue; fi
         [ -f "$FONTS/$n" ] && emit "$FONTS/$n"
-    done
-    # 2. 其余字体（按体积降序；用目录列举避免多 glob 重复）
-    for n in $(ls -S "$FONTS" 2>/dev/null | grep -iE '\.(ttf|otf|ttc)$'); do
-        case " $HIST " in *" $n "*) continue ;; esac
-        [ -f "$FONTS/$n" ] && emit "$FONTS/$n"
-    done
+    done < "$FONT_LIST"
+    rm -f "$FONT_LIST" 2>/dev/null
     printf ']}\n'
     ;;
 
@@ -223,7 +230,7 @@ apply)
 
     # 记录上一个全局字体，供回滚
     if [ -f "$CONFDIR/current" ]; then
-        PREV=$(cat "$CONFDIR/current" 2>/dev/null | tr -d ' \r\n')
+        PREV=$(cat "$CONFDIR/current" 2>/dev/null | tr -d '\r\n')
         [ -n "$PREV" ] && [ "$PREV" != "$N" ] && printf '%s' "$PREV" > "$CONFDIR/previous"
     fi
 
@@ -266,7 +273,7 @@ apply)
     ;;
 rollback)
     [ ! -f "$CONFDIR/manual" ] || { echo '{"ok":false,"error":"当前处于手动覆盖模式，请先还原系统字体后再执行自动回退"}'; exit 1; }
-    PREV=$(cat "$CONFDIR/previous" 2>/dev/null | tr -d ' \r\n')
+    PREV=$(cat "$CONFDIR/previous" 2>/dev/null | tr -d '\r\n')
     [ -n "$PREV" ] || { echo '{"ok":false,"error":"没有可回退的字体"}'; exit 1; }
     [ -f "$FONTS/$PREV" ] || { echo '{"ok":false,"error":"上一个字体已从库中删除"}'; exit 1; }
 
@@ -310,11 +317,12 @@ rollback)
 # 把 tools-out 里的产物导入字体库
 import-out)
     N="$1"
-    case "$N" in ''|*/*|..*) echo '{"ok":false,"error":"非法文件名"}'; exit 1 ;; esac
+    case "$N" in ''|.*|*/*) echo '{"ok":false,"error":"非法文件名"}'; exit 1 ;; esac
+    printf '%s' "$N" | LC_ALL=C grep '[[:cntrl:]]' >/dev/null 2>&1 && { echo '{"ok":false,"error":"文件名不能包含控制字符"}'; exit 1; }
     SRC="$TOOLSOUT/$N"
     [ -f "$SRC" ] || { echo '{"ok":false,"error":"产物不存在"}'; exit 1; }
     for key in current cjk latin; do
-        active=$(cat "$CONFDIR/$key" 2>/dev/null | tr -d ' \r\n')
+        active=$(cat "$CONFDIR/$key" 2>/dev/null | tr -d '\r\n')
         [ "$active" != "$N" ] || { echo '{"ok":false,"error":"不能覆盖正在使用的字体"}'; exit 1; }
     done
     mkdir -p "$FONTS" || { echo '{"ok":false,"error":"无法创建字体库"}'; exit 1; }
@@ -362,7 +370,7 @@ font-del)
     F="$FONTS/$N"
     [ -f "$F" ] || { echo '{"ok":false,"error":"字体不存在"}'; exit 1; }
     for key in current cjk latin; do
-        active=$(cat "$CONFDIR/$key" 2>/dev/null | tr -d ' \r\n')
+        active=$(cat "$CONFDIR/$key" 2>/dev/null | tr -d '\r\n')
         if [ "$active" = "$N" ]; then
             echo '{"ok":false,"error":"该字体正在使用，请先切换字体或还原系统字体"}'
             exit 1

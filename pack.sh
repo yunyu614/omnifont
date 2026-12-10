@@ -47,7 +47,7 @@ mv -f "${INDEX}.tmp.$$" "$INDEX"
 echo "build tag: $BUILD_TAG"
 
 ( cd module && zip -r -q "../$OUT" . \
-    -x "*.log" -x "*.log.old" -x "__MACOSX/*" -x "*.tmp.*" )
+    -x "*.log" -x "*.log.old" -x "__MACOSX/*" -x "*.tmp.*" -x "config/lang-cache.tsv" -x "config/scan-cache.*" -x "config/class-cache.*" )
 
 unzip -t "$OUT" >/dev/null
 unzip -l "$OUT" | tail -3

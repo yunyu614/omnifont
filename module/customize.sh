@@ -9,7 +9,7 @@ if [ -z "$MODDIR" ] || [ ! -d "$MODDIR" ]; then
     if [ -n "$MODPATH" ] && [ -d "$MODPATH" ]; then
         MODDIR="$MODPATH"
     else
-        MODDIR=\${0%/*}
+        MODDIR=${0%/*}
         [ -d "$MODDIR" ] || MODDIR=$(pwd)
     fi
 fi
@@ -67,11 +67,35 @@ chmod 0755 "$MODDIR"/*.sh 2>/dev/null
 chmod 0644 "$MODDIR/module.prop" 2>/dev/null
 chmod 0755 "$MODDIR/fonts" "$MODDIR/config" "$MODDIR/backup" "$MODDIR/system/fonts" 2>/dev/null
 
-# ---- 升级迁移：从旧位置搬字体 ----
-[ -d /data/adb/modules/omnifont/fonts ] && \
-    cp -an /data/adb/modules/omnifont/fonts/. "$MODDIR/fonts/" 2>/dev/null
+# ---- 升级迁移：保留字体库、配置与原始备份 ----
+# Magisk/KSU 更新时常先解压到 modules_update，再由管理器切换目录。
+# 只从旧模块目录复制目标端缺失的项目，绝不覆盖新包或用户现有数据。
+_OLD_MODDIR=/data/adb/modules/omnifont
+_copy_missing() {
+    _srcdir="$1"
+    _dstdir="$2"
+    _kind="$3"
+    [ -d "$_srcdir" ] || return 0
+    mkdir -p "$_dstdir" 2>/dev/null || return 1
+    for _item in "$_srcdir"/* "$_srcdir"/.[!.]* "$_srcdir"/..?*; do
+        [ -e "$_item" ] || [ -L "$_item" ] || continue
+        _base=${_item##*/}
+        if [ "$_kind" = "config" ]; then
+            case "$_base" in
+                boot-state|booting|txn|*.tmp|*.tmp.*|.plan.tmp|.plan.tmp.*|scan-cache.*|class-cache.*) continue ;;
+            esac
+        fi
+        [ -e "$_dstdir/$_base" ] || [ -L "$_dstdir/$_base" ] || \
+            cp -a "$_item" "$_dstdir/" 2>/dev/null
+    done
+}
+if [ -d "$_OLD_MODDIR" ] && [ "$_OLD_MODDIR" != "$MODDIR" ]; then
+    _copy_missing "$_OLD_MODDIR/fonts" "$MODDIR/fonts" fonts
+    _copy_missing "$_OLD_MODDIR/config" "$MODDIR/config" config
+    _copy_missing "$_OLD_MODDIR/backup" "$MODDIR/backup" backup
+fi
 [ -d /data/adb/omnifont/vault/fonts ] && \
-    cp -an /data/adb/omnifont/vault/fonts/. "$MODDIR/fonts/" 2>/dev/null
+    _copy_missing /data/adb/omnifont/vault/fonts "$MODDIR/fonts" fonts
 
 date '+%Y-%m-%d %H:%M:%S' > "$MODDIR/config/installed_at" 2>/dev/null
 

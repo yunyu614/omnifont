@@ -26,6 +26,10 @@ printf 'font-data' > "$TMP/fonts/valid.ttf"
 printf 'valid.ttf\n' > "$TMP/config/current"
 OUT=$(MODDIR="$TMP" OMNI_PREFLIGHT_SKIP_MANAGER=1 sh "$TMP/core-preflight.sh")
 case "$OUT" in *'"ok":true'*) ;; *) echo "valid preflight rejected: $OUT"; exit 1 ;; esac
+printf '霞鶩 文楷.ttf\n' > "$TMP/config/current"
+printf 'font-data' > "$TMP/fonts/霞鶩 文楷.ttf"
+OUT=$(MODDIR="$TMP" OMNI_PREFLIGHT_SKIP_MANAGER=1 sh "$TMP/core-preflight.sh")
+case "$OUT" in *'"ok":true'*) ;; *) echo "UTF-8/space font name rejected: $OUT"; exit 1 ;; esac
 printf '../outside.ttf\n' > "$TMP/config/current"
 if MODDIR="$TMP" OMNI_PREFLIGHT_SKIP_MANAGER=1 sh "$TMP/core-preflight.sh" >/dev/null 2>&1; then
     echo "path traversal was accepted"; exit 1

@@ -19,6 +19,7 @@ _safe_leaf() {
 }
 
 selected=""
+selected_count=0
 for key in current cjk latin; do
     file="$CONFDIR/$key"
     [ -f "$file" ] || continue
@@ -43,6 +44,7 @@ for key in current cjk latin; do
     [ "$rc" -eq 0 ] || _fail FONT_PARSE_FAILED "字体结构校验未通过，未执行应用"
     case "$check" in *'"ok":true'*) ;; *) _fail FONT_PARSE_FAILED "字体结构校验未通过，未执行应用" ;; esac
     selected="$selected $name"
+    selected_count=$((selected_count + 1))
 done
 
 [ -n "$selected" ] || _fail NO_FONT_SELECTED "没有选择可应用的字体"

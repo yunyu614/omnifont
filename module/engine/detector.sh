@@ -48,6 +48,7 @@ _rom_type() {
     mi=$(getprop ro.miui.ui.version.name 2>/dev/null)
     sam=$(getprop ro.build.version.oneui 2>/dev/null)
     oplus=$(getprop ro.build.version.oplusrom 2>/dev/null)
+    oxygen=$(getprop ro.oxygen.version 2>/dev/null)
     flyme=$(getprop ro.build.display.id 2>/dev/null)
     vivos=$(getprop ro.vivo.os.build.display.id 2>/dev/null)
     prop_brand=$(getprop ro.product.brand 2>/dev/null | tr 'A-Z' 'a-z')
@@ -55,6 +56,7 @@ _rom_type() {
     [ -n "$os" ] && { echo "HyperOS"; return; }
     [ -n "$mi" ] && { echo "MIUI"; return; }
     [ -n "$sam" ] && { echo "OneUI"; return; }
+    [ -n "$oxygen" ] && { echo "OxygenOS"; return; }
     [ -n "$oplus" ] && { echo "ColorOS"; return; }
     case "$flyme" in *[Ff]lyme*) echo "Flyme"; return ;; esac
     case "$vivos" in *[Oo]riginOS*|*[Oo]rigin*) echo "OriginOS"; return ;; esac
