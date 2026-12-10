@@ -23,12 +23,17 @@
       if (!item || typeof item.path !== 'string') return;
       const slash = item.path.lastIndexOf('/');
       const dir = item.path.slice(0, slash), name = item.path.slice(slash + 1);
-      if (name === base && allowed.includes(dir)) candidates.push({
-        path: item.path, exists: item.exists !== false, symlink: !!item.isSymlink,
-        size: Number.isFinite(item.size) ? item.size : null,
+      if (name === base && allowed.includes(dir)) {
+        const isSymlink = item.isSymlink === true || item.is_symlink === true;
+        const size = Number.isFinite(item.size) ? item.size :
+          Number.isFinite(item.size_bytes) ? item.size_bytes : null;
+        candidates.push({
+        path: item.path, exists: item.exists !== false, symlink: isSymlink,
+        size,
         sha256: typeof item.sha256 === 'string' ? item.sha256 : null,
-        status: item.exists === false ? 'missing' : item.isSymlink ? 'symlink' : 'present'
+        status: item.exists === false ? 'missing' : isSymlink ? 'symlink' : 'present'
       });
+      }
     });
     if (!candidates.length) return { file, status: 'not-in-inventory', candidates: [] };
     return { file, status: candidates.length > 1 ? 'multiple-candidates' : candidates[0].status, candidates };
