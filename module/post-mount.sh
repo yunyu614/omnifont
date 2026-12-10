@@ -26,5 +26,6 @@ done
 MODDIR="$MODDIR" sh "$MODDIR/engine/boot-guard.sh" verify 2>/dev/null
 PROBE_PHASE=$(sed -n 's/^phase=//p' "$MODDIR/config/boot-state" 2>/dev/null | head -1)
 ofv4_probe_record "post-mount-verify-phase-${PROBE_PHASE:-no-state}"
+ofv4_probe_font_snapshot post-mount
 log "post-mount 完成"
 exit 0
