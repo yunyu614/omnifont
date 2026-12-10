@@ -62,6 +62,16 @@ jobs:
           sh -n module/engine/detector.sh
           sh -n test/v4-manager-detect.sh
           sh test/v4-manager-detect.sh
+      - name: Check Xiaomi Edition profile and safety
+        run: |
+          sh -n module/core/xiaomi/profile.sh
+          sh -n module/core/xiaomi/plan.sh
+          sh -n test/xiaomi-edition.sh
+          sh test/xiaomi-edition.sh
+          sh -n module/engine/detector.sh
+          sh -n module/engine/adapter.sh
+          sh -n module/engine/planner.sh
+          sh -n module/mount/core/apply.sh
       - name: Check updater version comparison
         run: sh test/update-version.sh
       - name: Check shared font operation lock
