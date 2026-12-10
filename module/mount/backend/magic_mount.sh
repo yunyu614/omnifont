@@ -59,7 +59,12 @@ _restore_backup() {
             [ -L "$f" ] || continue
             base=$(basename "$f" 2>/dev/null)
             t=$(readlink "$f" 2>/dev/null)
-            [ -n "$t" ] && ln -sf "$t" "$MODDIR/$p/fonts/$base" 2>/dev/null
+            dest="$MODDIR/$p/fonts/$base"
+            if [ -e "$dest" ] || [ -L "$dest" ]; then
+                cur=$(readlink "$dest" 2>/dev/null)
+                case "$cur" in "$FONTS"/*) rm -f "$dest" 2>/dev/null ;; *) continue ;; esac
+            fi
+            [ -n "$t" ] && ln -s "$t" "$dest" 2>/dev/null
         done
     done
     rm -rf "$rb" 2>/dev/null
