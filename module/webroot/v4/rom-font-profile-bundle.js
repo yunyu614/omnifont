@@ -1,0 +1,47 @@
+/* Convert an exported profile bundle into a read-only ROM font analysis. */
+(function (root, factory) {
+  const api = factory(typeof require === 'function' ? require('./rom-font-profile-aggregate.js') : root.OmniFontRomProfileAggregator);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.OmniFontRomProfileBundle = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (aggregator) {
+  'use strict';
+  function fail(code, message) { const e = new Error(message); e.code = code; throw e; }
+  function analyzeBundle(bundle, options) {
+    if (!bundle || bundle.schema !== 'omnifont.profile-bundle.v1' || bundle.read_only !== true) {
+      fail('PROFILE_BUNDLE_SCHEMA', 'Expected a read-only omnifont.profile-bundle.v1 object');
+    }
+    const profile = bundle.profile;
+    const dump = bundle.configuration_dump;
+    if (!profile || profile.schema !== 'omnifont.profile-report.v1' ||
+        !dump || dump.schema !== 'omnifont.profile-dump.v1') {
+      fail('PROFILE_BUNDLE_COMPONENT', 'Profile report or configuration dump is missing or has an unsupported schema');
+    }
+    if (!Array.isArray(dump.sources) || !Array.isArray(profile.font_inventory)) {
+      fail('PROFILE_BUNDLE_SHAPE', 'Bundle sources and font inventory must be arrays');
+    }
+    const included = dump.sources.filter(x => x && x.status === 'included' &&
+      typeof x.path === 'string' && typeof x.xml === 'string');
+    if (!included.length) fail('PROFILE_BUNDLE_NO_XML', 'No configuration XML source was included in this bundle');
+    const sources = included.map(x => ({
+      path: x.path, sha256: typeof x.sha256 === 'string' ? x.sha256 : null,
+      xml: x.xml,
+      customizationType: /customization/i.test(x.path) ? 'oem-customization' : null
+    }));
+    const analysis = aggregator.aggregate(sources, profile.font_inventory, options);
+    return {
+      ok: true,
+      format: 'android-font-profile-bundle-analysis',
+      readOnly: true,
+      device: profile.device || null,
+      manager: profile.manager || null,
+      rom: profile.rom || null,
+      sourceStatus: dump.sources.map(x => ({
+        path: x && typeof x.path === 'string' ? x.path : null,
+        status: x && typeof x.status === 'string' ? x.status : 'invalid-entry',
+        sizeBytes: Number.isFinite(x && x.size_bytes) ? x.size_bytes : null
+      })),
+      analysis
+    };
+  }
+  return { analyzeBundle, version: '0.1.0' };
+});
