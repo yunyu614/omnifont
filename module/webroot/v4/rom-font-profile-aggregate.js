@@ -54,8 +54,8 @@
         f.customizationType = source.customizationType || null;
         f.fonts.forEach(font => { font.inventory = inspectFontFile(font.file, inventory, options && options.fontRoots); });
       });
-      if (source.path.indexOf('customization') !== -1 || source.customizationType) {
-        report.warnings.push('OEM_CUSTOMIZATION_SEMANTICS_UNRESOLVED');
+      if ((source.path.indexOf('customization') !== -1 || source.customizationType) && report.rootKind !== 'fonts-modification') {
+        report.warnings.push('CUSTOMIZATION_SOURCE_ROOT_MISMATCH_OR_UNSUPPORTED');
       }
       return report;
     });
