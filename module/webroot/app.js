@@ -142,6 +142,7 @@
     const fonts = S.fonts || [];
     const mounted = !!st.mounted;
     const slots = st.slots || 0;
+    const themeBackend = /HyperOS|MIUI/i.test(String(st.rom || '')) || /theme-copy/i.test(String(st.strategy || ''));
 
     let dotCls = '', statusText = '读取中…', pill = '';
 
@@ -153,8 +154,9 @@
       dotCls = 'warn'; statusText = '上次开机失败，已自动撤回';
       pill = '<span class="pill warn">保护已触发</span>';
     } else if (mounted) {
-      dotCls = 'on'; statusText = '字体已生效';
-      pill = `<span class="pill ok">${slots} 槽位</span>`;
+      dotCls = 'on';
+      statusText = themeBackend ? '主题字体链已验证' : '字体映射已验证';
+      pill = `<span class="pill ok">${themeBackend ? '主题入口' : slots + ' 槽位'}</span>`;
     } else if (st.current) {
       dotCls = 'warn'; statusText = '已选择，待重启生效';
     } else {
@@ -184,7 +186,7 @@
         </div>
         <div class="metrics">
           <div class="metric"><span>当前字体</span><b>${esc(st.current || '未设置')}</b></div>
-          <div class="metric"><span>挂载状态</span><b>${mounted ? '已挂载 · ' + slots + ' 槽位' : '未挂载'}</b></div>
+          <div class="metric"><span>挂载状态</span><b>${mounted ? (themeBackend ? '主题字体链已验证' : '映射已验证 · ' + slots + ' 槽位') : '未验证'}</b></div>
         </div>
         <div class="metrics" style="margin-top:9px">
           <div class="metric"><span>管理器</span><b>${esc(st.manager || '—')}</b></div>
