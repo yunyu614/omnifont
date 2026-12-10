@@ -50,7 +50,10 @@ fi
 
 case "$rom_type" in
     HyperOS|MIUI) strategy="theme-copy" ;;
-    *)            strategy="module-mount" ;;
+    *)
+        [ "$TSV_OUT" = "1" ] || printf '{"ok":false,"error":"OmniFont Xiaomi Edition 仅支持已识别的 MIUI / HyperOS；当前环境拒绝生成可写计划","strategy":"unsupported","targets":[]}\\n'
+        exit 2
+        ;;
 esac
 
 # ---- theme-copy：单目标（SystemUI 只认 theme_webview/Roboto-Regular.ttf）----
