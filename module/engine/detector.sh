@@ -11,15 +11,17 @@ _manager() {
 }
 _manager_version() { ofv4_detect_manager; [ "$OFV4_MANAGER_VERSION" != unknown ] && echo "$OFV4_MANAGER_VERSION"; }
 _rom_type() {
-    os=$(getprop ro.mi.os.version.name 2>/dev/null); mi=$(getprop ro.miui.ui.version.name 2>/dev/null)
-    sam=$(getprop ro.build.version.oneui 2>/dev/null); oplus=$(getprop ro.build.version.oplusrom 2>/dev/null)
-    oxygen=$(getprop ro.oxygen.version 2>/dev/null); flyme=$(getprop ro.build.display.id 2>/dev/null)
-    vivos=$(getprop ro.vivo.os.build.display.id 2>/dev/null); brand=$(getprop ro.product.brand 2>/dev/null | tr 'A-Z' 'a-z')
-    [ -n "$os" ] && { echo HyperOS; return; }; [ -n "$mi" ] && { echo MIUI; return; }
-    [ -n "$sam" ] && { echo OneUI; return; }; [ -n "$oxygen" ] && { echo OxygenOS; return; }
-    [ -n "$oplus" ] && { echo ColorOS; return; }; case "$flyme" in *[Ff]lyme*) echo Flyme; return ;; esac
-    case "$vivos" in *[Oo]riginOS*|*[Oo]rigin*) echo OriginOS; return ;; esac
-    case "$brand" in google) echo Pixel ;; *) [ -f /system/etc/fonts.xml ] && echo AOSP || echo Generic ;; esac
+    hyper=$(getprop ro.mi.os.version.name 2>/dev/null)
+    miui=$(getprop ro.miui.ui.version.name 2>/dev/null)
+    brand=$(getprop ro.product.brand 2>/dev/null | tr 'A-Z' 'a-z')
+    manufacturer=$(getprop ro.product.manufacturer 2>/dev/null | tr 'A-Z' 'a-z')
+    if [ -n "$hyper" ] && [ -n "$miui" ]; then echo Unsupported; return; fi
+    [ -n "$hyper" ] && { echo HyperOS; return; }
+    [ -n "$miui" ] && { echo MIUI; return; }
+    case "$brand:$manufacturer" in
+      xiaomi:*|redmi:*|*:xiaomi) echo "Unknown Xiaomi" ;;
+      *) echo Unsupported ;;
+    esac
 }
 _capability() {
     cap=""
