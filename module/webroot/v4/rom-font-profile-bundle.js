@@ -98,6 +98,85 @@
         fontSelection: 'not-established'
       };
     }
+    // Correlate static configuration references with FontManagerService's
+    // current configuration. Matching is by basename only and remains evidence,
+    // never a claim that an app selected or rendered the Typeface.
+    const runtimeEntries = runtimeFontObservation.fontEntries || [];
+    const fontLoadingAssessment = analysis.fontReferenceAudit.map(reference => {
+      const candidatePaths = new Set(reference.candidatePaths || []);
+      const basename = reference.file;
+      const runtimeMatches = runtimeEntries.filter(entry => {
+        const paths = [entry.path, entry.originalFile].filter(Boolean);
+        return paths.some(path => path.slice(path.lastIndexOf('/') + 1) === basename);
+      }).map(entry => ({
+        path: entry.path,
+        originalFile: entry.originalFile,
+        updated: entry.updated === true,
+        family: entry.family,
+        inventoryStatus: entry.inventoryEvidence ? entry.inventoryEvidence.status : 'not-assessed',
+        mountStatus: entry.mountEvidence && entry.mountEvidence.path ? entry.mountEvidence.path.status : 'not-assessed'
+      }));
+      const presentCandidates = (reference.candidates || []).filter(candidate =>
+        candidate.exists === true || candidate.status === 'symlink-target-present');
+      const danglingCandidates = (reference.candidates || []).filter(candidate => candidate.status === 'dangling-symlink');
+      let fileStatus = 'not-in-inventory';
+      if (danglingCandidates.length) fileStatus = 'dangling-symlink';
+      else if (presentCandidates.length > 1) fileStatus = 'multiple-present-candidates';
+      else if (presentCandidates.length === 1) fileStatus = 'present-in-inventory';
+      else if (reference.status === 'missing') fileStatus = 'missing';
+      else if (reference.status === 'existence-unverified') fileStatus = 'existence-unverified';
+      const mountStatuses = (reference.candidates || []).flatMap(candidate => {
+        const evidence = candidate.mountEvidence;
+        if (!evidence) return [];
+        return [evidence.inventoryPath && evidence.inventoryPath.status,
+          evidence.resolvedTarget && evidence.resolvedTarget.status].filter(Boolean);
+      });
+      let mountStatus = 'evidence-unavailable';
+      if (mountStatuses.includes('ambiguous-stacked-mounts')) mountStatus = 'ambiguous';
+      else if (mountStatuses.includes('candidate-only')) mountStatus = 'candidate-mount-visible';
+      else if (mountStatuses.includes('no-visible-covering-mount')) mountStatus = 'no-visible-covering-mount';
+      const runtimeStatus = runtimeMatches.length
+        ? 'runtime-path-observed'
+        : runtimeFontObservation.status === 'unavailable' || runtimeFontObservation.status === 'analyzer-unavailable'
+          ? 'runtime-evidence-unavailable'
+          : runtimeFontObservation.truncated === true || runtimeFontObservation.status === 'service-config-observed-truncated'
+            ? 'runtime-not-found-in-truncated-dump'
+            : 'not-observed-in-runtime-config';
+      return {
+        file: basename,
+        configReferenceCount: reference.referenceCount,
+        configSources: reference.sources,
+        configStatus: 'referenced-by-parsed-config',
+        inventoryStatus: fileStatus,
+        candidatePaths: Array.from(candidatePaths),
+        mountStatus,
+        runtimeStatus,
+        runtimeMatches,
+        processTypefaceSelection: 'not-established'
+      };
+    });
+    const assessmentCounts = fontLoadingAssessment.reduce((counts, item) => {
+      [item.inventoryStatus, item.mountStatus, item.runtimeStatus].forEach(status => {
+        counts[status] = (counts[status] || 0) + 1;
+      });
+      return counts;
+    }, Object.create(null));
+    const fontLoadingSummary = {
+      schema: 'omnifont.font-loading-assessment.v1',
+      readOnly: true,
+      referencedFontCount: fontLoadingAssessment.length,
+      runtimeConfigStatus: runtimeFontObservation.status,
+      stages: {
+        configurationParsing: analysis.fontReferenceAudit.length ? 'parsed-references-observed' : 'no-font-references-observed',
+        inventory: profile.font_inventory.length ? 'inventory-observed' : 'inventory-unavailable-or-empty',
+        mountVisibility: mountObservation ? 'mountinfo-observed-in-collector-namespace' : 'mountinfo-unavailable',
+        runtimeFontManager: runtimeFontObservation.status,
+        appTypefaceSelection: 'not-established',
+        glyphRendering: 'not-established'
+      },
+      counts: assessmentCounts,
+      interpretation: 'A runtime path match shows only that the service dump lists a matching basename; it does not establish app Typeface selection or rendered glyph output.'
+    };
     return {
       ok: true,
       format: 'android-font-profile-bundle-analysis',
@@ -108,6 +187,8 @@
       romFingerprint,
       mountObservation,
       runtimeFontObservation,
+      fontLoadingSummary,
+      fontLoadingAssessment,
       sourceStatus: dump.sources.map(x => ({
         path: x && typeof x.path === 'string' ? x.path : null,
         status: x && typeof x.status === 'string' ? x.status : 'invalid-entry',
