@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# OmniFont v4 command entry. This stage intentionally exposes read-only commands only.
+# OmniFont v4 command entry. Only read-only commands are enabled.
 MODDIR=${0%/*}
 . "$MODDIR/manager-detect.sh"
 . "$MODDIR/rom-detect.sh"
@@ -22,12 +22,19 @@ case "${1:-diagnose}" in
         ofv4_detect_rom
         ofv4_detect_manager_capabilities
         ofv4_profile_inventory
-        printf 'manager=%s\nmanager_confidence=%s\nrom=%s\nrom_version=%s\nrom_confidence=%s\nrom_evidence=%s\nandroid_sdk=%s\n'
+        printf 'manager=%s\nmanager_confidence=%s\nrom=%s\nrom_version=%s\nrom_confidence=%s\nrom_evidence=%s\nandroid_sdk=%s\n' \
             "$OFV4_MANAGER" "$OFV4_MANAGER_CONFIDENCE" "$OFV4_ROM" "$OFV4_ROM_VERSION" "${OFV4_ROM_CONFIDENCE:-none}" "${OFV4_ROM_EVIDENCE:-none}" "$OFV4_ANDROID_SDK"
         printf 'mount_provider=%s\nsystem_overlay=%s\nmetamodule=%s\n' \
             "$OFV4_MOUNT_PROVIDER" "$OFV4_HAS_SYSTEM_OVERLAY" "$OFV4_METAMODULE"
         printf 'font_configs=%s\nfont_directories=%s\nfont_symlinks=%s\n' \
             "${OFV4_FONT_CONFIGS:-none}" "${OFV4_FONT_DIRS:-none}" "${OFV4_FONT_LINKS:-none}"
+        ;;
+    profile-report)
+        ofv4_detect_manager
+        ofv4_detect_rom
+        ofv4_detect_manager_capabilities
+        ofv4_profile_inventory
+        ofv4_profile_report_json
         ;;
     plan)
         ofv4_backend_result false PROFILE_PLAN_NOT_IMPLEMENTED "Only read-only inspection is enabled in this build"
