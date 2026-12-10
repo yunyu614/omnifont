@@ -8,6 +8,14 @@ Run on-device from the module's v4 core directory:
 sh cli.sh profile-report
 ```
 
+To explicitly export the discovered XML contents for offline analysis, run:
+
+```sh
+sh cli.sh profile-dump
+```
+
+`profile-dump` emits `omnifont.profile-dump.v1` JSON with each source path, SHA-256, status and XML text. It is opt-in and read-only. Each XML is capped at 4 MiB and the combined included content at 12 MiB; oversized or unreadable sources are listed with a status and `xml: null`. These hard ceilings cannot be raised by environment variables. The output can contain system font configuration contents, so review it before sharing.
+
 The command prints one JSON object with schema `omnifont.profile-report.v1`. It includes:
 - device manufacturer, product device, build incremental, Android release and SDK;
 - detected manager, confidence, mount provider, overlay capability and metamodule hint;
@@ -20,7 +28,7 @@ The command prints one JSON object with schema `omnifont.profile-report.v1`. It 
 
 This report is an inventory, not a compatibility verdict. ROM family confidence remains low when based on a single property. A conflict is represented explicitly and must not be resolved by guessing. A configuration file's hash identifies the observed bytes but does not establish that Android currently consumes that file.
 
-The report deliberately does not include full XML contents or hash font files. Font inventory is metadata-only, scans only the top level of known font directories, and is capped at 5,000 entries by default and hard-limited to 50,000 (`OFV4_FONT_INVENTORY_LIMIT` can lower the cap or raise it up to that ceiling). File sizes use `stat` metadata rather than reading font contents. It does not recurse into directories. A symlink's size is the size of its readable target when available; dangling symlinks are marked `exists: false` and the symlink flag remains explicit. This inventory can be normalized into the aggregator's caller-supplied `{ path, exists, isSymlink, size }` records, but it does not itself prove which file Android selected. The multi-source JavaScript aggregator accepts XML and a separate caller-supplied file inventory for offline/controlled analysis. It rejects unsafe font paths and reports ambiguous cross-partition matches.
+The normal profile report deliberately does not include full XML contents or hash font files. Use the separate, explicit `profile-dump` command when XML content is needed for offline parsing. Font inventory is metadata-only, scans only the top level of known font directories, and is capped at 5,000 entries by default and hard-limited to 50,000 (`OFV4_FONT_INVENTORY_LIMIT` can lower the cap or raise it up to that ceiling). File sizes use `stat` metadata rather than reading font contents. It does not recurse into directories. A symlink's size is the size of its readable target when available; dangling symlinks are marked `exists: false` and the symlink flag remains explicit. This inventory can be normalized into the aggregator's caller-supplied `{ path, exists, isSymlink, size }` records, but it does not itself prove which file Android selected. The multi-source JavaScript aggregator accepts XML and a separate caller-supplied file inventory for offline/controlled analysis. It rejects unsafe font paths and reports ambiguous cross-partition matches.
 
 ## Safety
 
