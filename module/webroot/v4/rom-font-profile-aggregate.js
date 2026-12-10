@@ -14,6 +14,30 @@
         name.split(/[\\/]/).some(x => x === '..')) return null;
     return name;
   }
+  function resolveFontRoots(sourcePath, rootKind, options) {
+    if (options && Array.isArray(options.fontRoots)) {
+      const roots = options.fontRoots.filter(path => FONT_ROOTS.includes(path));
+      return { roots, basis: 'caller-supplied', confidence: 'explicit' };
+    }
+    if (typeof sourcePath === 'string') {
+      const canonical = {
+        '/system/etc/fonts.xml': '/system/fonts',
+        '/system/etc/system_fonts.xml': '/system/fonts',
+        '/system/etc/fallback_fonts.xml': '/system/fonts',
+        '/product/etc/fonts_customization.xml': '/product/fonts'
+      };
+      if (canonical[sourcePath]) {
+        return { roots: [canonical[sourcePath]], basis: 'canonical-aosp-config-path', confidence: 'high' };
+      }
+      const match = /^\\/(system|system_ext|product|vendor|odm)\\/etc\\//.exec(sourcePath);
+      if (match) return {
+        roots: ['/' + match[1] + '/fonts'],
+        basis: rootKind === 'fonts-modification' ? 'partition-path-inference-for-customization' : 'partition-path-inference',
+        confidence: 'medium'
+      };
+    }
+    return { roots: FONT_ROOTS.slice(), basis: 'all-known-font-partitions-fallback', confidence: 'low' };
+  }
   function inspectFontFile(file, inventory, roots) {
     const base = safeBaseName(file);
     if (!base) return { file, status: 'rejected-unsafe-path', candidates: [] };
@@ -50,8 +74,10 @@
       const result = parser.parse(source.xml, source.path);
       const report = result.report;
       report.sha256 = typeof source.sha256 === 'string' ? source.sha256 : null;
+      const fontRootResolution = resolveFontRoots(source.path, report.rootKind, options);
+      report.fontRootResolution = fontRootResolution;
       report.families.forEach(f => {
-        f.fonts.forEach(font => { font.inventory = inspectFontFile(font.file, inventory, options && options.fontRoots); });
+        f.fonts.forEach(font => { font.inventory = inspectFontFile(font.file, inventory, fontRootResolution.roots); });
       });
       if ((source.path.indexOf('customization') !== -1 || source.customizationType) && report.rootKind !== 'fonts-modification') {
         report.warnings.push('CUSTOMIZATION_SOURCE_ROOT_MISMATCH_OR_UNSUPPORTED');
@@ -143,5 +169,5 @@
       limitations: ['Inventory is caller-supplied and is not independently verified by this JavaScript module', 'Only basename font references are resolved; subdirectories and traversal paths are rejected', 'Multiple partition matches are reported without choosing a precedence', 'OEM merge behavior is reported as a candidate plan only; locale operations are not applied', 'No configuration or font file is modified']
     };
   }
-  return { aggregate, inspectFontFile, safeBaseName, version: '0.1.0' };
+  return { aggregate, inspectFontFile, safeBaseName, resolveFontRoots, version: '0.2.0' };
 });
