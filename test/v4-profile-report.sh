@@ -28,7 +28,13 @@ OFV4_FONT_DIRS='/system/fonts;/product/fonts'
 OFV4_FONT_LINKS='/system/fonts/A.ttf -> /product/fonts/A.ttf'
 OFV4_MOUNTINFO='mount "test"'
 tmp=$(mktemp)
-trap 'rm -f "$tmp"' EXIT HUP INT TERM
+fixture=$(mktemp -d)
+trap 'rm -f "$tmp"; rm -rf "$fixture"' EXIT HUP INT TERM
+mkdir -p "$fixture/fonts"
+printf 'fake-font-bytes' > "$fixture/fonts/Fixture-Regular.ttf"
+ln -s Fixture-Regular.ttf "$fixture/fonts/Fixture-Link.ttf"
+printf 'not a font' > "$fixture/fonts/README.txt"
+OFV4_FONT_DIRS="$fixture/fonts"
 ofv4_profile_report_json > "$tmp"
 node - "$tmp" <<'NODE'
 const fs = require('node:fs');
@@ -38,6 +44,11 @@ if (data.device.manufacturer !== 'Xiaomi "Test"') throw Error('JSON quote escapi
 if (data.device.device !== 'device\\name') throw Error('JSON backslash escaping');
 if (data.rom.evidence.length !== 2) throw Error('ROM evidence array');
 if (data.font_configs.length !== 2 || data.font_configs[1].sha256 !== 'def456') throw Error('config provenance');
-if (data.font_directories.length !== 2) throw Error('font directory array');
+if (data.font_directories.length !== 1) throw Error('font directory array');
+if (!Array.isArray(data.font_inventory) || data.font_inventory.length !== 2) throw Error('font inventory filtering');
+const regular = data.font_inventory.find(x => x.basename === 'Fixture-Regular.ttf');
+const link = data.font_inventory.find(x => x.basename === 'Fixture-Link.ttf');
+if (!regular || regular.is_symlink !== false || regular.size_bytes !== 15 || regular.exists !== true) throw Error('regular font metadata');
+if (!link || link.is_symlink !== true || link.size_bytes !== 15) throw Error('symlink font metadata');
 console.log('v4 profile report JSON tests: PASS');
 NODE
