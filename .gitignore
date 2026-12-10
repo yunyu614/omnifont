@@ -45,3 +45,5 @@ module/config/mount-txn
 module/config/standalone-enabled
 module/config/txn/
 module/.staging_*
+keys/private.pem
+keys/

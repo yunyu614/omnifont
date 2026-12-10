@@ -167,6 +167,34 @@ install)
     [ "$SUM" = "$EXPECT" ] || die "verify" "下载文件摘要不匹配（期望 $EXPECT 实得 $SUM）"
     log "摘要校验通过"
 
+    # ---- 2b. 签名校验（设备有 openssl 时强制；无则明确标记不可用）----
+    SIGNATURE_STATE="unavailable"
+    PUB="$MODDIR/config/update-pubkey.pem"
+    if [ -f "$PUB" ] && command -v openssl >/dev/null 2>&1; then
+        SIG_TMP="${TMP}.sig"
+        SIG_OK=0
+        for M in $DL_MIRRORS; do
+            SU="$M/$REPO/releases/download/$LATEST/${ZIP_NAME}.sig"
+            if curl -sL --max-time 30 -o "$SIG_TMP" "$SU" 2>/dev/null && [ -s "$SIG_TMP" ]; then
+                if openssl pkeyutl -verify -pubin -inkey "$PUB" -rawin -in "$TMP" -sigfile "$SIG_TMP" >/dev/null 2>&1; then
+                    SIG_OK=1; break
+                fi
+            fi
+        done
+        rm -f "$SIG_TMP" 2>/dev/null
+        if [ "$SIG_OK" = "1" ]; then
+            SIGNATURE_STATE="verified"
+            log "签名校验通过"
+        else
+            SIGNATURE_STATE="invalid"
+            log "签名校验失败，拒绝安装"
+            rm -f "$TMP" 2>/dev/null
+            die "signature" "签名校验失败：公钥不匹配或签名文件缺失/损坏"
+        fi
+    else
+        log "签名校验不可用（设备无 openssl 或无公钥），仅依赖 SHA256"
+    fi
+
     # ---- 3. 解压到 staging ----
     mkdir -p "$STAGE" 2>/dev/null || die "staging" "无法创建暂存目录"
     unzip -q "$TMP" -d "$STAGE" 2>/dev/null || { rm -rf "$STAGE" 2>/dev/null; die "staging" "ZIP 解压失败"; }
@@ -219,10 +247,10 @@ install)
     rm -rf "$STAGE" 2>/dev/null; rm -f "$TMP" 2>/dev/null
     log "更新完成 $CUR_VER -> $V_VER"
 
-    printf '{"ok":true,"from":%s,"to":%s,"size":%s,"sha256":%s,"backup":%s,"verified":true,"text":%s}\n' \
+    printf '{"ok":true,"from":%s,"to":%s,"size":%s,"sha256":%s,"signature":%s,"backup":%s,"verified":true,"text":%s}\n' \
         "$(jstr "$CUR_VER")" "$(jstr "$V_VER")" "$SZ" "$(jstr "$SUM")" \
-        "$(jstr "$(basename "$BK")")" \
-        "$(jstr "已更新 $CUR_VER → $V_VER，校验通过。备份：$(basename "$BK")")"
+        "$(jstr "$SIGNATURE_STATE")" "$(jstr "$(basename "$BK")")" \
+        "$(jstr "已更新 $CUR_VER → $V_VER，校验通过（签名: $SIGNATURE_STATE）。备份：$(basename "$BK")")"
     ;;
 
 status)
