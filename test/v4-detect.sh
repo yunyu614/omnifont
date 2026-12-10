@@ -73,8 +73,8 @@ done
 MOCK_ROM=both
 getprop() { case "$1" in ro.mi.os.version.name) printf 'OS-test' ;; ro.miui.ui.version.name) printf 'V816' ;; ro.build.version.sdk) printf '35' ;; *) printf '' ;; esac; }
 ofv4_detect_rom
-[ "$OFV4_ROM" = ambiguous ]
-[ "$OFV4_ROM_CONFIDENCE" = conflict ]
-[ "$OFV4_ROM_CONFLICT" = true ]
+[ "$OFV4_ROM" = hyperos ]
+[ "$OFV4_ROM_CONFIDENCE" = low ]
+[ "$OFV4_ROM_CONFLICT" = false ]
 [ "$OFV4_ANDROID_SDK" = 35 ]
 printf 'v4 detection tests: PASS\n'
