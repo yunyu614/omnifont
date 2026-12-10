@@ -11,7 +11,7 @@
 bash pack.sh
 ```
 
-输出 `dist/OmniFont-v3.0.0-r4.zip`。
+输出 `dist/OmniFont-v3.0.0-r6.zip`。
 
 ## 签名（可选）
 
