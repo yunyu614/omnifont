@@ -66,7 +66,7 @@ ofv4_probe_font_snapshot() {
         ofv4_probe_record "runtime-font-snapshot-$_stage" "runtime_status=timeout-or-command-failed;exit_code=$_dump_rc"
         return 0
     fi
-    _summary=$(printf '%s\\n' "$_raw" | awk '
+    _summary=$(printf '%s\n' "$_raw" | awk '
       BEGIN { keep = 0; bytes = 0; count = 0; limit = 4096 }
       /^[[:space:]]*Named Family / {
         keep = ($0 ~ /\(sans-serif\)/)
