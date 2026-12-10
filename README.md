@@ -4,7 +4,7 @@
 
 把任意 TTF / OTF / TTC 设成系统字体。不改系统分区、不装 APK。
 
-**版本：v2.1.0**（架构重构版）
+**版本：v3.0.0-r5**（状态校验与 WebUI 启动优化版）
 
 ---
 
@@ -12,7 +12,7 @@
 
 1. **单一挂载来源**：扫描 → 分类 → 计划 → 挂载，四个环节解耦，WebUI 和开机脚本调同一套引擎。
 2. **不假设管理器生命周期**：Magisk / KernelSU / KernelSU-Next / SukiSU / APatch 各有 adapter，不共用未验证的假设。
-3. **不假设 ROM 字体链**：HyperOS 走 `theme_webview` 复制链，AOSP 走模块 `system/fonts` 魔法挂载，由 ROM adapter 决定。
+3. **不假设 ROM 字体链**：由 ROM adapter 选择经过验证的路径；HyperOS 新版系统优先验证 `/system/fonts` 实际字体槽位，不能把主题预览链当作系统字体已生效。
 4. **启动安全优先**：任何字体操作失败都不影响开机；连续失败自动回滚。
 5. **不知道就不动**：未识别的管理器/ROM 走 Generic adapter，只做已验证的最小操作。
 
@@ -88,7 +88,7 @@ service.sh
 
 ## 使用
 
-1. 刷入 `OmniFont-v2.1.0.zip`，重启
+1. 刷入 `OmniFont-v3.0.0-r5.zip`，重启
 2. 把字体放进 `/data/adb/modules/omnifont/fonts/`
 3. 打开模块 WebUI 或执行 `sh bin/omni.sh apply <字体名>`
 4. 重启生效
@@ -115,6 +115,14 @@ sh bin/omni.sh force-rollback # 强制回滚
 3. 连续两次开机失败后，`boot-guard` 会自动回滚并禁用配置
 
 ## 更新日志
+
+### v3.0.0-r5
+
+- WebUI 首屏立即显示骨架屏；状态与字体库并行读取。
+- 槽位全量分类延迟到用户打开「槽位」页时执行，避免启动阶段阻塞。
+- HyperOS manual 模式加入 boot-guard 真文件校验，只有系统可见字体与模块字体逐字节一致才允许提交开机事务。
+- 状态页改为按内容校验真实字体映射，不再仅凭文件大小或模块目录中的链接误判。
+- 槽位状态只在系统实际可见字体与目标字体一致时显示「已生效」；重启后不再残留虚假的「待重启」。
 
 ### v2.1.0
 
