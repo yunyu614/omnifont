@@ -38,9 +38,10 @@ This parser is one component of the v4 pipeline. A successful parse is not evide
 
 The ROM font XML reader also emits a static `selectionGraph` for each parsed `familyset`:
 
-- Family definitions retain document order and expose their declared name, `lang`, `variant`, and `fallbackFor` attributes.
-- A family with `fallbackFor` is classified as a declared fallback family; other named or unnamed definitions remain ordinary family definitions.
-- Fallback definitions are grouped by their literal `fallbackFor` value. The parser does not reinterpret locale matching, OEM extensions, or framework fallback policy.
+- Family definitions retain document order and expose their declared name, `lang`, and `variant` attributes.
+- Font entries retain `index`, `weight`, `style`, `postScriptName`, and font-level `fallbackFor`.
+- Nested `axis` entries are parsed as four-character tags with numeric `stylevalue`; malformed axes are reported.
+- Fallback font entries are grouped by their literal font-level `fallbackFor` value. The parser does not reinterpret locale matching or framework fallback policy.
 - Alias chains are followed structurally until they reach one uniquely declared family, an unresolved target, a duplicate/ambiguous name, or a cycle.
 - Duplicate family names, duplicate alias names, incomplete aliases, and invalid alias weights are reported as warnings.
 - Alias weight is preserved as configuration metadata. It is not converted into a runtime font matching decision.
