@@ -363,11 +363,59 @@ _rollback() {
             *) problems="$problems invalid-webview-type;" ;;
         esac
     fi
+    # Do not report rollback success merely because cp/ln/rm returned zero.
+    # Re-read the resulting objects and compare them with the immutable snapshot.
+    case "$ttype" in
+        file)
+            expected=$(sed -n 's/^target_sha256=//p' "$BACKUP/meta.txt" | head -1)
+            actual=$(_hash_file "$TARGET" 2>/dev/null)
+            [ -n "$expected" ] && [ "$actual" = "$expected" ] ||
+                problems="$problems target-restore-verification-failed;"
+            ;;
+        link)
+            expected_link=$(cat "$BACKUP/target-link.txt" 2>/dev/null)
+            [ -n "$expected_link" ] || expected_link=$(sed -n 's/^target_link=//p' "$BACKUP/meta.txt" | head -1)
+            actual_link=$(readlink "$TARGET" 2>/dev/null)
+            [ -n "$expected_link" ] && [ "$actual_link" = "$expected_link" ] ||
+                problems="$problems target-link-verification-failed;"
+            ;;
+        none)
+            if [ -e "$TARGET" ] || [ -L "$TARGET" ]; then
+                problems="$problems target-absence-verification-failed;"
+            fi
+            ;;
+        *) problems="$problems invalid-target-type;" ;;
+    esac
+
+    # Verify the original WebView object too, including the case where it was
+    # already untouched and therefore did not need a restore operation.
+    wtype=$(sed -n 's/^webview_type=//p' "$BACKUP/meta.txt" | head -1)
+    case "$wtype" in
+        link)
+            expected_link=$(cat "$BACKUP/webview-link.txt" 2>/dev/null)
+            actual_link=$(readlink "$WEBVIEW" 2>/dev/null)
+            [ -n "$expected_link" ] && [ "$actual_link" = "$expected_link" ] ||
+                problems="$problems webview-link-verification-failed;"
+            ;;
+        file)
+            expected=$(sed -n 's/^webview_sha256=//p' "$BACKUP/meta.txt" | head -1)
+            actual=$(_hash_file "$WEBVIEW" 2>/dev/null)
+            [ -n "$expected" ] && [ "$actual" = "$expected" ] ||
+                problems="$problems webview-file-verification-failed;"
+            ;;
+        none)
+            if [ -e "$WEBVIEW" ] || [ -L "$WEBVIEW" ]; then
+                problems="$problems webview-absence-verification-failed;"
+            fi
+            ;;
+        *) problems="$problems invalid-webview-type;" ;;
+    esac
+
     if [ -n "$problems" ]; then
         printf '{"ok":false,"backend":"theme_copy","restored":"%s","problems":"%s"}\n' "$restored" "$problems"
         return 1
     fi
-    printf '{"ok":true,"backend":"theme_copy","restored":"%s"}\n' "$restored"
+    printf '{"ok":true,"backend":"theme_copy","restored":"%s","verified":true}\n' "$restored"
     return 0
 }
 _backup_status() {
