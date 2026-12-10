@@ -54,33 +54,32 @@ if [ "${OMNI_PREFLIGHT_SKIP_MANAGER:-0}" != "1" ]; then
         *) _fail MANAGER_UNSUPPORTED "未识别到受支持的 Root 管理器，拒绝执行挂载" ;;
     esac
 
-    # KernelSU/APatch no longer imply a usable system overlay by themselves.
-    # Require a validated, enabled metamodule link before selecting magic mount.
-    . "$MODDIR/core/v4/manager-detect.sh" 2>/dev/null
-    . "$MODDIR/core/v4/manager-capabilities.sh" 2>/dev/null
-    ofv4_detect_manager
-    ofv4_detect_manager_capabilities
-    case "$OFV4_MANAGER:$manager" in
-        magisk:Magisk) ;;
-        kernelsu:KernelSU|kernelsu:KernelSU-Next|kernelsu:SukiSU)
-            [ "$OFV4_PROVIDER_VALIDATION" = metadata-confirmed ] &&
-            [ "$OFV4_PROVIDER_DISABLED" = false ] &&
-            [ "$OFV4_PROVIDER_SKIP_MOUNT" = false ] &&
-            [ "$OFV4_PROVIDER_REMOVE_PENDING" = false ] ||
-                _fail MOUNT_PROVIDER_UNAVAILABLE "KernelSU 系列未检测到有效启用的 metamodule，拒绝执行挂载"
+    rom=$(sh "$MODDIR/engine/detector.sh" rom 2>/dev/null)
+    # HyperOS/MIUI theme-copy writes under /data/system and does not use a
+    # system overlay provider. Metamodule is required only for overlay backends.
+    case "$rom" in
+        HyperOS|MIUI) ;;
+        *)
+            . "$MODDIR/core/v4/manager-detect.sh" 2>/dev/null
+            . "$MODDIR/core/v4/manager-capabilities.sh" 2>/dev/null
+            ofv4_detect_manager
+            ofv4_detect_manager_capabilities
+            case "$OFV4_MANAGER:$manager" in
+                magisk:Magisk) ;;
+                kernelsu:KernelSU|kernelsu:KernelSU-Next|kernelsu:SukiSU|apatch:APatch)
+                    [ "$OFV4_PROVIDER_VALIDATION" = metadata-confirmed ] &&
+                    [ "$OFV4_PROVIDER_DISABLED" = false ] &&
+                    [ "$OFV4_PROVIDER_SKIP_MOUNT" = false ] &&
+                    [ "$OFV4_PROVIDER_REMOVE_PENDING" = false ] ||
+                        _fail MOUNT_PROVIDER_UNAVAILABLE "未检测到有效启用的 metamodule，拒绝执行系统覆盖挂载"
+                    ;;
+                *) _fail MANAGER_DETECTION_CONFLICT "两套管理器检测结果不一致，拒绝执行挂载" ;;
+            esac
             ;;
-        apatch:APatch)
-            [ "$OFV4_PROVIDER_VALIDATION" = metadata-confirmed ] &&
-            [ "$OFV4_PROVIDER_DISABLED" = false ] &&
-            [ "$OFV4_PROVIDER_SKIP_MOUNT" = false ] &&
-            [ "$OFV4_PROVIDER_REMOVE_PENDING" = false ] ||
-                _fail MOUNT_PROVIDER_UNAVAILABLE "APatch 未检测到有效启用的 metamodule，拒绝执行挂载"
-            ;;
-        *) _fail MANAGER_DETECTION_CONFLICT "两套管理器检测结果不一致，拒绝执行挂载" ;;
     esac
 fi
 
-rom=$(sh "$MODDIR/engine/detector.sh" rom 2>/dev/null)
+case "$rom" in
 case "$rom" in
     HyperOS|MIUI)
         [ -x "$MODDIR/font/rename.sh" ] || [ -f "$MODDIR/font/rename.sh" ] || _fail THEME_BACKEND_MISSING "主题字体名称改写引擎缺失"
