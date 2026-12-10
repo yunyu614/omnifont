@@ -11,7 +11,19 @@ OFV4_MANAGER='kernelsu'
 OFV4_MANAGER_CONFIDENCE='high'
 OFV4_MOUNT_PROVIDER='unknown'
 OFV4_HAS_SYSTEM_OVERLAY='unknown'
-OFV4_METAMODULE='none'
+OFV4_METAMODULE='/data/adb/modules/meta-overlayfs'
+OFV4_PROVIDER_ID='meta-overlayfs'
+OFV4_PROVIDER_DECLARED_ID='meta-overlayfs'
+OFV4_PROVIDER_NAME='Meta OverlayFS'
+OFV4_PROVIDER_VERSION='2.0.1'
+OFV4_PROVIDER_VERSION_CODE='201'
+OFV4_PROVIDER_VALIDATION='metadata-confirmed'
+OFV4_PROVIDER_ACTIVE='unknown'
+OFV4_PROVIDER_DISABLED='false'
+OFV4_PROVIDER_SKIP_MOUNT='false'
+OFV4_PROVIDER_REMOVE_PENDING='false'
+OFV4_PROVIDER_MOUNT_OBSERVED='unknown'
+OFV4_PROVIDER_EVIDENCE='active-link;module-prop'
 OFV4_ROM='hyperos'
 OFV4_ROM_VERSION='OS-test'
 OFV4_ROM_CONFIDENCE='low'
@@ -44,6 +56,9 @@ if (data.schema !== 'omnifont.profile-report.v1' || data.read_only !== true) thr
 if (data.device.manufacturer !== 'Xiaomi "Test"') throw Error('JSON quote escaping');
 if (data.device.device !== 'device\\name') throw Error('JSON backslash escaping');
 if (data.rom.evidence.length !== 2) throw Error('ROM evidence array');
+if (data.manager.provider_id !== 'meta-overlayfs' || data.manager.provider_declared_id !== 'meta-overlayfs') throw Error('provider identity');
+if (data.manager.provider_validation !== 'metadata-confirmed' || data.manager.provider_active !== 'unknown') throw Error('provider validation state');
+if (data.manager.provider_remove_pending !== 'false' || data.manager.provider_mount_observed !== 'unknown') throw Error('provider lifecycle/evidence state');
 if (data.font_configs.length !== 2 || data.font_configs[1].sha256 !== 'def456') throw Error('config provenance');
 if (data.font_directories.length !== 1) throw Error('font directory array');
 if (!Array.isArray(data.font_inventory) || data.font_inventory.length !== 3) throw Error('font inventory filtering');
