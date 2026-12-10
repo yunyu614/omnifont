@@ -154,7 +154,7 @@ _validate_stage() {
     # 所有程序脚本语法自检，不只检查根目录与 bin/。
     for f in "$st"/*.sh "$st"/bin/*.sh "$st"/core/*.sh "$st"/engine/*.sh \
              "$st"/font/*.sh "$st"/mount/backend/*.sh "$st"/mount/core/*.sh \
-             "$st"/adapters/managers/*.sh "$st"/adapters/roms/*.sh; do
+             "$st"/adapters/managers/*.sh "$st"/adapters/roms/*.sh "$st"/safety/*.sh; do
         [ -f "$f" ] || continue
         sh -n "$f" 2>/dev/null || problems="$problems syntax:$(basename "$f");"
     done
