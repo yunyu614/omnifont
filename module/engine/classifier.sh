@@ -34,6 +34,7 @@ CKEY="$(cat "$MODDIR/config/scan-cache.key" 2>/dev/null)|$(cat "$MODDIR/config/c
 if [ "$TSV_REQ" = "1" ] && [ -f "$CCACHE" ] && [ -f "$CKEYFILE" ] && \
    [ "$(cat "$CKEYFILE" 2>/dev/null)" = "$CKEY" ]; then
     cat "$CCACHE"
+    wc -l < "$CCACHE" | tr -d ' ' > "$MODDIR/config/slot-total"
     exit 0
 fi
 
