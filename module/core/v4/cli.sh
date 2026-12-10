@@ -58,10 +58,16 @@ case "${1:-diagnose}" in
         ofv4_profile_inventory
         ofv4_profile_bundle_json
         ;;
-    probe-enable) ofv4_probe_enable ;;
-    probe-disable) ofv4_probe_disable ;;
-    probe-status) ofv4_probe_status ;;
-    probe-clear) ofv4_probe_clear ;;
+    probe-enable)
+        ofv4_probe_enable >/dev/null && printf '{"ok":true,"enabled":true}\\n'
+        ;;
+    probe-disable)
+        ofv4_probe_disable >/dev/null && printf '{"ok":true,"enabled":false}\\n'
+        ;;
+    probe-status) ofv4_probe_status_json ;;
+    probe-report) ofv4_probe_report ;;
+    probe-report-json) ofv4_probe_report_json ;;
+    probe-clear) ofv4_probe_clear >/dev/null && printf '{"ok":true,"cleared":true}\\n' ;;
     plan)
         ofv4_backend_result false PROFILE_PLAN_NOT_IMPLEMENTED "Only read-only inspection is enabled in this build"
         exit 2
