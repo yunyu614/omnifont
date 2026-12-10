@@ -7,8 +7,8 @@
 
 MODDIR=$(cd -- "$(dirname -- "$0")/.." && pwd)
 . "$MODDIR/bin/paths.sh" 2>/dev/null
-FONTS="$FONTS"
-OUTDIR="$TOOLSOUT"
+FONTS=${OF_TTC_FONTS_DIR:-$FONTS}
+OUTDIR=${OF_TTC_OUT_DIR:-$TOOLSOUT}
 . "$MODDIR/bin/lib-sfnt.sh"
 
 esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
