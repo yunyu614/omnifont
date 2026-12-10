@@ -9,8 +9,12 @@
 
 # ---- 模块路径 ----
 if [ -z "$MODDIR" ] || [ ! -d "$MODDIR" ]; then
-    MODDIR=${0%/*}
-    [ -d "$MODDIR" ] || MODDIR=$(pwd)
+    if [ -n "$MODPATH" ] && [ -d "$MODPATH" ]; then
+        MODDIR="$MODPATH"
+    else
+        MODDIR=${0%/*}
+        [ -d "$MODDIR" ] || MODDIR=$(pwd)
+    fi
 fi
 
 # ---- 目录 ----
