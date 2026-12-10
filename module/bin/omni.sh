@@ -55,7 +55,7 @@ home)
     HOME_FONTS=$(sh "$MODDIR/bin/omni.sh" fonts 2>/dev/null)
     case "$HOME_STATUS" in *'"ok":true'*) ;; *) echo '{"ok":false,"error":"首页状态读取失败"}'; exit 1 ;; esac
     case "$HOME_FONTS" in *'"ok":true'*) ;; *) echo '{"ok":false,"error":"字体库读取失败"}'; exit 1 ;; esac
-    printf '{"ok":true,"status":%s,"fonts":%s}\\n' "$HOME_STATUS" "$HOME_FONTS"
+    printf '{"ok":true,"status":%s,"fonts":%s}\n' "$HOME_STATUS" "$HOME_FONTS"
     ;;
 
 # ---------- 状态 ----------
