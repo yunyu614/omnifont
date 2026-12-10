@@ -4,7 +4,7 @@
 ADAPTER_ID="APatch"
 
 adapter_detect() {
-    [ -d /data/adb/ap ] || [ -d /data/adb/apatch ] && return 0
+    if [ -d /data/adb/ap ] || [ -d /data/adb/apatch ]; then return 0; fi
     command -v apd >/dev/null 2>&1 && return 0
     return 1
 }
