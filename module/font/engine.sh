@@ -12,6 +12,7 @@
 #   validate    完整性校验（表偏移是否越界）
 #   coverage    字符覆盖粗判（latin / cjk / both / unknown）
 #   faces       TTC 逐面验证（每面独立检查，报告损坏面序号）
+#   unicode     Unicode 覆盖（按 script 范围统计百分比）
 
 MODDIR=${MODDIR:-$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)}
 . "$MODDIR/bin/lib-sfnt.sh" 2>/dev/null
@@ -150,6 +151,343 @@ _faces_report() {
     return 0
 }
 
+# Unicode 覆盖：按 cmap 码位范围统计各 script 覆盖率
+# 优先 format 12（全 Unicode），退回 format 4（BMP）
+_unicode_coverage() {
+    # TTC 的 cmap 在第一个面的表目录里，不能用绝对 0
+    base=$(_face_offset 0 2>/dev/null || echo 0)
+    [ -n "$base" ] || base=0
+    r=$(find_table "$F" "cmap" "$base" 2>/dev/null) || { echo '{"ok":false,"error":"无 cmap 表"}'; return 1; }
+    set -- $r
+    coff=$1
+    n=$(u16 "$F" $((coff + 2)) 2>/dev/null || echo 0)
+    [ "$n" -gt 0 ] 2>/dev/null || { echo '{"ok":false,"error":"cmap 子表数为零"}'; return 1; }
+
+    f12off=0; f4off=0; i=0
+    while [ "$i" -lt "$n" ]; do
+        rec=$((coff + 4 + i * 8))
+        so=$(u32 "$F" $((rec + 4)) 2>/dev/null || echo 0)
+        [ "$so" -gt 0 ] 2>/dev/null || { i=$((i + 1)); continue; }
+        ftype=$(u16 "$F" $((coff + so)) 2>/dev/null || echo 0)
+        case "$ftype" in
+            12) [ "$f12off" = "0" ] && f12off=$((coff + so)) ;;
+            4)  [ "$f4off" = "0" ] && f4off=$((coff + so)) ;;
+        esac
+        i=$((i + 1))
+    done
+
+    c1=0;c2=0;c3=0;c4=0;c5=0;c6=0;c7=0;c8=0;c9=0;c10=0
+    if [ "$f12off" != "0" ]; then
+        ng=$(u32 "$F" $((f12off + 12)) 2>/dev/null || echo 0)
+        [ "$ng" -gt 0 ] 2>/dev/null || { echo '{"ok":false,"error":"format12 group 数为零"}'; return 1; }
+        j=0; cap=$ng; [ "$cap" -gt 60000 ] 2>/dev/null && cap=60000
+        while [ "$j" -lt "$cap" ]; do
+            gp=$((f12off + 16 + j * 12))
+            gs=$(u32 "$F" "$gp" 2>/dev/null || echo 0)
+            ge=$(u32 "$F" $((gp + 4)) 2>/dev/null || echo 0)
+            if [ "$((gs))" -le 591 ] && [ "$((ge))" -ge 32 ]; then
+                a=$(( gs > 32 ? gs : 32 )); b=$(( ge < 591 ? ge : 591 )); c1=$((c1 + b - a + 1))
+            fi
+            if [ "$((gs))" -le 1023 ] && [ "$((ge))" -ge 880 ]; then
+                a=$(( gs > 880 ? gs : 880 )); b=$(( ge < 1023 ? ge : 1023 )); c2=$((c2 + b - a + 1))
+            fi
+            if [ "$((gs))" -le 1279 ] && [ "$((ge))" -ge 1024 ]; then
+                a=$(( gs > 1024 ? gs : 1024 )); b=$(( ge < 1279 ? ge : 1279 )); c3=$((c3 + b - a + 1))
+            fi
+            if [ "$((gs))" -le 1535 ] && [ "$((ge))" -ge 1424 ]; then
+                a=$(( gs > 1424 ? gs : 1424 )); b=$(( ge < 1535 ? ge : 1535 )); c4=$((c4 + b - a + 1))
+            fi
+            if [ "$((gs))" -le 1791 ] && [ "$((ge))" -ge 1536 ]; then
+                a=$(( gs > 1536 ? gs : 1536 )); b=$(( ge < 1791 ? ge : 1791 )); c5=$((c5 + b - a + 1))
+            fi
+            if [ "$((gs))" -le 11263 ] && [ "$((ge))" -ge 8192 ]; then
+                a=$(( gs > 8192 ? gs : 8192 )); b=$(( ge < 11263 ? ge : 11263 )); c6=$((c6 + b - a + 1))
+            fi
+            if [ "$((gs))" -le 12543 ] && [ "$((ge))" -ge 12352 ]; then
+                a=$(( gs > 12352 ? gs : 12352 )); b=$(( ge < 12543 ? ge : 12543 )); c7=$((c7 + b - a + 1))
+            fi
+            if [ "$((gs))" -le 40959 ] && [ "$((ge))" -ge 19968 ]; then
+                a=$(( gs > 19968 ? gs : 19968 )); b=$(( ge < 40959 ? ge : 40959 )); c8=$((c8 + b - a + 1))
+            fi
+            if [ "$((gs))" -le 55215 ] && [ "$((ge))" -ge 44032 ]; then
+                a=$(( gs > 44032 ? gs : 44032 )); b=$(( ge < 55215 ? ge : 55215 )); c9=$((c9 + b - a + 1))
+            fi
+            if [ "$((gs))" -le 129791 ] && [ "$((ge))" -ge 127744 ]; then
+                a=$(( gs > 127744 ? gs : 127744 )); b=$(( ge < 129791 ? ge : 129791 )); c10=$((c10 + b - a + 1))
+            fi
+            j=$((j + 1))
+        done
+        fmt=12; cnt=$ng
+    elif [ "$f4off" != "0" ]; then
+        segx2=$(u16 "$F" $((f4off + 6)) 2>/dev/null || echo 0)
+        segs=$((segx2 / 2))
+        [ "$segs" -gt 0 ] 2>/dev/null || { echo '{"ok":false,"error":"format4 段数为零"}'; return 1; }
+        j=0
+        while [ "$j" -lt "$segs" ]; do
+            eoff=$((f4off + 14 + j * 2))
+            endc=$(u16 "$F" "$eoff" 2>/dev/null || echo 0)
+            soff=$((f4off + 16 + segs * 2 + j * 2))
+            startc=$(u16 "$F" "$soff" 2>/dev/null || echo 0)
+            if [ "$((startc))" -le 591 ] && [ "$((endc))" -ge 32 ]; then
+                a=$(( startc > 32 ? startc : 32 )); b=$(( endc < 591 ? endc : 591 )); c1=$((c1 + b - a + 1))
+            fi
+            if [ "$((startc))" -le 1023 ] && [ "$((endc))" -ge 880 ]; then
+                a=$(( startc > 880 ? startc : 880 )); b=$(( endc < 1023 ? endc : 1023 )); c2=$((c2 + b - a + 1))
+            fi
+            if [ "$((startc))" -le 1279 ] && [ "$((endc))" -ge 1024 ]; then
+                a=$(( startc > 1024 ? startc : 1024 )); b=$(( endc < 1279 ? endc : 1279 )); c3=$((c3 + b - a + 1))
+            fi
+            if [ "$((startc))" -le 1535 ] && [ "$((endc))" -ge 1424 ]; then
+                a=$(( startc > 1424 ? startc : 1424 )); b=$(( endc < 1535 ? endc : 1535 )); c4=$((c4 + b - a + 1))
+            fi
+            if [ "$((startc))" -le 1791 ] && [ "$((endc))" -ge 1536 ]; then
+                a=$(( startc > 1536 ? startc : 1536 )); b=$(( endc < 1791 ? endc : 1791 )); c5=$((c5 + b - a + 1))
+            fi
+            if [ "$((startc))" -le 11263 ] && [ "$((endc))" -ge 8192 ]; then
+                a=$(( startc > 8192 ? startc : 8192 )); b=$(( endc < 11263 ? endc : 11263 )); c6=$((c6 + b - a + 1))
+            fi
+            if [ "$((startc))" -le 12543 ] && [ "$((endc))" -ge 12352 ]; then
+                a=$(( startc > 12352 ? startc : 12352 )); b=$(( endc < 12543 ? endc : 12543 )); c7=$((c7 + b - a + 1))
+            fi
+            if [ "$((startc))" -le 40959 ] && [ "$((endc))" -ge 19968 ]; then
+                a=$(( startc > 19968 ? startc : 19968 )); b=$(( endc < 40959 ? endc : 40959 )); c8=$((c8 + b - a + 1))
+            fi
+            if [ "$((startc))" -le 55215 ] && [ "$((endc))" -ge 44032 ]; then
+                a=$(( startc > 44032 ? startc : 44032 )); b=$(( endc < 55215 ? endc : 55215 )); c9=$((c9 + b - a + 1))
+            fi
+            if [ "$((startc))" -le 129791 ] && [ "$((endc))" -ge 127744 ]; then
+                a=$(( startc > 127744 ? startc : 127744 )); b=$(( endc < 129791 ? endc : 129791 )); c10=$((c10 + b - a + 1))
+            fi
+            j=$((j + 1))
+        done
+        fmt=4; cnt=$segs
+    else
+        echo '{"ok":false,"error":"没有可用的 cmap 子表（format 4/12）"}'
+        return 1
+    fi
+
+    pct() { tot=$(( $2 - $1 + 1 )); [ "$tot" -gt 0 ] 2>/dev/null && echo $(( $3 * 100 / tot )) || echo 0; }
+    printf '{"ok":true,"cmapFormat":%d,"entries":%d,"ranges":{"latin":%d,"greek":%d,"cyrillic":%d,"hebrew":%d,"arabic":%d,"symbols":%d,"kana":%d,"cjk":%d,"hangul":%d,"emoji":%d}}\n' \
+        "$fmt" "$cnt" \
+        "$(pct 32 591 $c1)" "$(pct 880 1023 $c2)" "$(pct 1024 1279 $c3)" \
+        "$(pct 1424 1535 $c4)" "$(pct 1536 1791 $c5)" "$(pct 8192 11263 $c6)" \
+        "$(pct 12352 12543 $c7)" "$(pct 19968 40959 $c8)" "$(pct 44032 55215 $c9)" \
+        "$(pct 127744 129791 $c10)"
+}
+
+_coverage() {
+    # TTC 的 cmap 在第一个面的表目录里，不能用绝对 0
+    base=$(_face_offset 0 2>/dev/null || echo 0)
+    [ -n "$base" ] || base=0
+    r=$(find_table "$F" "cmap" "$base" 2>/dev/null) || { echo '{"ok":false,"error":"无 cmap 表"}'; return 1; }
+    set -- $r
+    coff=$1
+    n=$(u16 "$F" $((coff + 2)) 2>/dev/null || echo 0)
+    [ "$n" -gt 0 ] 2>/dev/null || { echo '{"ok":false,"error":"cmap 子表数为零"}'; return 1; }
+
+    # 找 format 12 子表（platform 0/3, encoding 10）或 format 4
+    f12off=0; f4off=0
+    i=0
+    while [ "$i" -lt "$n" ]; do
+        rec=$((coff + 4 + i * 8))
+        so=$(u32 "$F" $((rec + 4)) 2>/dev/null || echo 0)
+        [ "$so" -gt 0 ] 2>/dev/null || { i=$((i + 1)); continue; }
+        ftype=$(u16 "$F" $((coff + so)) 2>/dev/null || echo 0)
+        case "$ftype" in
+            12) [ "$f12off" = "0" ] && f12off=$((coff + so)) ;;
+            4)  [ "$f4off" = "0" ] && f4off=$((coff + so)) ;;
+        esac
+        i=$((i + 1))
+    done
+
+    # 范围定义（start end label）
+    RS="32 591 latin
+880 1023 greek
+1024 1279 cyrillic
+1424 1535 hebrew
+1536 1791 arabic
+8192 11263 symbols
+12352 12543 kana
+19968 40959 cjk
+44032 55215 hangul
+127744 129791 emoji"
+    # 累加器（10 个范围）
+    c1=0;c2=0;c3=0;c4=0;c5=0;c6=0;c7=0;c8=0;c9=0;c10=0
+
+    if [ "$f12off" != "0" ]; then
+        ng=$(u32 "$F" $((f12off + 12)) 2>/dev/null || echo 0)
+        [ "$ng" -gt 0 ] 2>/dev/null || { echo '{"ok":false,"error":"format12 group 数为零"}'; return 1; }
+        j=0; cap=$ng; [ "$cap" -gt 60000 ] 2>/dev/null && cap=60000
+        while [ "$j" -lt "$cap" ]; do
+            gp=$((f12off + 16 + j * 12))
+            gs=$(u32 "$F" "$gp" 2>/dev/null || echo 0)
+            ge=$(u32 "$F" $((gp + 4)) 2>/dev/null || echo 0)
+            # 单个 group 与本组范围求交
+            v=$(_ovl "$gs" "$ge" 32 591); c1=$((c1 + v))
+            v=$(_ovl "$gs" "$ge" 880 1023); c2=$((c2 + v))
+            v=$(_ovl "$gs" "$ge" 1024 1279); c3=$((c3 + v))
+            v=$(_ovl "$gs" "$ge" 1424 1535); c4=$((c4 + v))
+            v=$(_ovl "$gs" "$ge" 1536 1791); c5=$((c5 + v))
+            v=$(_ovl "$gs" "$ge" 8192 11263); c6=$((c6 + v))
+            v=$(_ovl "$gs" "$ge" 12352 12543); c7=$((c7 + v))
+            v=$(_ovl "$gs" "$ge" 19968 40959); c8=$((c8 + v))
+            v=$(_ovl "$gs" "$ge" 44032 55215); c9=$((c9 + v))
+            v=$(_ovl "$gs" "$ge" 127744 129791); c10=$((c10 + v))
+            j=$((j + 1))
+        done
+        fmt=12; cnt=$ng
+    elif [ "$f4off" != "0" ]; then
+        segx2=$(u16 "$F" $((f4off + 6)) 2>/dev/null || echo 0)
+        segs=$((segx2 / 2))
+        [ "$segs" -gt 0 ] 2>/dev/null || { echo '{"ok":false,"error":"format4 段数为零"}'; return 1; }
+        j=0
+        while [ "$j" -lt "$segs" ]; do
+            eoff=$((f4off + 14 + j * 2))
+            endc=$(u16 "$F" "$eoff" 2>/dev/null || echo 0)
+            soff=$((f4off + 16 + segs * 2 + j * 2))
+            startc=$(u16 "$F" "$soff" 2>/dev/null || echo 0)
+            v=$(_ovl "$startc" "$endc" 32 591); c1=$((c1 + v))
+            v=$(_ovl "$startc" "$endc" 880 1023); c2=$((c2 + v))
+            v=$(_ovl "$startc" "$endc" 1024 1279); c3=$((c3 + v))
+            v=$(_ovl "$startc" "$endc" 1424 1535); c4=$((c4 + v))
+            v=$(_ovl "$startc" "$endc" 1536 1791); c5=$((c5 + v))
+            v=$(_ovl "$startc" "$endc" 8192 11263); c6=$((c6 + v))
+            v=$(_ovl "$startc" "$endc" 12352 12543); c7=$((c7 + v))
+            v=$(_ovl "$startc" "$endc" 19968 40959); c8=$((c8 + v))
+            v=$(_ovl "$startc" "$endc" 44032 55215); c9=$((c9 + v))
+            v=$(_ovl "$startc" "$endc" 127744 129791); c10=$((c10 + v))
+            j=$((j + 1))
+        done
+        fmt=4; cnt=$segs
+    else
+        echo '{"ok":false,"error":"没有可用的 cmap 子表（format 4/12）"}'
+        return 1
+    fi
+
+    pct() { tot=$(( $2 - $1 + 1 )); [ "$tot" -gt 0 ] 2>/dev/null && echo $(( $3 * 100 / tot )) || echo 0; }
+    printf '{"ok":true,"cmapFormat":%d,"entries":%d,"ranges":{"latin":%d,"greek":%d,"cyrillic":%d,"hebrew":%d,"arabic":%d,"symbols":%d,"kana":%d,"cjk":%d,"hangul":%d,"emoji":%d}}\n' \
+        "$fmt" "$cnt" \
+        "$(pct 32 591 $c1)" "$(pct 880 1023 $c2)" "$(pct 1024 1279 $c3)" \
+        "$(pct 1424 1535 $c4)" "$(pct 1536 1791 $c5)" "$(pct 8192 11263 $c6)" \
+        "$(pct 12352 12543 $c7)" "$(pct 19968 40959 $c8)" "$(pct 44032 55215 $c9)" \
+        "$(pct 127744 129791 $c10)"
+}
+
+# 区间相交长度
+_ovl() {
+    s=$1; e=$2; rs=$3; re=$4
+    [ "$e" -lt "$rs" ] 2>/dev/null && { echo 0; return; }
+    [ "$s" -gt "$re" ] 2>/dev/null && { echo 0; return; }
+    a=$(( s > rs ? s : rs ))
+    b=$(( e < re ? e : re ))
+    echo $(( b - a + 1 ))
+}
+
+_coverage() {
+    # TTC 的 cmap 在第一个面的表目录里，不能用绝对 0
+    base=$(_face_offset 0 2>/dev/null || echo 0)
+    [ -n "$base" ] || base=0
+    r=$(find_table "$F" "cmap" "$base" 2>/dev/null) || { echo '{"ok":false,"error":"无 cmap 表"}'; return 1; }
+    set -- $r
+    coff=$1
+    n=$(u16 "$F" $((coff + 2)) 2>/dev/null || echo 0)
+    [ "$n" -gt 0 ] 2>/dev/null || { echo '{"ok":false,"error":"cmap 子表数为零"}'; return 1; }
+
+    # 找 format 12 子表（platform 0/3, encoding 10）
+    fmt12=0; f12off=0
+    fmt4=0;  f4off=0
+    i=0
+    while [ "$i" -lt "$n" ]; do
+        rec=$((coff + 4 + i * 8))
+        pid=$(u16 "$F" "$rec" 2>/dev/null || echo 0)
+        eid=$(u16 "$F" $((rec + 2)) 2>/dev/null || echo 0)
+        so=$(u32 "$F" $((rec + 4)) 2>/dev/null || echo 0)
+        [ "$so" -gt 0 ] 2>/dev/null || { i=$((i + 1)); continue; }
+        ftype=$(u16 "$F" $((coff + so)) 2>/dev/null || echo 0)
+        case "$ftype" in
+            12) [ "$fmt12" = "0" ] && { fmt12=1; f12off=$((coff + so)); } ;;
+            4)  [ "$fmt4" = "0" ] && { fmt4=1; f4off=$((coff + so)); } ;;
+        esac
+        i=$((i + 1))
+    done
+
+    # 各 script 范围（start end label）
+    RANGES="0x0020:0x024F:latin
+0x0370:0x03FF:greek
+0x0400:0x04FF:cyrillic
+0x0590:0x05FF:hebrew
+0x0600:0x06FF:arabic
+0x2000:0x2BFF:symbols
+0x3040:0x30FF:kana
+0x4E00:0x9FFF:cjk
+0xAC00:0xD7AF:hangul
+0x1F300:0x1FAFF:emoji"
+
+    if [ "$fmt12" = "1" ]; then
+        ng=$(u32 "$F" $((f12off + 12)) 2>/dev/null || echo 0)
+        [ "$ng" -gt 0 ] 2>/dev/null || { echo '{"ok":false,"error":"format12 group 数为零"}'; return 1; }
+        out=""; first=1
+        for R in $RANGES; do
+            rs=${R%%:*}; rest=${R#*:}; re=${rest%%:*}; rl=${rest#*:}
+            rs=$((rs)); re=$((re))
+            hit=0
+            j=0
+            # 最多扫 20000 组，防超大 cmap 卡死
+            while [ "$j" -lt "$ng" ] && [ "$j" -lt 20000 ]; do
+                gp=$((f12off + 16 + j * 12))
+                gs=$(u32 "$F" "$gp" 2>/dev/null || echo 0)
+                ge=$(u32 "$F" $((gp + 4)) 2>/dev/null || echo 0)
+                [ "$gs" -gt "$re" ] 2>/dev/null && break
+                if [ "$ge" -ge "$rs" ] 2>/dev/null && [ "$gs" -le "$re" ] 2>/dev/null; then
+                    a=$(( gs > rs ? gs : rs ))
+                    b=$(( ge < re ? ge : re ))
+                    hit=$((hit + b - a + 1))
+                fi
+                j=$((j + 1))
+            done
+            total=$((re - rs + 1))
+            pct=0
+            [ "$total" -gt 0 ] 2>/dev/null && pct=$((hit * 100 / total))
+            [ "$first" = "1" ] && first=0 || out="$out,"
+            out="$out\"$rl\":$pct"
+        done
+        printf '{"ok":true,"cmapFormat":12,"groups":%d,"ranges":{%s}}\n' "$ng" "$out"
+    elif [ "$fmt4" = "1" ]; then
+        segx2=$(u16 "$F" $((f4off + 6)) 2>/dev/null || echo 0)
+        segs=$((segx2 / 2))
+        [ "$segs" -gt 0 ] 2>/dev/null || { echo '{"ok":false,"error":"format4 段数为零"}'; return 1; }
+        out=""; first=1
+        for R in $RANGES; do
+            rs=${R%%:*}; rest=${R#*:}; re=${rest%%:*}; rl=${rest#*:}
+            rs=$((rs)); re=$((re))
+            hit=0
+            j=0
+            while [ "$j" -lt "$segs" ]; do
+                eoff=$((f4off + 14 + j * 2))
+                endc=$(u16 "$F" "$eoff" 2>/dev/null || echo 0)
+                soff=$((f4off + 16 + segs * 2 + j * 2))
+                startc=$(u16 "$F" "$soff" 2>/dev/null || echo 0)
+                [ "$startc" -gt "$re" ] 2>/dev/null && break
+                if [ "$endc" -ge "$rs" ] 2>/dev/null && [ "$startc" -le "$re" ] 2>/dev/null; then
+                    a=$(( startc > rs ? startc : rs ))
+                    b=$(( endc < re ? endc : re ))
+                    hit=$((hit + b - a + 1))
+                fi
+                j=$((j + 1))
+            done
+            total=$((re - rs + 1))
+            pct=0
+            [ "$total" -gt 0 ] 2>/dev/null && pct=$((hit * 100 / total))
+            [ "$first" = "1" ] && first=0 || out="$out,"
+            out="$out\"$rl\":$pct"
+        done
+        printf '{"ok":true,"cmapFormat":4,"segments":%d,"ranges":{%s}}\n' "$segs" "$out"
+    else
+        echo '{"ok":false,"error":"没有可用的 cmap 子表（format 4/12）"}'
+        return 1
+    fi
+}
+
 _coverage() {
     # 只用字形数量级判断（name 表扫描在 230 个槽位上太慢，实测拖到分钟级）。
     # CJK 字体字形通常 > 8000，纯拉丁常在 500~3000。
@@ -182,6 +520,7 @@ case "$1" in
     validate)  _validate ;;
     coverage)  _coverage ;;
     cmap)      _cmap_ok ;;
+    unicode)   _unicode_coverage ;;
     faces)     _faces_report ;;
     format)    _fmt ;;
     *)
