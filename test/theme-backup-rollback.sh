@@ -16,9 +16,9 @@ run() {
     OMNI_THEME_WEBVIEW="$TMP/system/fonts/theme_webview/Roboto-Regular.ttf" \
     sh "$TMP/mod/theme_copy.sh" "$@"
 }
-OUT=$(run backup)
+OUT=$(run backup) || { rc=$?; echo "backup failed rc=$rc output=$OUT"; exit 1; }
 case "$OUT" in *'"backup":"verified"'*) ;; *) echo "backup failed: $OUT"; exit 1 ;; esac
-OUT=$(run backup-status)
+OUT=$(run backup-status) || { rc=$?; echo "backup-status failed rc=$rc output=$OUT"; exit 1; }
 case "$OUT" in *'"valid":true'*) ;; *) echo "backup status failed: $OUT"; exit 1 ;; esac
 
 # Simulate successful replacement and verify restoration of both original objects.
