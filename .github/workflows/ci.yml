@@ -77,6 +77,12 @@ jobs:
           node test/v4-mountinfo-parser.cjs
       - name: Check WebUI JavaScript syntax
         run: node --check module/webroot/app.js
+      - name: Check browser font specimen evidence
+        run: |
+          node --check module/webroot/v4/font-specimen-evidence.js
+          node test/v4-font-specimen-evidence.cjs
+          test -s module/webroot/font-specimen.html
+          grep -q 'nativeTypefaceSelection' module/webroot/v4/font-specimen-evidence.js
       - name: Build module ZIP
         run: bash pack.sh
       - name: Verify module ZIP
