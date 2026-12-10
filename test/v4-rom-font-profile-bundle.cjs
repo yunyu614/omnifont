@@ -22,14 +22,15 @@ const bundle = {
     schema: 'omnifont.profile-dump.v1',
     sources: [
       { path: '/system/etc/fonts.xml', status: 'included', size_bytes: Buffer.byteLength(xml), sha256: 'a'.repeat(64), xml },
-      { path: '/vendor/etc/fonts_customization.xml', status: 'too-large', size_bytes: 5000000, sha256: 'b'.repeat(64), xml: null }
+      { path: '/vendor/etc/fonts_customization.xml', status: 'too-large', size_bytes: 5000000, sha256: 'b'.repeat(64), xml: null },
+      { path: '/product/etc/fonts_customization.xml', status: 'included', size_bytes: 160, sha256: 'c'.repeat(64), xml: '<fonts-modification version="1"><family customizationType="new-named-family" name="vendor"><font>Roboto-Regular.ttf</font></family></fonts-modification>' }
     ]
   }
 };
 const result = bundleApi.analyzeBundle(bundle);
 assert.equal(result.ok, true);
 assert.equal(result.device.device, 'fixture');
-assert.equal(result.sourceStatus.length, 2);
+assert.equal(result.sourceStatus.length, 3);
 assert.equal(result.sourceStatus[1].status, 'too-large');
 assert.equal(result.mountObservation.schema, 'omnifont.mountinfo-observation.v1');
 assert.equal(result.mountObservation.mountCount, 2);
@@ -42,7 +43,7 @@ const rejectedMountinfo = bundleApi.analyzeBundle(oversized);
 assert.equal(rejectedMountinfo.mountObservation.status, 'rejected');
 assert.equal(rejectedMountinfo.mountObservation.errorCode, 'MOUNTINFO_TOO_LARGE');
 const audit = Object.fromEntries(result.analysis.fontReferenceAudit.map(x => [x.file, x]));
-assert.equal(audit['Roboto-Regular.ttf'].status, 'multiple-candidates');
+assert.equal(audit['Roboto-Regular.ttf'].status, 'present-in-multiple-source-roots');
 assert.equal(audit['Broken.ttf'].status, 'dangling-symlink');
 const productCandidate = audit['Roboto-Regular.ttf'].candidates.find(x => x.path === '/product/fonts/Roboto-Regular.ttf');
 assert.equal(productCandidate.mountEvidence.inventoryPath.status, 'no-visible-covering-mount');
