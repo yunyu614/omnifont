@@ -1,0 +1,39 @@
+name: OmniFont CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  static-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check shell syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            sh -n "$file"
+          done < <(find module -type f -name '*.sh' -print0)
+          bash -n pack.sh
+      - name: Check WebUI JavaScript syntax
+        run: node --check module/webroot/app.js
+      - name: Build module ZIP
+        run: bash pack.sh
+      - name: Verify module ZIP
+        run: sh test/verify-zip.sh "dist/OmniFont-$(sed -n 's/^version=//p' module/module.prop | head -1).zip"
+      - name: Ensure source index restored
+        run: grep -q 'app.js?v=__BUILD__' module/webroot/index.html
+      - name: Ensure no transient backup is packaged
+        run: |
+          if unzip -l dist/*.zip | grep -E '\.index\.html\.bak|index\.html\.tmp'; then
+            echo "transient WebUI file found in package"
+            exit 1
+          fi
