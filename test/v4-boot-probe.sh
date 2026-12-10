@@ -88,6 +88,25 @@ const row=rows.find(x=>x.event==='runtime-font-snapshot-service-fail');
 if(!row || !row.detail.includes('runtime_status=timeout-or-command-failed')) throw Error('failed command must be marked unavailable');
 if(!row.detail.includes('exit_code=7')) throw Error('failed command exit code missing');
 NODE
+# Xiaomi runtime overlay evidence compares active system paths with the
+# checksums persisted by the apply transaction. This is read-only.
+MODDIR="$tmp/module"
+OFV4_PROBE_SYSTEM_FONTS_DIR="$tmp/system/fonts"
+export MODDIR OFV4_PROBE_SYSTEM_FONTS_DIR
+mkdir -p "$MODDIR/config" "$OFV4_PROBE_SYSTEM_FONTS_DIR"
+printf 'latin-payload' > "$OFV4_PROBE_SYSTEM_FONTS_DIR/Roboto-Regular.ttf"
+printf 'cjk-payload' > "$OFV4_PROBE_SYSTEM_FONTS_DIR/MiSansL3.otf"
+printf 'ttc-payload' > "$OFV4_PROBE_SYSTEM_FONTS_DIR/NotoSansCJK-Regular.ttc"
+{
+  echo "hash_latin=$(cksum "$OFV4_PROBE_SYSTEM_FONTS_DIR/Roboto-Regular.ttf" | awk '{print $1 ":" $2}')"
+  echo "hash_cjk=$(cksum "$OFV4_PROBE_SYSTEM_FONTS_DIR/MiSansL3.otf" | awk '{print $1 ":" $2}')"
+  echo "hash_ttc=$(cksum "$OFV4_PROBE_SYSTEM_FONTS_DIR/NotoSansCJK-Regular.ttc" | awk '{print $1 ":" $2}')"
+} > "$MODDIR/config/xiaomi-runtime-overlay.state"
+_evidence=$(ofv4_probe_overlay_evidence)
+case "$_evidence" in *'Roboto-Regular.ttf:match'*'MiSansL3.otf:match'*'NotoSansCJK-Regular.ttc:match'*) ;; *) echo "overlay checksum match failed: $_evidence"; exit 1 ;; esac
+printf 'tampered' > "$OFV4_PROBE_SYSTEM_FONTS_DIR/MiSansL3.otf"
+_evidence=$(ofv4_probe_overlay_evidence)
+case "$_evidence" in *'MiSansL3.otf:mismatch'*) ;; *) echo "overlay checksum mismatch not detected: $_evidence"; exit 1 ;; esac
 ofv4_probe_status_json > "$tmp/status.json"
 ofv4_probe_report_json > "$tmp/report.json"
 node - "$tmp/status.json" "$tmp/report.json" <<'NODE'
