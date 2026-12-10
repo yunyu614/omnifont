@@ -11,7 +11,7 @@ _ofv4_probe_escape() {
         gsub(/"/, "\\\"");
         gsub(/\r/, "\\r");
         gsub(/\t/, "\\t");
-        gsub(/\n/, "\n");
+        gsub(/\n/, "\\n");
         printf "%s", $0
     }'
 }
