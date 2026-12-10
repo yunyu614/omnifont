@@ -1,0 +1,37 @@
+#!/system/bin/sh
+set -eu
+ROOT=$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)
+SRC="$ROOT/module/customize.sh"
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/omnifont-install-check.XXXXXX")
+trap 'rm -rf "$TMP"' EXIT INT TERM
+mkdir -p "$TMP"
+cp "$SRC" "$TMP/customize.sh"
+files="
+module.prop
+core/preflight.sh
+core/v4/manager-detect.sh
+core/v4/manager-capabilities.sh
+mount/core/apply.sh
+mount/backend/theme_copy.sh
+mount/backend/magic_mount.sh
+engine/mount-engine.sh
+engine/boot-guard.sh
+engine/adapter.sh
+font/engine.sh
+font/rename.sh
+post-fs-data.sh
+service.sh
+uninstall.sh
+"
+for rel in $files; do
+    mkdir -p "$TMP/${rel%/*}"
+    printf '# test fixture\n' > "$TMP/$rel"
+done
+printf 'id=omnifont\nname=OmniFont\nversion=test\nversionCode=1\n' > "$TMP/module.prop"
+MODDIR="$TMP" sh "$TMP/customize.sh"
+[ -f "$TMP/config/installed_at" ] || { echo "valid package setup did not complete"; exit 1; }
+rm -f "$TMP/mount/backend/theme_copy.sh"
+if MODDIR="$TMP" sh "$TMP/customize.sh" >/dev/null 2>&1; then
+    echo "incomplete package was accepted"; exit 1
+fi
+printf 'OmniFont install preflight: pass\n'
