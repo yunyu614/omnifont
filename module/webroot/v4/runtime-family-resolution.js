@@ -8,8 +8,10 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
   function base(path) {
-    if (typeof path !== 'string' || !path.startsWith('/')) return null;
-    return path.slice(path.lastIndexOf('/') + 1);
+    if (typeof path !== 'string' || !path.length) return null;
+    if (path.startsWith('/')) return path.slice(path.lastIndexOf('/') + 1);
+    if (path === '.' || path === '..' || path.includes('/') || path.includes('\\\\')) return null;
+    return path;
   }
   function normalizeLocale(value) {
     return typeof value === 'string' ? value.trim().replace(/_/g, '-').toLowerCase() : '';
