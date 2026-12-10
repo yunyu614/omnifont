@@ -57,7 +57,7 @@ esac
 echo "--- 6. 中断后 rollback 可恢复 ---"
 sh "$MM" rollback >/dev/null 2>&1
 LEFT=$(find system/fonts product/fonts -name '*.ttf' 2>/dev/null | wc -l | tr -d ' ')
-[ "$LEFT" = "0" ] && ok "rollback 清空（$LEFT）" || bad "rollback 残留: $LEFT"
+[ "$LEFT" = "$BASE" ] && ok "rollback 恢复旧基线（$LEFT 个）" || bad "旧基线未恢复: 期望 $BASE 实得 $LEFT"
 
 rm -f fonts/t.ttf config/mount-txn 2>/dev/null
 rm -rf system/fonts/*.ttf product/fonts .staging_* 2>/dev/null
