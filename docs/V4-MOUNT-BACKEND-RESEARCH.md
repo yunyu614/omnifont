@@ -1,0 +1,89 @@
+# OmniFont v4 Mount Backend Research
+
+Research snapshot: 2026-12-10. This is an implementation design note, not a support declaration.
+
+## Executive decision
+
+OmniFont must separate three questions that were previously easy to conflate:
+
+1. Which root manager is present?
+2. Which module-mount provider is actually installed and active?
+3. Does that provider expose a usable, verified mount path for the target ROM and boot mode?
+
+A manager name alone never answers questions 2 or 3. In particular, KernelSU requires an active metamodule for system partition overlays; APatch's newer releases also support the metamodule architecture. A visible symlink or a manager capability flag is only an inventory clue, not proof that a font mount succeeded.
+
+No write-capable backend should be enabled by this research.
+
+## Provider comparison
+
+| Manager/provider | Systemless mount implementation | Lifecycle relevant to OmniFont | Required runtime evidence |
+|---|---|---|---|
+| Magisk built-in | Magic Mount is integrated into Magisk; module `system/` content is mounted by Magisk. | `post-fs-data.sh` runs before module mounts and is blocking; `service.sh` is late-start and non-blocking. | Runtime Magisk version/environment, module enabled state, target mount namespace, mountinfo proving the exact target is overlaid, and post-reboot persistence. |
+| KernelSU + metamodule | KernelSU delegates mounting to one active metamodule. Available strategies include OverlayFS, Magisk-compatible Magic Mount, and other implementations. Without a metamodule, regular module system files are not mounted. | Standard module hooks include `post-fs-data.sh`, `post-mount.sh`, `service.sh`, `boot-completed.sh`. The metamodule's `metamount.sh` performs mounting; post-mount hooks run after it. | Exact KSU version/build, active `/data/adb/metamodule` target, target module's enabled/skip flags, metamodule identity/version, actual mountinfo and mount source, SELinux context, and reboot persistence. |
+| APatch integrated/legacy APM | APatch APM documentation describes system partition overlays using OverlayFS. | Includes `post-fs-data.sh`, `post-mount.sh`, `service.sh`, and `boot-completed.sh`. | APatch version/build and actual mount state; do not assume old integrated behavior on current releases. |
+| APatch + metamodule | Newer APatch versions adopted the metamodule model and support KernelSU-compatible metamodules. Only one metamodule may be active. | APatch module lifecycle includes post-fs-data, post-mount, service and boot-completed. Its docs also describe Lua lifecycle functions and a `superkey` that distinguishes KernelSU compatibility mode. | APatch version/build, active metamodule path/identity/version, compatibility mode, actual mountinfo and mount source, and reboot persistence. |
+
+## Important implementation distinctions
+
+### Magisk
+
+Magisk's developer documentation states that module `post-fs-data.sh` runs before modules are mounted, while `service.sh` is late-start and non-blocking. Magisk's internal boot description places module magic mounts in the post-fs-data phase. Therefore OmniFont must not use a late service hook to prepare files that must exist before the mount operation.
+
+### KernelSU
+
+KernelSU's current documentation explicitly says that mounting `system/` requires a metamodule and that no system files are mounted when none is installed. The active metamodule is exposed through `/data/adb/metamodule`; the official guide describes this as a symlink to the selected module directory. The mount hook is `metamount.sh`, and KernelSU requires mount source/device name `KSU` for mounts created by a metamodule. The official `meta-overlayfs` implementation is one strategy, not a guarantee that every device/ROM combination works.
+
+KernelSU's documented ordering is especially important: regular modules' `post-fs-data.sh` runs before the metamodule's `metamount.sh`; regular modules' `post-mount.sh` runs after mounting. The current module capability report may record that the hook exists, but it must not infer successful mounting from that lifecycle capability.
+
+### APatch
+
+APatch's APM guide describes OverlayFS-based systemless changes and provides a `post-mount.sh` stage. Its newer metamodule documentation states that APatch adopted the metamodule mechanism and supports KernelSU metamodules. The APM guide also exposes `APATCH=true` and Lua module lifecycle functions; in KernelSU compatibility mode the Lua `superkey` is `kernelsu`, otherwise it carries APatch's own key. Therefore manager identification and provider identification must remain separate, especially when APatch is running in compatibility mode.
+
+## OmniFont backend capability gates
+
+The runtime capability model should evolve from a single `system_overlay=yes/no` into independent fields:
+
+- `manager_identity`: detected manager, version, evidence and confidence.
+- `provider_identity`: provider type (`magisk-magic-mount`, `meta-overlayfs`, `meta-magicmount`, other/unknown), provider ID, version and source.
+- `provider_active`: active/disabled/unknown, derived from runtime state and module flags.
+- `mount_api`: overlayfs/magic-mount/unknown.
+- `mount_observed`: true only when the exact expected mount target is visible in the relevant mount namespace.
+- `mount_source_verified`: true only when source/device identity and mount options match the provider contract.
+- `boot_stage_observed`: lifecycle stage and timestamp/evidence.
+- `persistence_verified`: true only after a reboot and a fresh post-boot inspection.
+- `rom_profile_match`: separately supplied ROM fingerprint result; never inferred from provider presence.
+
+Each field must support `unknown`; absence of evidence must not be silently converted to `false` or `true`.
+
+### Minimum evidence before any font plan
+
+1. A collected profile bundle for the exact device/build/ROM.
+2. A versioned, active provider identity; for KSU/APatch metamodule mode, resolve the active link and validate its target's `module.prop` rather than trusting link presence.
+3. A read-only observation of the exact target path and relevant mount namespace.
+4. A known-good, reversible test fixture that proves a harmless test path can be mounted and then restored.
+5. A second read-only observation after reboot proving persistence and correct ordering.
+6. Fault-injection tests for interrupted install, partial mount, rollback, disabled module, missing provider and provider update.
+7. Explicit ROM/profile rule match. A generic ROM property or family name is insufficient.
+
+A font change must additionally verify that Android actually selects the intended font configuration/file; observing a mount alone is not enough.
+
+## Current OmniFont status and required corrections
+
+- The current code is still read-only for ROM profile collection and analysis; `plan` and `apply` remain disabled.
+- KernelSU detection currently treats `/data/adb/metamodule` symlink presence as `unknown`, which is correct. The next improvement is to resolve its target and parse provider metadata without executing provider scripts.
+- APatch currently reports `apatch-overlayfs-unverified`. This must be refined to distinguish legacy integrated behavior from current APatch + metamodule behavior based on version and observed active provider.
+- Magisk's built-in Magic Mount may be identified as a manager-provided mechanism, but successful target mounting still requires mountinfo evidence.
+- Do not implement generic direct `mount`, `mount --bind`, OverlayFS or remount fallbacks. The backend must call a provider-specific, versioned adapter only after all gates pass.
+- Do not change the current fail-closed state based on documentation alone.
+
+## Primary references
+
+- Magisk developer guide: https://magisk.readthedocs.io/en/latest/developers/guides.html
+- Magisk internal boot details: https://magisk.readthedocs.io/en/latest/developers/internaldetails.html
+- KernelSU module guide: https://kernelsu.org/guide/module.html
+- KernelSU metamodule guide: https://kernelsu.org/guide/metamodule.html
+- KernelSU differences from Magisk: https://kernelsu.org/guide/difference-with-magisk.html
+- APatch APM guide: https://apatch.dev/apm-guide.html
+- APatch metamodule guide: https://apatch.dev/meta-module.html
+
+All behavior above is scoped to the cited documentation snapshot. Runtime versions, provider builds, device kernel configuration, ROM mount namespaces and OEM boot behavior still require direct inspection and testing.
