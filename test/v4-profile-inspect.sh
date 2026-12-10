@@ -4,7 +4,11 @@ ROOT=${0%/*}/..
 . "$ROOT/module/core/v4/profile-inspect.sh"
 getprop() { printf 'fixture'; }
 tmp=$(mktemp)
-trap 'rm -f "$tmp"' EXIT HUP INT TERM
+ns="$tmp.ns"
+trap 'rm -f "$tmp" "$ns"' EXIT HUP INT TERM
+ln -s 'mnt:[12345]' "$ns"
+OFV4_MOUNT_NAMESPACE_PATH=$ns
+export OFV4_MOUNT_NAMESPACE_PATH
 cat > "$tmp" <<'EOF'
 1 0 8:1 / / rw - ext4 /dev/root rw
 20 1 0:42 / /system rw - overlay overlay rw
@@ -16,6 +20,8 @@ OFV4_MOUNTINFO_PATH=$tmp
 export OFV4_MOUNTINFO_PATH
 ofv4_profile_inventory
 [ "$OFV4_MOUNTINFO_STATUS" = filtered-target-relevant ] || { echo "mountinfo status mismatch"; exit 1; }
+[ "$OFV4_MOUNT_NAMESPACE" = "mnt:[12345]" ] || { echo "mount namespace mismatch"; exit 1; }
+[ "$OFV4_COLLECTOR_PID" -gt 0 ] || { echo "collector PID missing"; exit 1; }
 printf '%s\n' "$OFV4_MOUNTINFO" | grep -q ' /system '
 printf '%s\n' "$OFV4_MOUNTINFO" | grep -q ' /system/fonts '
 printf '%s\n' "$OFV4_MOUNTINFO" | grep -q ' /data/system/theme/fonts '
