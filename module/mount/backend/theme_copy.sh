@@ -115,12 +115,20 @@ _apply() {
         rm -f "$TARGET.tmp" 2>/dev/null
         echo '{"ok":false,"backend":"theme_copy","error":"PostScript 名称复核失败，已拒绝应用"}'; return 1
     }
-    S1=$(stat -c %s "$FONTS/$src" 2>/dev/null || echo -1)
-    S2=$(stat -c %s "$TARGET.tmp" 2>/dev/null || echo -2)
-    if [ "$S1" != "$S2" ]; then
-        rm -f "$TARGET.tmp" 2>/dev/null
-        echo '{"ok":false,"backend":"theme_copy","error":"校验失败"}'; return 1
+    # 独立 TTF/OTF 改名只改表字符串，文件长度必须保持不变；
+    # TTC 已提取为单个 face，输出长度本来就不等于整个集合文件。
+    if ! is_ttc "$FONTS/$src"; then
+        S1=$(stat -c %s "$FONTS/$src" 2>/dev/null || echo -1)
+        S2=$(stat -c %s "$TARGET.tmp" 2>/dev/null || echo -2)
+        if [ "$S1" != "$S2" ]; then
+            rm -f "$TARGET.tmp" 2>/dev/null
+            echo '{"ok":false,"backend":"theme_copy","error":"字体改写长度异常"}'; return 1
+        fi
     fi
+    [ -s "$TARGET.tmp" ] || {
+        rm -f "$TARGET.tmp" 2>/dev/null
+        echo '{"ok":false,"backend":"theme_copy","error":"处理后的字体文件为空"}'; return 1
+    }
     mv -f "$TARGET.tmp" "$TARGET" 2>/dev/null || { echo '{"ok":false,"backend":"theme_copy","error":"替换失败"}'; return 1; }
 
     # 修链；链接失败必须恢复目标文件，不能返回假成功。
