@@ -59,6 +59,8 @@ _rollback() {
     # 先按事务清除本模块登记的软链，再清理 system 下的手动覆盖文件。
     MR=$(sh "$MODDIR/mount/backend/magic_mount.sh" rollback 2>/dev/null)
     log "magic_mount rollback: ${MR:-no-output}"
+    SR=$(sh "$MODDIR/mount/backend/standalone_bind.sh" rollback 2>/dev/null)
+    log "standalone rollback: ${SR:-no-output}"
     rm -rf "$MODDIR/system" 2>/dev/null
     # theme 链恢复
     if [ -f "$CONFDIR/webview-orig" ]; then
