@@ -78,14 +78,29 @@ _apply() {
     # minikin 不认它是这个家族的成员，系统继续用回退字体 ——
     # 表现为「挂载成功、verify 通过，但字体没变」。
     # 因此复制后必须改内部名称。
-    RENAME_LOG=""
-    if [ -f "$MODDIR/font/rename.sh" ]; then
-        RJ=$(MODDIR="$MODDIR" sh "$MODDIR/font/rename.sh" "$TARGET.tmp" "MiSansVF" 2>/dev/null)
-        case "$RJ" in
-            *'"ok":true'*) RENAME_LOG="renamed" ;;
-            *)             RENAME_LOG="rename-failed:${RJ}" ;;
-        esac
+    # 改名失败必须中止：否则文件虽然被替换，系统按 MiSansVF
+    # PostScript 名匹配不到时仍会回退到默认字体，造成假成功。
+    if [ ! -f "$MODDIR/font/rename.sh" ]; then
+        rm -f "$TARGET.tmp" 2>/dev/null
+        echo '{"ok":false,"backend":"theme_copy","error":"缺少字体名称改写引擎，已拒绝应用"}'; return 1
     fi
+    RJ=$(MODDIR="$MODDIR" sh "$MODDIR/font/rename.sh" "$TARGET.tmp" "MiSansVF" 2>/dev/null)
+    case "$RJ" in
+        *'"ok":true'*) ;;
+        *)
+            rm -f "$TARGET.tmp" 2>/dev/null
+            printf '{"ok":false,"backend":"theme_copy","error":"字体 PostScript 名称改写失败","detail":%s}\n' \
+                "$(sh "$MODDIR/core/jstr.sh" "$RJ" 2>/dev/null)"
+            return 1
+            ;;
+    esac
+    # 独立复核 nameID=6，不能只相信子脚本的成功标志。
+    . "$MODDIR/bin/lib-sfnt.sh" 2>/dev/null
+    POST=$(name_field "$TARGET.tmp" 6 2>/dev/null)
+    [ "$POST" = "MiSansVF" ] || {
+        rm -f "$TARGET.tmp" 2>/dev/null
+        echo '{"ok":false,"backend":"theme_copy","error":"PostScript 名称复核失败，已拒绝应用"}'; return 1
+    }
     S1=$(stat -c %s "$FONTS/$src" 2>/dev/null || echo -1)
     S2=$(stat -c %s "$TARGET.tmp" 2>/dev/null || echo -2)
     if [ "$S1" != "$S2" ]; then
@@ -168,7 +183,16 @@ _rollback() {
         ln -sf "$orig" "$WEBVIEW" 2>/dev/null
         printf '{"ok":true,"backend":"theme_copy","restored":"%s","problems":"%s"}\n' "$orig" "$problems"
     else
-        printf '{"ok":true,"backend":"theme_copy","restored":"%s","problems":"%s","note":"无原始链接备份"}\n' "$restored" "$problems"
+        # 原始状态没有 WebView 文件/链接时，只移除当前仍指向本模块目标的链接；
+        # 不触碰后来被系统或用户替换成其他目标的链接。
+        cur=$(readlink "$WEBVIEW" 2>/dev/null)
+        if [ "$cur" = "$TARGET" ]; then
+            rm -f "$WEBVIEW" 2>/dev/null
+            webview_restored="absent"
+        else
+            webview_restored="unchanged"
+        fi
+        printf '{"ok":true,"backend":"theme_copy","restored":"%s","webview":"%s","problems":"%s","note":"原始状态无 WebView 文件/链接"}\n' "$restored" "$webview_restored" "$problems"
     fi
 }
 
