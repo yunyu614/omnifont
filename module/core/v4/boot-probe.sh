@@ -40,41 +40,41 @@ ofv4_probe_status() {
     if [ -f "$OFV4_PROBE_LOG" ]; then wc -l < "$OFV4_PROBE_LOG" | awk '{print "records="$1}'; else echo "records=0"; fi
 }
 ofv4_probe_record() {
-    stage=${1:-unknown}
+    _ofv4_probe_stage=${1:-unknown}
     # The default path is deliberately absent unless the user explicitly enables it.
     [ -f "$OFV4_PROBE_ENABLED_FILE" ] || return 0
     mkdir -p "$OFV4_PROBE_STATE_DIR" 2>/dev/null || return 0
-    [ -r /proc/uptime ] && uptime=$(awk 'NR==1 {print $1; exit}' /proc/uptime 2>/dev/null) || uptime=unknown
-    [ -r /proc/sys/kernel/random/boot_id ] && IFS= read -r boot_id < /proc/sys/kernel/random/boot_id || boot_id=unknown
-    namespace=$(readlink /proc/self/ns/mnt 2>/dev/null); [ -n "$namespace" ] || namespace=unknown
-    epoch=$(date +%s 2>/dev/null); case "$epoch" in ''|*[!0-9]*) epoch=0 ;; esac
-    boot_completed=$(_ofv4_probe_prop sys.boot_completed)
-    bootanim=$(_ofv4_probe_prop init.svc.bootanim)
-    manager=unknown
-    [ -n "${APATCH:-}" ] && manager=apatch
-    [ -n "${KSU:-}" ] && [ "$manager" = unknown ] && manager=kernelsu
-    [ -n "${MAGISK_VER:-}" ] && manager=magisk
-    guard_phase=unknown
+    [ -r /proc/uptime ] && _ofv4_probe_uptime=$(awk 'NR==1 {print $1; exit}' /proc/uptime 2>/dev/null) || _ofv4_probe_uptime=unknown
+    [ -r /proc/sys/kernel/random/boot_id ] && IFS= read -r _ofv4_probe_boot_id < /proc/sys/kernel/random/boot_id || _ofv4_probe_boot_id=unknown
+    _ofv4_probe_namespace=$(readlink /proc/self/ns/mnt 2>/dev/null); [ -n "$_ofv4_probe_namespace" ] || _ofv4_probe_namespace=unknown
+    _ofv4_probe_epoch=$(date +%s 2>/dev/null); case "$_ofv4_probe_epoch" in ''|*[!0-9]*) _ofv4_probe_epoch=0 ;; esac
+    _ofv4_probe_boot_completed=$(_ofv4_probe_prop sys.boot_completed)
+    _ofv4_probe_bootanim=$(_ofv4_probe_prop init.svc.bootanim)
+    _ofv4_probe_manager=unknown
+    [ -n "${APATCH:-}" ] && _ofv4_probe_manager=apatch
+    [ -n "${KSU:-}" ] && [ "$_ofv4_probe_manager" = unknown ] && _ofv4_probe_manager=kernelsu
+    [ -n "${MAGISK_VER:-}" ] && _ofv4_probe_manager=magisk
+    _ofv4_probe_guard_phase=unknown
     if [ -n "${OFV4_PROBE_GUARD_STATE_PATH:-}" ] && [ -r "$OFV4_PROBE_GUARD_STATE_PATH" ]; then
-        guard_phase=$(sed -n 's/^phase=//p' "$OFV4_PROBE_GUARD_STATE_PATH" 2>/dev/null | head -1)
-        [ -n "$guard_phase" ] || guard_phase=state-present-phase-unknown
+        _ofv4_probe_guard_phase=$(sed -n 's/^phase=//p' "$OFV4_PROBE_GUARD_STATE_PATH" 2>/dev/null | head -1)
+        [ -n "$_ofv4_probe_guard_phase" ] || _ofv4_probe_guard_phase=state-present-phase-unknown
     fi
-    detail=${2:-}
+    _ofv4_probe_detail=${2:-}
     # Keep only a tiny, path-filtered mount summary; never dump the full mount table.
-    mount_summary=unavailable
+    _ofv4_probe_mount_summary=unavailable
     if [ -r /proc/self/mountinfo ]; then
-        mount_summary=$(awk '$5=="/system/fonts" || $5=="/product/fonts" || $5=="/system_ext/fonts" || $5=="/vendor/fonts" { if (n++) printf ";"; printf "%s", $5 }' /proc/self/mountinfo 2>/dev/null)
-        [ -n "$mount_summary" ] || mount_summary=no-target-mountpoint-line
+        _ofv4_probe_mount_summary=$(awk '$5=="/system/fonts" || $5=="/product/fonts" || $5=="/system_ext/fonts" || $5=="/vendor/fonts" { if (n++) printf ";"; printf "%s", $5 }' /proc/self/mountinfo 2>/dev/null)
+        [ -n "$_ofv4_probe_mount_summary" ] || _ofv4_probe_mount_summary=no-target-mountpoint-line
     fi
-    bytes=0
-    [ -f "$OFV4_PROBE_LOG" ] && bytes=$(wc -c < "$OFV4_PROBE_LOG" 2>/dev/null)
-    case "$bytes" in ''|*[!0-9]*) bytes=0 ;; esac
-    if [ "$bytes" -ge "$OFV4_PROBE_MAX_BYTES" ]; then
+    _ofv4_probe_bytes=0
+    [ -f "$OFV4_PROBE_LOG" ] && _ofv4_probe_bytes=$(wc -c < "$OFV4_PROBE_LOG" 2>/dev/null)
+    case "$_ofv4_probe_bytes" in ''|*[!0-9]*) _ofv4_probe_bytes=0 ;; esac
+    if [ "$_ofv4_probe_bytes" -ge "$OFV4_PROBE_MAX_BYTES" ]; then
         rm -f "$OFV4_PROBE_LOG.1" 2>/dev/null
         mv "$OFV4_PROBE_LOG" "$OFV4_PROBE_LOG.1" 2>/dev/null || : > "$OFV4_PROBE_LOG"
     fi
-    line="{\"schema\":\"omnifont.boot-probe.v1\",\"event\":$(_ofv4_probe_q "$stage"),\"detail\":$(_ofv4_probe_q "$detail"),\"boot_guard_phase\":$(_ofv4_probe_q "$guard_phase"),\"epoch\":$epoch,\"uptime_seconds\":$(_ofv4_probe_q "$uptime"),\"boot_id\":$(_ofv4_probe_q "$boot_id"),\"mount_namespace\":$(_ofv4_probe_q "$namespace"),\"manager_hint\":$(_ofv4_probe_q "$manager"),\"sys_boot_completed\":$(_ofv4_probe_q "$boot_completed"),\"bootanim\":$(_ofv4_probe_q "$bootanim"),\"font_mountpoints\":$(_ofv4_probe_q "$mount_summary")}"
-    printf '%s\n' "$line" >> "$OFV4_PROBE_LOG" 2>/dev/null || return 0
+    _ofv4_probe_line="{\"schema\":\"omnifont.boot-probe.v1\",\"event\":$(_ofv4_probe_q "$_ofv4_probe_stage"),\"detail\":$(_ofv4_probe_q "$_ofv4_probe_detail"),\"boot_guard_phase\":$(_ofv4_probe_q "$_ofv4_probe_guard_phase"),\"epoch\":$_ofv4_probe_epoch,\"uptime_seconds\":$(_ofv4_probe_q "$_ofv4_probe_uptime"),\"boot_id\":$(_ofv4_probe_q "$_ofv4_probe_boot_id"),\"mount_namespace\":$(_ofv4_probe_q "$_ofv4_probe_namespace"),\"manager_hint\":$(_ofv4_probe_q "$_ofv4_probe_manager"),\"sys_boot_completed\":$(_ofv4_probe_q "$_ofv4_probe_boot_completed"),\"bootanim\":$(_ofv4_probe_q "$_ofv4_probe_bootanim"),\"font_mountpoints\":$(_ofv4_probe_q "$_ofv4_probe_mount_summary")}"
+    printf '%s\n' "$_ofv4_probe_line" >> "$OFV4_PROBE_LOG" 2>/dev/null || return 0
     chmod 0600 "$OFV4_PROBE_LOG" 2>/dev/null || true
     return 0
 }
