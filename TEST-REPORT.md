@@ -1,0 +1,57 @@
+# 测试报告（v3.0.0-r4）
+
+## 汇总
+
+| 测试 | 数量 | 通过 | 失败 |
+|---|---|---|---|
+| `test/selftest.sh` | 35 | 35 | 0 |
+| `test/verify-zip.sh` | 31 | 31 | 0 |
+| `test/txn.sh`（新增） | 8 | 8 | 0 |
+| `sh -n` 全脚本 | 80 文件 | 全 | 0 |
+| `node --check` webroot | 2 文件 | 2 | 0 |
+
+## 事务中断测试明细（test/txn.sh）
+
+```text
+1. 建立基线（2 槽位）                          ✓
+2. 暂存生成后 SIGKILL → 旧结构保留（2 个）       ✓
+3. 被杀后暂存残留 1 个（预期行为）               ✓
+4. 下次 apply 清掉残留                          ✓
+5. 替换前 SIGKILL → 旧结构保留（2 个）           ✓
+6. 写事务记录前 SIGKILL → 结构已切换             ✓
+7. 中断后 verify 正确报错（结构不一致）          ✓
+8. 中断后 rollback 清空（0 残留）                ✓
+```
+
+测试环境：容器（proot），非真机。
+
+## 字体引擎实测
+
+| 文件 | 结果 |
+|---|---|
+| `NotoSansCJK-Regular.ttc` | faces=5 全部 ok，cjk 99% kana 98% hangul 99% |
+| `NotoSerif-Regular.ttf` | latin 94% greek 88% cyrillic 100% |
+| `MiSansArabicVF.ttf` | fvar wght:150-700，size 159072 |
+
+## 更新事务测试（函数级）
+
+```text
+_validate_stage  3 项：完整结构通过 / 缺 core 拒绝 / 语法错误拒绝
+_backup         10 项：备份成功 / 清单 56 行 / 7 个目录齐全
+_restore_from    2 项：恢复成功内容还原 / 备份不存在拒绝
+```
+
+## 签名测试
+
+```text
+正常文件验签 → Signature Verified Successfully (exit 0)
+篡改文件验签 → Signature Verification Failure (exit 1)
+```
+
+## 未测试
+
+1. 真机任何平台
+2. 真实下载（容器到 GitHub 不通）
+3. 真实切换的成功路径
+4. 更新中途下载失败 / 解压失败 / 去重
+5. WebUI 白屏根因（缺真机日志）

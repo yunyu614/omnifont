@@ -1,5 +1,6 @@
 #!/bin/sh
-MODDIR=/root/workspace/omnifont/module
+ROOT=$(cd -- "$(dirname -- "$0")/.." && pwd)
+MODDIR="$ROOT/module"
 MM="$MODDIR/mount/backend/magic_mount.sh"
 cd "$MODDIR" || exit 1
 P=0;F=0
