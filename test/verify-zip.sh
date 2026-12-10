@@ -60,9 +60,11 @@ done
 sect "引擎与适配器"
 for f in engine/detector.sh engine/scanner.sh engine/classifier.sh engine/planner.sh \
          engine/mount-engine.sh engine/boot-guard.sh engine/adapter.sh engine/xml-parser.sh \
-         core/preflight.sh core/v4/manager-detect.sh core/v4/manager-capabilities.sh \
+         core/preflight.sh core/jstr.sh core/log.sh core/v4/manager-detect.sh core/v4/manager-capabilities.sh \
          mount/core/apply.sh mount/backend/theme_copy.sh mount/backend/magic_mount.sh \
-         mount/backend/standalone_bind.sh font/rename.sh font/engine.sh; do
+         mount/backend/standalone_bind.sh font/rename.sh font/engine.sh \
+         engine/detector.sh engine/planner.sh engine/classifier.sh engine/lang.sh \
+         bin/lib-sfnt.sh bin/ttc.sh post-fs-data.sh post-mount.sh service.sh uninstall.sh; do
     _has "$f" && ok "$f" || bad "缺 $f"
 done
 MGR=$(printf '%s' "$LIST" | grep -c "adapters/managers/.*\.sh$")
