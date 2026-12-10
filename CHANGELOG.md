@@ -1,6 +1,6 @@
 # Changelog
 
-## v4.1.0-rc.1 (2026-12-11) — Xiaomi Edition
+## v4.1.0-rc.2 (2026-12-11) — Xiaomi Edition
 
 ### 产品方向
 - 将产品范围收敛为 Xiaomi / Redmi 设备的 MIUI / HyperOS。
