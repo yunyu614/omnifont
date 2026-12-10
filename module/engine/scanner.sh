@@ -112,7 +112,7 @@ sort -u -o "$FILE_LIST" "$FILE_LIST" 2>/dev/null
         fi
     done < "$NAME_LIST"
     cat "$FILE_LIST" 2>/dev/null
-} | sort -u -k1,1 | sort -t'	' -k1,1 > "$TMPD/.on_merged"
+} | sort -t "$TAB" -k2,2 -u | sort -t "$TAB" -k1,1 -k3,3 > "$TMPD/.on_merged"
 
 COUNT=$(wc -l < "$TMPD/.on_merged" 2>/dev/null | tr -d ' ')
 [ -n "$COUNT" ] || COUNT=0
