@@ -28,10 +28,12 @@
       if (!path.startsWith('/')) { ignoredPathCount++; lastEntry = null; continue; }
       if (entries.length >= maxEntries) { truncated = true; break; }
       const style = line.match(/^\s*style = ([^,]+)/);
+      const weight = line.match(/weight\s*=\s*(\d+)/);
+      const slant = line.match(/slant\s*=\s*(-?\d+)/);
       const index = line.match(/, index = (\d+)/);
       const axes = line.match(/, axes = (?:"([^"]*)"|([^,]+))/);
       const fallback = line.match(/, fallback = (.+)$/);
-      lastEntry = { path, family: family ? Object.assign({}, family) : null, style: style ? style[1].trim() : null, ttcIndex: index ? Number(index[1]) : 0, axes: axes ? (axes[1] || axes[2]).trim() : null, fallback: fallback ? fallback[1].trim() : null, updated: false, originalFile: null };
+      lastEntry = { path, family: family ? Object.assign({}, family) : null, style: style ? style[1].trim() : null, weight: weight ? Number(weight[1]) : null, slant: slant ? Number(slant[1]) : null, ttcIndex: index ? Number(index[1]) : 0, axes: axes ? (axes[1] || axes[2]).trim() : null, fallback: fallback ? fallback[1].trim() : null, updated: false, originalFile: null };
       entries.push(lastEntry);
     }
     return { schema: 'omnifont.runtime-font-evidence.v1', status: truncated ? 'service-config-observed-truncated' : 'service-config-observed', serviceConfigObserved: entries.length > 0, fontEntryCount: entries.length, fontEntries: entries, ignoredNonFilePathCount: ignoredPathCount, source: 'FontManagerService-current-system-font-config', processTypefaceSelection: 'not-established', limitations: ['The dump represents the service font configuration, not the Typeface selected by any specific process or text run.', 'OEM services may use a different command or output format; unavailable or unrecognized output is not proof that runtime font management is absent.'] };
