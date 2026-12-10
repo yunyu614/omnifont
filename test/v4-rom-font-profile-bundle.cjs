@@ -50,6 +50,12 @@ assert.equal(productCandidate.mountEvidence.resolvedTarget.status, 'candidate-on
 assert.equal(productCandidate.mountEvidence.resolvedTarget.candidates[0].mountId, 41);
 assert.equal(productCandidate.mountEvidence.fontSelection, 'not-established');
 assert.equal(result.analysis.mountEvidenceSummary.providerIdentity, 'unknown');
+const productCandidate = audit['Roboto-Regular.ttf'].candidates.find(x => x.path === '/product/fonts/Roboto-Regular.ttf');
+assert.equal(productCandidate.mountEvidence.inventoryPath.status, 'no-visible-covering-mount');
+assert.equal(productCandidate.mountEvidence.resolvedTarget.status, 'candidate-only');
+assert.equal(productCandidate.mountEvidence.resolvedTarget.candidates[0].mountId, 41);
+assert.equal(productCandidate.mountEvidence.fontSelection, 'not-established');
+assert.equal(result.analysis.mountEvidenceSummary.providerIdentity, 'unknown');
 assert.ok(result.analysis.reports[0].warnings.includes('OEM_CUSTOMIZATION_SEMANTICS_UNRESOLVED') === false);
 assert.throws(() => bundleApi.analyzeBundle({}), e => e.code === 'PROFILE_BUNDLE_SCHEMA');
 const noXml = structuredClone(bundle);
