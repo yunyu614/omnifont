@@ -156,6 +156,7 @@ ofv4_profile_report_json() {
     printf ',"mountinfo":'; _ofv4_json_string "${OFV4_MOUNTINFO:-}"
     printf ',"mountinfo_status":'; _ofv4_json_string "${OFV4_MOUNTINFO_STATUS:-unavailable}"
     printf ',"mount_namespace":'; _ofv4_json_string "${OFV4_MOUNT_NAMESPACE:-unknown}"
+    printf ',"boot_evidence":'; ofv4_boot_evidence_json
     printf ',"capability_note":"Inventory only; no compatibility or apply authorization is implied."'
     printf '}\n'
 }
