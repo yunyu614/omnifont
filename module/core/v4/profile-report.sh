@@ -104,6 +104,7 @@ ofv4_profile_report_json() {
     printf ',"system_overlay":'; _ofv4_json_string "${OFV4_HAS_SYSTEM_OVERLAY:-unknown}"
     printf ',"metamodule":'; _ofv4_json_string "${OFV4_METAMODULE:-unknown}"
     printf ',"provider_id":'; _ofv4_json_string "${OFV4_PROVIDER_ID:-unknown}"
+    printf ',"provider_declared_id":'; _ofv4_json_string "${OFV4_PROVIDER_DECLARED_ID:-unknown}"
     printf ',"provider_name":'; _ofv4_json_string "${OFV4_PROVIDER_NAME:-unknown}"
     printf ',"provider_version":'; _ofv4_json_string "${OFV4_PROVIDER_VERSION:-unknown}"
     printf ',"provider_version_code":'; _ofv4_json_string "${OFV4_PROVIDER_VERSION_CODE:-unknown}"
@@ -111,6 +112,7 @@ ofv4_profile_report_json() {
     printf ',"provider_active":'; _ofv4_json_string "${OFV4_PROVIDER_ACTIVE:-unknown}"
     printf ',"provider_disabled":'; _ofv4_json_string "${OFV4_PROVIDER_DISABLED:-unknown}"
     printf ',"provider_skip_mount":'; _ofv4_json_string "${OFV4_PROVIDER_SKIP_MOUNT:-unknown}"
+    printf ',"provider_remove_pending":'; _ofv4_json_string "${OFV4_PROVIDER_REMOVE_PENDING:-unknown}"
     printf ',"provider_mount_observed":'; _ofv4_json_string "${OFV4_PROVIDER_MOUNT_OBSERVED:-unknown}"
     printf ',"provider_evidence":'; _ofv4_json_string "${OFV4_PROVIDER_EVIDENCE:-}"
     printf '},'
