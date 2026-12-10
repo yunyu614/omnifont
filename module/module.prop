@@ -1,7 +1,7 @@
 id=omnifont
 name=OmniFont 小米字体管家
-version=v4.1.0-rc.1
-versionCode=40101
+version=v4.1.0-rc.2
+versionCode=40102
 author=yunyu614
 description=小米 MIUI / HyperOS 专用字体管理；支持多 Root 管理器识别、字体解析、运行时诊断、备份恢复。未知环境只读保护。
 webui=1
