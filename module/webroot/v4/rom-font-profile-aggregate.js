@@ -35,6 +35,7 @@
       candidates.push({
         path: item.path, exists, existenceKnown, symlink: isSymlink, size,
         sha256: typeof item.sha256 === 'string' ? item.sha256 : null,
+        resolvedPath: typeof item.resolved_path === 'string' && item.resolved_path.startsWith('/') ? item.resolved_path : null,
         status
       });
     });
