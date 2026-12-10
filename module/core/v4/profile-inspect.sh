@@ -57,8 +57,9 @@ ofv4_profile_inventory() {
         OFV4_METAMODULE=directory
     fi
 
-    if [ -r /proc/self/mountinfo ]; then
-        OFV4_MOUNTINFO=$(awk '$5 == "/" || $5 ~ "^/(system|system_ext|product|vendor|odm)(/|$)" || $5 ~ "^/data/system/theme(/|$)" { if (NR <= 20000) print; }' /proc/self/mountinfo 2>/dev/null)
+    mountinfo_path=${OFV4_MOUNTINFO_PATH:-/proc/self/mountinfo}
+    if [ -r "$mountinfo_path" ]; then
+        OFV4_MOUNTINFO=$(awk '$5 == "/" || $5 ~ "^/(system|system_ext|product|vendor|odm)(/|$)" || $5 ~ "^/data/system/theme(/|$)" { if (++matched <= 20000) print; else { print "OMNIFONT_MOUNTINFO_CAPTURE_TRUNCATED"; exit; } }' "$mountinfo_path" 2>/dev/null)
         OFV4_MOUNTINFO_STATUS=filtered-target-relevant
     fi
     export OFV4_FONT_CONFIGS OFV4_FONT_CONFIG_HASHES OFV4_FONT_DIRS OFV4_FONT_LINKS
