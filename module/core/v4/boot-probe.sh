@@ -54,7 +54,7 @@ ofv4_probe_report_json() {
     [ -f "$OFV4_PROBE_ENABLED_FILE" ] && enabled=true
     printf '{"schema":"omnifont.boot-probe-report.v1","enabled":%s,"events":[' "$enabled"
     if [ -f "$OFV4_PROBE_LOG" ]; then
-        awk 'NF { if (!first) printf ","; printf "%s", $0; first = 0 }' "$OFV4_PROBE_LOG" 2>/dev/null
+        awk 'BEGIN { first = 1 } NF { if (!first) printf ","; printf "%s", $0; first = 0 }' "$OFV4_PROBE_LOG" 2>/dev/null
     fi
     printf ']}'
 }
