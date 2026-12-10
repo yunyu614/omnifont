@@ -42,6 +42,8 @@ ofv4_font_inventory_json() {
     first=true
     count=0
     max_entries=${OFV4_FONT_INVENTORY_LIMIT:-5000}
+    case "$max_entries" in ''|*[!0-9]*) max_entries=5000 ;; esac
+    [ "$max_entries" -le 50000 ] || max_entries=50000
     old_ifs=$IFS
     old_glob_state=0
     case $- in *f*) old_glob_state=1 ;; esac
@@ -60,15 +62,21 @@ ofv4_font_inventory_json() {
             basename=${file##*/}
             is_link=false
             [ -L "$file" ] && is_link=true
+            exists=true
+            [ -e "$file" ] || exists=false
             size=0
             if [ -f "$file" ]; then
-                size=$(wc -c < "$file" 2>/dev/null | tr -d ' ')
+                if command -v stat >/dev/null 2>&1; then
+                    size=$(stat -c '%s' "$file" 2>/dev/null)
+                elif command -v toybox >/dev/null 2>&1; then
+                    size=$(toybox stat -c '%s' "$file" 2>/dev/null)
+                fi
                 case "$size" in ''|*[!0-9]*) size=0 ;; esac
             fi
             [ "$first" = true ] || printf ','
             printf '{"path":'; _ofv4_json_string "$file"
             printf ',"basename":'; _ofv4_json_string "$basename"
-            printf ',"exists":true,"is_symlink":%s,"size_bytes":%s}' "$is_link" "$size"
+            printf ',"exists":%s,"is_symlink":%s,"size_bytes":%s}' "$exists" "$is_link" "$size"
             first=false
         done
         [ "$count" -le "$max_entries" ] || break
