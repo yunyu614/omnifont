@@ -71,40 +71,136 @@
   }
 
   function cmapCoverage(v, table) {
-    if (!table || table.length < 4) return { formats: [], codepoints: null, ranges: 0 };
-    const base = table.offset, count = u16(v, base + 2), formats = [];
+    if (!table || table.length < 4) return { formats: [], codepoints: null, ranges: 0, warnings: ['CMAP_MISSING'] };
+    const base = table.offset, limit = base + table.length, count = u16(v, base + 2), formats = [];
+    if (4 + count * 8 > table.length) fail('INVALID_CMAP', 'Truncated cmap encoding records');
     let best = null, bestScore = -1;
     for (let i = 0; i < Math.min(count, 128); i++) {
-      const p = base + 4 + i * 8;
-      if (p + 8 > base + table.length) break;
-      const platform = u16(v, p), encoding = u16(v, p + 2), off = u32(v, p + 4);
+      const p = base + 4 + i * 8, platform = u16(v, p), encoding = u16(v, p + 2), off = u32(v, p + 4);
       const sub = base + off;
-      if (sub + 2 > v.byteLength) continue;
+      if (off < 4 + count * 8 || sub + 2 > limit) continue;
       const format = u16(v, sub);
       if (!formats.includes(format)) formats.push(format);
       const score = (format === 12 ? 100 : format === 4 ? 80 : 0) + (platform === 3 ? 5 : 0) + (encoding === 10 ? 3 : 0);
-      if (score > bestScore && (format === 4 || format === 12)) { best = { sub, format }; bestScore = score; }
+      if (score > bestScore && (format === 4 || format === 12)) best = { sub, format }, bestScore = score;
     }
-    if (!best) return { formats, codepoints: null, ranges: 0 };
-    let total = 0, ranges = 0;
+    if (!best) return { formats, codepoints: null, ranges: 0, warnings: ['CMAP_UNSUPPORTED'] };
+    let total = 0, ranges = 0, warnings = [];
     if (best.format === 12) {
-      const n = u32(v, best.sub + 12);
-      if (n > MAX_CMAP_RANGES || best.sub + 16 + n * 12 > v.byteLength) fail('INVALID_CMAP', 'Invalid cmap format 12');
+      const length = u32(v, best.sub + 4), n = u32(v, best.sub + 12);
+      if (length < 16 || best.sub + length > limit || n > MAX_CMAP_RANGES || 16 + n * 12 > length) fail('INVALID_CMAP', 'Invalid cmap format 12 bounds');
+      let previousEnd = -1;
       for (let i = 0; i < n; i++) {
-        const p = best.sub + 16 + i * 12, a = u32(v, p), b = u32(v, p + 4);
-        if (b >= a && b <= 0x10ffff) { total += b - a + 1; ranges++; }
+        const p = best.sub + 16 + i * 12, first = u32(v, p), last = u32(v, p + 4), glyph = u32(v, p + 8);
+        if (last < first || last > 0x10ffff || first <= previousEnd || glyph + (last - first) > 0xffffffff) fail('INVALID_CMAP', 'Invalid or overlapping cmap format 12 group');
+        previousEnd = last;
+        if (glyph === 0) warnings.push('CMAP_GROUP_STARTS_WITH_NOTDEF');
+        total += last - first + 1; ranges++;
       }
     } else {
-      const length = u16(v, best.sub + 2), segCount = u16(v, best.sub + 6) / 2;
-      if (!Number.isInteger(segCount) || segCount < 1 || segCount > MAX_CMAP_RANGES || best.sub + length > v.byteLength) fail('INVALID_CMAP', 'Invalid cmap format 4');
-      const endBase = best.sub + 14;
+      const length = u16(v, best.sub + 2), segCountX2 = u16(v, best.sub + 6), segCount = segCountX2 / 2;
+      if (!Number.isInteger(segCount) || segCount < 1 || segCount > 8192 || length < 16 + segCount * 8 || best.sub + length > limit) fail('INVALID_CMAP', 'Invalid cmap format 4 bounds');
+      const endBase = best.sub + 14, reserved = endBase + segCount * 2;
+      const startBase = reserved + 2, deltaBase = startBase + segCount * 2, rangeBase = deltaBase + segCount * 2;
+      if (rangeBase + segCount * 2 > best.sub + length || u16(v, reserved) !== 0) fail('INVALID_CMAP', 'Invalid cmap format 4 arrays');
+      let previousEnd = -1;
       for (let i = 0; i < segCount; i++) {
-        const a = u16(v, endBase + i * 2);
-        const b = u16(v, endBase + segCount * 2 + 2 + i * 2);
-        if (a <= b && a !== 0xffff) { total += b - a + 1; ranges++; }
+        const end = u16(v, endBase + i * 2), start = u16(v, startBase + i * 2);
+        const delta = i16(v, deltaBase + i * 2), rangeOffset = u16(v, rangeBase + i * 2);
+        if (end < start || start <= previousEnd) fail('INVALID_CMAP', 'Unsorted or overlapping cmap format 4 segments');
+        previousEnd = end;
+        if (rangeOffset) {
+          const word = rangeBase + i * 2, firstGlyph = word + rangeOffset;
+          const lastGlyph = firstGlyph + (end - start) * 2;
+          if (firstGlyph < rangeBase + segCount * 2 || lastGlyph + 2 > best.sub + length) fail('INVALID_CMAP', 'cmap format 4 glyph array outside subtable');
+        }
+        if (end !== 0xffff) { total += end - start + 1; ranges++; }
+        if (delta === 0 && rangeOffset === 0) warnings.push('CMAP_ZERO_DELTA_SEGMENT');
       }
+      if (u16(v, endBase + (segCount - 1) * 2) !== 0xffff) warnings.push('CMAP_SENTINEL_MISSING');
     }
-    return { formats, codepoints: Math.min(total, 0x110000), ranges };
+    return { formats, codepoints: Math.min(total, 0x110000), ranges, warnings };
+  }
+
+  function fixed16(v, o) { return i16(v, o) + u16(v, o + 2) / 65536; }
+
+  function parseFvar(v, t) {
+    if (!t) return null;
+    if (t.length < 16) fail('INVALID_FVAR', 'Truncated fvar header');
+    const base = t.offset, major = u16(v, base), minor = u16(v, base + 2);
+    const axesOffset = u16(v, base + 4), axisCount = u16(v, base + 8), axisSize = u16(v, base + 10);
+    const instanceCount = u16(v, base + 12), instanceSize = u16(v, base + 14);
+    if (major !== 1 || axesOffset < 16 || axisCount > 64 || axisSize < 20 || instanceCount > 4096 || instanceSize < 4 + axisCount * 4) fail('INVALID_FVAR', 'Invalid fvar dimensions');
+    if (axesOffset + axisCount * axisSize > t.length || axesOffset + axisCount * axisSize + instanceCount * instanceSize > t.length) fail('INVALID_FVAR', 'fvar records outside table');
+    const axes = [], tags = new Set();
+    for (let i = 0; i < axisCount; i++) {
+      const p = base + axesOffset + i * axisSize, axisTag = tag(v, p);
+      const min = fixed16(v, p + 4), def = fixed16(v, p + 8), max = fixed16(v, p + 12);
+      if (tags.has(axisTag) || !(min <= def && def <= max)) fail('INVALID_FVAR', 'Duplicate axis or invalid axis range');
+      tags.add(axisTag);
+      axes.push({ tag: axisTag, min, default: def, max, flags: u16(v, p + 16), nameId: u16(v, p + 18) });
+    }
+    const instances = [];
+    for (let i = 0; i < instanceCount; i++) {
+      const p = base + axesOffset + axisCount * axisSize + i * instanceSize, nameId = u16(v, p), flags = u16(v, p + 2), coordinates = {};
+      for (let j = 0; j < axes.length; j++) {
+        const value = fixed16(v, p + 4 + j * 4), axis = axes[j];
+        if (value < axis.min || value > axis.max) fail('INVALID_FVAR', 'Instance coordinate outside axis range');
+        coordinates[axis.tag] = value;
+      }
+      instances.push({ nameId, flags, coordinates });
+    }
+    return { version: major + '.' + minor, axes, instances };
+  }
+
+  function parseAvar(v, t, axes) {
+    if (!t) return null;
+    if (t.length < 8) fail('INVALID_AVAR', 'Truncated avar header');
+    const base = t.offset, major = u16(v, base), axisCount = u16(v, base + 6);
+    if (major !== 1 || axisCount !== axes.length) fail('INVALID_AVAR', 'avar axis count does not match fvar');
+    let p = base + 8;
+    const mappings = [];
+    for (let i = 0; i < axisCount; i++) {
+      if (p + 2 > base + t.length) fail('INVALID_AVAR', 'Truncated avar segment map');
+      const n = u16(v, p); p += 2;
+      if (n < 3 || n > 4096 || p + n * 4 > base + t.length) fail('INVALID_AVAR', 'Invalid avar segment map size');
+      const points = []; let prev = -Infinity, prevTo = -Infinity;
+      for (let j = 0; j < n; j++, p += 4) {
+        const from = fixed16(v, p), to = fixed16(v, p + 2);
+        if (from < -1 || from > 1 || to < -1 || to > 1 || from <= prev || to < prevTo) fail('INVALID_AVAR', 'Invalid avar mapping order');
+        prev = from; prevTo = to; points.push({ from, to });
+      }
+      mappings.push({ axis: axes[i].tag, points });
+    }
+    return mappings;
+  }
+
+  function parseStat(v, t) {
+    if (!t) return null;
+    if (t.length < 20) fail('INVALID_STAT', 'Truncated STAT header');
+    const base = t.offset, major = u16(v, base), minor = u16(v, base + 2);
+    const axisSize = u16(v, base + 4), axisCount = u16(v, base + 6), axisOffset = u32(v, base + 8);
+    const valueCount = u16(v, base + ುತ್ತಿರುವ12), valueOffset = u32(v, base + 16);
+    if (major !== 1 || axisCount > 64 || axisSize < 8 || axisOffset + axisCount * axisSize > t.length || valueCount > 4096 || (valueCount && (valueOffset >= t.length))) fail('INVALID_STAT', 'Invalid STAT dimensions');
+    const axes = [];
+    for (let i = 0; i < axisCount; i++) {
+      const p = base + axisOffset + i * axisSize;
+      axes.push({ tag: tag(v, p), nameId: u16(v, p + 4), ordering: u16(v, p + 6) });
+    }
+    return { version: major + '.' + minor, axes, axisValueCount: valueCount, axisValueOffset: valueOffset };
+  }
+
+  function qualityReport(face) {
+    const warnings = [];
+    if (!face.family || face.family === 'Unknown family') warnings.push('FONT_FAMILY_MISSING');
+    if (!face.subfamily || face.subfamily === 'Unknown style') warnings.push('FONT_SUBFAMILY_MISSING');
+    if (face.weightClass !== null && (face.weightClass < 1 || face.weightClass > 1000)) warnings.push('FONT_WEIGHT_OUT_OF_RANGE');
+    if (face.widthClass !== null && (face.widthClass < 1 || face.widthClass > 9)) warnings.push('FONT_WIDTH_OUT_OF_RANGE');
+    if (face.unitsPerEm !== null && (face.unitsPerEm < 16 || face.unitsPerEm > 16384)) warnings.push('FONT_UNITS_PER_EM_SUSPICIOUS');
+    if (face.glyphCount !== null && face.glyphCount < 2) warnings.push('FONT_GLYPH_COUNT_LOW');
+    if (face.estimatedCodepointCoverage === null) warnings.push('FONT_CMAP_UNAVAILABLE');
+    else if (face.estimatedCodepointCoverage < 128) warnings.push('FONT_COVERAGE_VERY_LOW');
+    return { status: warnings.length ? 'warning' : 'no-obvious-issues', warnings, blocking: [] };
   }
 
   function parseFace(v, offset, faceIndex, ttc) {
@@ -130,7 +226,10 @@
     const maxp = tables.maxp;
     const glyphs = maxp && maxp.length >= 6 ? u16(v, maxp.offset + 4) : null;
     const cmap = cmapCoverage(v, tables.cmap);
-    return {
+    const fvar = parseFvar(v, tables.fvar);
+    const avar = parseAvar(v, tables.avar, fvar ? fvar.axes : []);
+    const stat = parseStat(v, tables.STAT);
+    const face = {
       index: faceIndex, offset, container: ttc ? 'TTC' : 'SFNT', signature: sig,
       family: names.typographicFamily || names.family || names.fullName || 'Unknown family',
       subfamily: names.typographicSubfamily || names.subfamily || 'Unknown style',
@@ -138,8 +237,11 @@
       weightClass: weight, widthClass: width, italic: fsSelection === null ? null : !!(fsSelection & 1),
       unitsPerEm, glyphCount: glyphs, cmapFormats: cmap.formats,
       estimatedCodepointCoverage: cmap.codepoints, cmapRangeCount: cmap.ranges,
+      cmapWarnings: cmap.warnings || [], variableFont: !!fvar, fvar, avar, stat,
       tables: Object.keys(tables).sort()
     };
+    face.quality = qualityReport(face);
+    return face;
   }
 
   function parse(input) {
@@ -158,5 +260,5 @@
     return { ok: true, format: 'SFNT', faceCount: 1, faces: [face] };
   }
 
-  return { parse, version: '0.1.0', supported: ['TTF', 'OTF', 'TTC'], limitations: ['WOFF/WOFF2 not supported', 'Coverage is an estimate from cmap ranges; it is not a glyph-rendering test', 'Checksums and variable-font axis values are not yet validated'] };
+  return { parse, version: '0.2.0', supported: ['TTF', 'OTF', 'TTC'], limitations: ['WOFF/WOFF2 not supported', 'Coverage counts cmap codepoint ranges; it does not prove glyph IDs render correctly', 'STAT axis-value records are not decoded', 'Checksums, hinting, shaping, and actual glyph rendering are not validated'] };
 });
