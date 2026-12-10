@@ -432,7 +432,7 @@ _verify_payload() {
         f="$destdir/$slot"
         if [ -n "$expected_hash" ] && [ -n "$src" ]; then
             actual=$(_hash_file "$f")
-            if [ ! -f "$f" ] || [ -L "$f" ] || [ "$actual" != "$expected_hash" ] || ! cmp -s "$f" "$FONTS/$src" 2>/dev/null; then
+            if [ ! -f "$f" ] || [ -L "$f" ] || [ "$actual" != "$expected_hash" ] || { [ -f "$FONTS/$src" ] && ! cmp -s "$f" "$FONTS/$src" 2>/dev/null; }; then
                 bad=$((bad + 1)); badlist="$badlist $p/$slot"
             fi
         elif [ -L "$f" ]; then
