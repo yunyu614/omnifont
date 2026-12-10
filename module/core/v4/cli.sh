@@ -6,6 +6,7 @@ MODDIR=${0%/*}
 . "$MODDIR/manager-capabilities.sh"
 . "$MODDIR/profile-inspect.sh"
 . "$MODDIR/profile-report.sh"
+. "$MODDIR/boot-evidence.sh"
 . "$MODDIR/profile-dump.sh"
 . "$MODDIR/backend-contract.sh"
 
