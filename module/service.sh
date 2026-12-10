@@ -16,6 +16,8 @@ export MODDIR
     if [ -f "$MODDIR/config/boot-state" ]; then
         sh "$MODDIR/engine/boot-guard.sh" verify 2>/dev/null
         sh "$MODDIR/engine/boot-guard.sh" commit 2>/dev/null
+        PROBE_PHASE=$(sed -n 's/^phase=//p' "$MODDIR/config/boot-state" 2>/dev/null | head -1)
+        sh "$MODDIR/core/v4/boot-probe.sh" record "service-commit-phase-${PROBE_PHASE:-no-state}"
     fi
 ) &
 
