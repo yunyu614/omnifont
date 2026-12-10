@@ -150,6 +150,8 @@ ofv4_profile_report_json() {
     printf ',"font_symlinks":'; _ofv4_json_string_array "${OFV4_FONT_LINKS:-}"
     printf ',"mountinfo":'; _ofv4_json_string "${OFV4_MOUNTINFO:-}"
     printf ',"mountinfo_status":'; _ofv4_json_string "${OFV4_MOUNTINFO_STATUS:-unavailable}"
+    printf ',"mount_namespace":'; _ofv4_json_string "${OFV4_MOUNT_NAMESPACE:-unknown}"
+    printf ',"collector_pid":%s' "${OFV4_COLLECTOR_PID:-0}"
     printf ',"capability_note":"Inventory only; no compatibility or apply authorization is implied."'
     printf '}\n'
 }
