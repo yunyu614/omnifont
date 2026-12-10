@@ -58,6 +58,12 @@
 
   /* ================= 基础工具 ================= */
 
+  function escapeHtml(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -664,14 +670,23 @@
 
   function render() {
     const view = $('#view');
+    if (!view) { console.error('[omnifont] #view 不存在'); return; }
     const scrollTop = view.scrollTop;
-    view.innerHTML = (PAGES[S.tab] || pageFonts)();
+    let html;
+    try {
+      html = (PAGES[S.tab] || pageFonts)();
+    } catch (e) {
+      // 页面函数抛错时不能白屏，显示错误 + 恢复入口
+      console.error('[omnifont] render 失败', e);
+      html = `<div class="card"><h3>页面渲染失败</h3>
+        <p class="dim">${escapeHtml(String(e && e.message || e))}</p>
+        <p class="dim">tab=${escapeHtml(String(S.tab))}</p>
+        <button class="btn" onclick="location.reload()">重新加载</button></div>`;
+    }
+    view.innerHTML = html;
     view.scrollTop = scrollTop;
-    bind();
-
-    // 真实字体预览
-    injectPreviewFaces();
-
+    try { bind(); } catch (e) { console.error('[omnifont] bind 失败', e); }
+    try { injectPreviewFaces(); } catch (e) { console.error('[omnifont] preview 失败', e); }
   }
 
 
@@ -1145,6 +1160,29 @@
     }
     render();
   }
+
+  /* ================= 全局防白屏 ================= */
+
+  function showFatal(msg) {
+    const view = $('#view');
+    if (!view) return;
+    if (view.dataset.fatal) return;
+    view.dataset.fatal = '1';
+    view.innerHTML = `<div class="card"><h3>界面初始化失败</h3>
+      <p class="dim">${escapeHtml(String(msg))}</p>
+      <p class="dim">模块可能未正确安装，或当前管理器桥接不可用。</p>
+      <button class="btn" onclick="location.reload()">重新加载</button>
+      <button class="btn" onclick="location.href='diagnostics.html'">打开诊断页</button></div>`;
+  }
+
+  window.addEventListener('error', (e) => {
+    console.error('[omnifont] 未捕获错误', e.message);
+    if (!S.status) showFatal(e.message || 'unknown error');
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    console.error('[omnifont] 未处理 rejection', e.reason);
+    if (!S.status) showFatal(e.reason && e.reason.message || String(e.reason));
+  });
 
   /* ================= 启动 ================= */
 
