@@ -7,6 +7,7 @@ CONFDIR="$MODDIR/config"
 
 # 先按事务记录清理所有分区的模块软链，再清理 system 手动覆盖目录。
 sh "$MODDIR/mount/backend/magic_mount.sh" rollback >/dev/null 2>&1
+sh "$MODDIR/mount/backend/standalone_bind.sh" rollback >/dev/null 2>&1
 rm -rf "$MODDIR/system" 2>/dev/null
 mkdir -p "$MODDIR/system/fonts" 2>/dev/null
 
@@ -14,7 +15,9 @@ mkdir -p "$MODDIR/system/fonts" 2>/dev/null
 MODDIR="$MODDIR" sh "$MODDIR/mount/backend/theme_copy.sh" rollback 2>/dev/null |
     sed 's/^/theme: /' 2>/dev/null >/dev/null || true
 
-rm -f "$CONFDIR/current" "$CONFDIR/current.disabled" "$CONFDIR/cjk" "$CONFDIR/latin" \
-      "$CONFDIR/applied" "$CONFDIR/booting" "$CONFDIR/boot-state" "$CONFDIR/font.md5" 2>/dev/null
+rm -f "$CONFDIR/current" "$CONFDIR/current.new" "$CONFDIR/current.disabled" \
+      "$CONFDIR/cjk" "$CONFDIR/cjk.new" "$CONFDIR/latin" "$CONFDIR/latin.new" \
+      "$CONFDIR/previous" "$CONFDIR/manual" "$CONFDIR/applied" "$CONFDIR/booting" \
+      "$CONFDIR/boot-state" "$CONFDIR/font.md5" "$CONFDIR/mount-txn" 2>/dev/null
 
 echo '{"ok":true,"restored":true,"reboot":true}'
