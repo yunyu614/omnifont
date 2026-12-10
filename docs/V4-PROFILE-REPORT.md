@@ -13,13 +13,14 @@ The command prints one JSON object with schema `omnifont.profile-report.v1`. It 
 - detected manager, confidence, mount provider, overlay capability and metamodule hint;
 - ROM family/version, confidence, conflicting-signal flag, property evidence and Xiaomi-specific version/device properties;
 - discovered font configuration paths with SHA-256 values;
-- existing font directories, selected observed font symlinks and relevant mountinfo.
+- existing font directories, selected observed font symlinks and relevant mountinfo;
+- a bounded, shallow inventory of font files (`.ttf`, `.otf`, `.ttc`, `.otc`, `.woff`, `.woff2`) with path, basename, existence, symlink flag and byte size.
 
 ## Interpretation
 
 This report is an inventory, not a compatibility verdict. ROM family confidence remains low when based on a single property. A conflict is represented explicitly and must not be resolved by guessing. A configuration file's hash identifies the observed bytes but does not establish that Android currently consumes that file.
 
-The report deliberately does not include full XML contents or hash every font file. The multi-source JavaScript aggregator accepts XML and a separate caller-supplied file inventory for offline/controlled analysis. It rejects unsafe font paths and reports ambiguous cross-partition matches.
+The report deliberately does not include full XML contents or hash font files. Font inventory is metadata-only, scans only the top level of known font directories, and is capped at 5,000 entries by default (`OFV4_FONT_INVENTORY_LIMIT` can lower or raise the cap). It does not recurse into directories. A symlink's size is the size of its readable target when available; the symlink flag remains explicit. This inventory can be normalized into the aggregator's caller-supplied `{ path, exists, isSymlink, size }` records, but it does not itself prove which file Android selected. The multi-source JavaScript aggregator accepts XML and a separate caller-supplied file inventory for offline/controlled analysis. It rejects unsafe font paths and reports ambiguous cross-partition matches.
 
 ## Safety
 
