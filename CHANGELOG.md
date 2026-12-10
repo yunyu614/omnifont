@@ -1,6 +1,17 @@
 # Changelog
 
-## v3.0.0-r4 (2026-12-10)
+## v3.0.0-r6 (2026-12-10)
+
+### 修复
+- HyperOS/MIUI 主题字体后端不再忽略字体名称改写失败；必须验证 nameID=6 的 PostScript name 为 `MiSansVF` 才允许应用。
+- 字体改名器拒绝直接修改 TTC 容器，避免把 TTC 头误当成 SFNT 表目录；主题后端通过现有 TTC 提取器取第 0 面后再改名。
+- 主题字体应用后立即复核 WebView 链和字体身份；创建失败或验证失败时尝试回滚。
+- 回滚时原始 WebView 节点不存在的情况，清除仍指向模块目标的模块创建链接。
+- 状态查询覆盖 system/system_ext/product/vendor/odm/my_product/my_stock/mi_ext，不再只检查 system 分区。
+- 槽位明细改用临时 TSV 文件传递映射，修复旧代码把字面量 `\\t`/`\\n` 当成真实分隔符的问题；状态键增加分区，避免跨分区同名字体冲突。
+- `mounted` 必须同时满足映射证据和后端验证，避免弱映射证据直接显示已生效。
+
+## v3.0.0-r5 (2026-12-10)
 
 ### 修复
 - **更新回滚不完整**：原来只备份 `module.prop` `*.sh` `bin` `webroot`，漏 core/engine/font/mount/adapters；且 `unzip -d $MODDIR` 直接覆盖非原子。现在改为事务式：staging 解压 → 校验 → 完整备份（7 个目录 + MANIFEST.txt）→ 切换 → verify，失败完整恢复。
