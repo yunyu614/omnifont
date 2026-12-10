@@ -28,6 +28,13 @@ const reportStyle = agg.inspectFontFile('Report.ttf',reportStyleInventory);
 assert.equal(reportStyle.status,'symlink-target-present');
 assert.equal(reportStyle.candidates[0].size,789);
 assert.equal(reportStyle.candidates[0].symlink,true);
+const customizationResult = agg.aggregate([
+  { path: '/product/etc/fonts_customization.xml', xml: '<fonts-modification version="1"><family customizationType="new-named-family" name="vendor-sans"><font>VendorSans.ttf</font></family><alias name="vendor" to="vendor-sans"/></fonts-modification>' }
+], [{ path: '/product/fonts/VendorSans.ttf', exists: true, is_symlink: false }]);
+assert.equal(customizationResult.reports[0].rootKind, 'fonts-modification');
+assert.equal(customizationResult.reports[0].families[0].customizationType, 'new-named-family');
+assert.equal(customizationResult.reports[0].families[0].fonts[0].inventory.status, 'present');
+assert.equal(customizationResult.reports[0].warnings.includes('CUSTOMIZATION_SOURCE_ROOT_MISMATCH_OR_UNSUPPORTED'), false);
 
 const missing = agg.inspectFontFile('Gone.ttf', [
  {path:'/system/fonts/Gone.ttf',exists:false,is_symlink:false}
