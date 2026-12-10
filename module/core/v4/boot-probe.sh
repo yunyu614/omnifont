@@ -34,6 +34,13 @@ ofv4_probe_clear() {
     rm -f "$OFV4_PROBE_LOG" "$OFV4_PROBE_LOG.1" 2>/dev/null || return 1
     echo "Boot probe records cleared."
 }
+ofv4_probe_report() {
+    if [ -f "$OFV4_PROBE_LOG" ]; then
+        cat "$OFV4_PROBE_LOG"
+    else
+        echo "No boot probe records."
+    fi
+}
 ofv4_probe_status() {
     if [ -f "$OFV4_PROBE_ENABLED_FILE" ]; then echo "enabled=true"; else echo "enabled=false"; fi
     echo "log=$OFV4_PROBE_LOG"
