@@ -64,3 +64,17 @@ The implementation was cross-checked against AOSP `FontListParser` and `FontCust
 - https://android.googlesource.com/platform/frameworks/base/+/4fda9095ba9b/graphics/java/android/graphics/FontListParser.java
 - https://android.googlesource.com/platform/frameworks/base.git/+/master/graphics/java/android/graphics/fonts/FontCustomizationParser.java
 - https://android.googlesource.com/platform/prebuilts/fullsdk/sources/android-35/+/refs/heads/androidx-swiperefreshlayout-release/android-35/android/graphics/fonts/FontCustomizationParser.java
+
+
+## Cross-source customization merge candidates
+
+When a bundle contains both base `familyset` reports and OEM `fonts-modification` reports, aggregation emits `customizationMergePlan`:
+
+- OEM `new-named-family` definitions with names already present in the base configuration are listed as potential base-family overrides.
+- OEM named families whose names do not occur in the base configuration are listed as potential additions.
+- OEM aliases are retained separately.
+- `new-locale-family` operations are listed with their declared locale and operation.
+
+This mirrors the broad structure of the AOSP merge path, where OEM named families can override same-named base families and OEM aliases are added to the font configuration. It deliberately does not execute the merge, apply locale fallback operations, or resolve product/ROM-specific deviations. The plan is marked `candidate-only`, with `mergeApplied: false` and runtime Typeface selection `not-established`.
+
+AOSP reference: `FontListParser.readFamilies` combines OEM named families and aliases with the base `familyset`: https://android.googlesource.com/platform/frameworks/base/+/4fda9095ba9b/graphics/java/android/graphics/FontListParser.java
