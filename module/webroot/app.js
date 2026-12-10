@@ -583,6 +583,16 @@
           <button class="btn ghost sm" id="btnRuntimeMap">读取运行时字体配置</button>
         </div>
         <div id="runtimeMapOut"></div>
+        <div class="note" style="margin-top:12px">
+          开机字体诊断默认关闭。启用后，下次开机在模块挂载后、服务提交后和开机完成时，
+          最多读取 2 秒 FontManagerService 配置，只记录 sans-serif 与中文 fallback 路径摘要，不修改字体。
+        </div>
+        <div class="actions">
+          <button class="btn ghost sm" id="btnProbeEnable">启用开机诊断</button>
+          <button class="btn ghost sm" id="btnProbeReport">查看开机记录</button>
+          <button class="btn ghost sm" id="btnProbeDisable">关闭诊断</button>
+        </div>
+        <div id="bootProbeOut"></div>
         <div class="rows" style="margin:8px -16px 0">
           <div class="row" id="rowCoverage">
             <div class="row-ico">📋</div>
@@ -1042,6 +1052,48 @@
             rows + '</tbody></table></div>' : '');
       } catch (e) {
         $('#runtimeMapOut').innerHTML = '<div class="result k-bad">' + esc(String(e.message || e)) + '</div>';
+      } finally { busy(false); }
+    };
+
+    // 可选开机探针：用户显式启用后才读取 FontManagerService；默认关闭。
+    const probeEnable = $('#btnProbeEnable');
+    const probeDisable = $('#btnProbeDisable');
+    const probeReport = $('#btnProbeReport');
+    const probeOut = $('#bootProbeOut');
+    if (probeEnable) probeEnable.onclick = async () => {
+      busy(true, '启用开机字体诊断…');
+      try {
+        const result = await omni('boot-probe-enable');
+        if (!result || result.ok !== true) throw new Error(result.error || '启用失败');
+        toast('已启用；下次重启开始记录');
+        if (probeOut) probeOut.innerHTML = '<div class="result">开机探针已启用。完成一次重启后，再查看记录。</div>';
+      } catch (e) { toast(String(e.message || e), true); }
+      finally { busy(false); }
+    };
+    if (probeDisable) probeDisable.onclick = async () => {
+      busy(true, '关闭开机字体诊断…');
+      try {
+        const result = await omni('boot-probe-disable');
+        if (!result || result.ok !== true) throw new Error(result.error || '关闭失败');
+        toast('开机字体诊断已关闭');
+      } catch (e) { toast(String(e.message || e), true); }
+      finally { busy(false); }
+    };
+    if (probeReport) probeReport.onclick = async () => {
+      busy(true, '读取开机诊断记录…');
+      try {
+        const result = await omni('boot-probe-report');
+        if (!result || result.schema !== 'omnifont.boot-probe-report.v1') throw new Error(result.error || '诊断记录格式不正确');
+        const events = Array.isArray(result.events) ? result.events : [];
+        if (probeOut) {
+          const rows = events.map(event => '<div class="result" style="margin-top:8px"><b>' +
+            esc(event.event || 'unknown') + '</b><br>' + esc(event.detail || '无附加信息') +
+            '<br><small>' + esc(event.uptime_seconds || '—') + 's · ' + esc(event.boot_guard_phase || 'unknown') + '</small></div>').join('');
+          probeOut.innerHTML = '<div class="result">' + (result.enabled ? '探针已启用' : '探针已关闭') +
+            ' · ' + events.length + ' 条记录</div>' + (rows || '<div class="note">暂无记录。启用探针并重启后再查看。</div>');
+        }
+      } catch (e) {
+        if (probeOut) probeOut.innerHTML = '<div class="result k-bad">' + esc(String(e.message || e)) + '</div>';
       } finally { busy(false); }
     };
 
