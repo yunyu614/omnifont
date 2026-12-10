@@ -46,3 +46,20 @@ The ROM font XML reader also emits a static `selectionGraph` for each parsed `fa
 - Alias weight is preserved as configuration metadata. It is not converted into a runtime font matching decision.
 
 The graph is evidence about the XML structure only. Document order is not asserted to be runtime precedence, and an alias resolving to a family does not prove that Android selected that family for a particular text run. Runtime Typeface selection remains `not-established`.
+
+
+## OEM customization XML
+
+The reader recognizes both Android XML roots:
+
+- `familyset` for the base font configuration.
+- `fonts-modification` for OEM/product customization configuration.
+
+For `fonts-modification`, it structurally records direct `family`, `family-list`, and `alias` entries. It recognizes the AOSP customization types `new-named-family` and `new-locale-family`; locale operations `append`, `prepend`, and `replace` are recorded as declared metadata. A family-list's named family members are retained individually.
+
+This is not a full reimplementation of Android's merge pipeline. In particular, the analyzer does not apply OEM overrides to the base family set, execute locale fallback operations, resolve framework flags, inspect updated-font maps, or prove that every declared font file survives Android's runtime validation. Unknown customization types are warnings, not silently interpreted behavior.
+
+The implementation was cross-checked against AOSP `FontListParser` and `FontCustomizationParser`:
+- https://android.googlesource.com/platform/frameworks/base/+/4fda9095ba9b/graphics/java/android/graphics/FontListParser.java
+- https://android.googlesource.com/platform/frameworks/base.git/+/master/graphics/java/android/graphics/fonts/FontCustomizationParser.java
+- https://android.googlesource.com/platform/prebuilts/fullsdk/sources/android-35/+/refs/heads/androidx-swiperefreshlayout-release/android-35/android/graphics/fonts/FontCustomizationParser.java
