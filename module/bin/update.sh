@@ -112,9 +112,8 @@ _restore_from() {
     if [ -f "$bk/safety/recover-update.sh" ]; then
         cp -p "$bk/safety/recover-update.sh" "$MODDIR/safety/recover-update.sh.tmp" 2>/dev/null || return 1
         mv -f "$MODDIR/safety/recover-update.sh.tmp" "$MODDIR/safety/recover-update.sh" 2>/dev/null || return 1
-    elif [ -f "$bk/.no-recover-update" ]; then
-        rm -f "$MODDIR/safety/recover-update.sh" 2>/dev/null
     fi
+    # 若旧版本没有恢复器，保留当前辅助脚本；旧 post-fs-data 不会调用它。
     if [ -f "$bk/post-fs-data.sh" ]; then
         cp -p "$bk/post-fs-data.sh" "$MODDIR/post-fs-data.sh.tmp" 2>/dev/null || return 1
         mv -f "$MODDIR/post-fs-data.sh.tmp" "$MODDIR/post-fs-data.sh" 2>/dev/null || return 1
