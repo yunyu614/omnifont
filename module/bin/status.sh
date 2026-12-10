@@ -125,9 +125,12 @@ fi
 DISABLED=false
 [ -f "$CONFDIR/current.disabled" ] && DISABLED=true
 
-# 槽位统计：用 scanner（带缓存，0.01s）；保护数从 config 缓存读，避免每次全量 classify
-SCAN=$(sh "$MODDIR/engine/scanner.sh" 2>/dev/null)
-SLOT_TOTAL=$(printf '%s' "$SCAN" | grep -o '"name"' | wc -l | tr -d ' ')
+# 槽位统计优先读取已有扫描缓存；首屏状态查询不主动启动全量扫描。
+SLOT_TOTAL=$(cat "$CONFDIR/slot-total" 2>/dev/null | tr -cd '0-9')
+if [ -z "$SLOT_TOTAL" ] && [ -s "$CONFDIR/scan-cache.json" ]; then
+    SLOT_TOTAL=$(grep -o '"name"' "$CONFDIR/scan-cache.json" | wc -l | tr -d ' ')
+fi
+[ -n "$SLOT_TOTAL" ] || SLOT_TOTAL=0
 SLOT_PROTECTED=""
 [ -f "$CONFDIR/slot-protected" ] && SLOT_PROTECTED=$(cat "$CONFDIR/slot-protected" 2>/dev/null)
 [ -n "$SLOT_PROTECTED" ] || SLOT_PROTECTED=0
