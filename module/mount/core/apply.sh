@@ -69,9 +69,9 @@ esac
 mkdir -p "$TXNDIR" 2>/dev/null
 
 # 当前配置摘要（决定是否需要重做）
-cur=$(cat "$CONFDIR/current" 2>/dev/null | tr -d '\r\n ')
-cjk=$(cat "$CONFDIR/cjk" 2>/dev/null | tr -d '\r\n ')
-latin=$(cat "$CONFDIR/latin" 2>/dev/null | tr -d '\r\n ')
+cur=$(cat "$CONFDIR/current" 2>/dev/null | tr -d '\r\n')
+cjk=$(cat "$CONFDIR/cjk" 2>/dev/null | tr -d '\r\n')
+latin=$(cat "$CONFDIR/latin" 2>/dev/null | tr -d '\r\n')
 if [ -z "$cur$cjk$latin" ]; then
     printf '{"ok":true,"backend":"none","applied":0,"reason":"无配置"}\n'
     exit 0
@@ -144,7 +144,10 @@ case "$backend" in
 esac
 
 # ---- 验证 ----
-verr=$(sh "$MT/backend/$backend.sh" verify 2>/dev/null)
+case "$backend" in
+    magic_mount) verr=$(sh "$MT/backend/$backend.sh" verify-payload 2>/dev/null) ;;
+    *) verr=$(sh "$MT/backend/$backend.sh" verify 2>/dev/null) ;;
+esac
 case "$verr" in
     *'"ok":true'*) ;;
     *)

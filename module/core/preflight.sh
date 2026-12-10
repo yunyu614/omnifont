@@ -13,16 +13,18 @@ _fail() {
 
 _safe_leaf() {
     case "$1" in
-        ""|.*|*..*|*/*|*[!A-Za-z0-9._+-]*) return 1 ;;
+        ""|.*|*/*) return 1 ;;
     esac
+    printf '%s' "$1" | LC_ALL=C grep '[[:cntrl:]]' >/dev/null 2>&1 && return 1
     return 0
 }
 
 selected=""
+selected_count=0
 for key in current cjk latin; do
     file="$CONFDIR/$key"
     [ -f "$file" ] || continue
-    name=$(tr -d '\r\n ' < "$file" 2>/dev/null)
+    name=$(tr -d '\r\n' < "$file" 2>/dev/null)
     [ -n "$name" ] || continue
     _safe_leaf "$name" || _fail INVALID_FONT_NAME "字体文件名包含不允许的路径或字符"
     case "$name" in
@@ -43,6 +45,7 @@ for key in current cjk latin; do
     [ "$rc" -eq 0 ] || _fail FONT_PARSE_FAILED "字体结构校验未通过，未执行应用"
     case "$check" in *'"ok":true'*) ;; *) _fail FONT_PARSE_FAILED "字体结构校验未通过，未执行应用" ;; esac
     selected="$selected $name"
+    selected_count=$((selected_count + 1))
 done
 
 [ -n "$selected" ] || _fail NO_FONT_SELECTED "没有选择可应用的字体"
@@ -87,7 +90,8 @@ case "$rom" in
 esac
 
 plan="$CONFDIR/.preflight-plan.$$"
-trap 'rm -f "$plan"' EXIT INT TERM
+TAB=$(printf '\t')
+trap 'rm -f "$plan"' 0 HUP INT TERM
 sh "$MODDIR/engine/planner.sh" tsv > "$plan" 2>/dev/null || _fail PLAN_FAILED "字体应用计划生成失败"
 count=0
 while IFS='	' read -r slot src part; do
@@ -103,5 +107,5 @@ done < "$plan"
 [ "$count" -gt 0 ] || _fail PLAN_EMPTY "应用计划为空，拒绝执行"
 
 printf '{"ok":true,"stage":"preflight","selected":%d,"targets":%d,"rom":"%s"}\n' \
-    "$(printf '%s\n' "$selected" | awk '{print NF}')" "$count" "$rom"
+    "$selected_count" "$count" "$rom"
 exit 0

@@ -166,7 +166,10 @@ _unicode_coverage() {
 
     # 一次性 dump cmap 表为十进制字节流，交给 awk 解析。
     # 旧实现每组调 u32（xxd fork），15284 组要 86 秒；这里只有 1 次 dd + 1 次 od。
-    TMP="${TMPDIR:-/tmp}/omnifont_cmap.$$"
+    TMPROOT="$MODDIR/tmp"
+    mkdir -p "$TMPROOT" 2>/dev/null || { echo '{"ok":false,"error":"无法创建字体解析临时目录"}'; return 1; }
+    chmod 0700 "$TMPROOT" 2>/dev/null
+    TMP="$TMPROOT/omnifont_cmap.$$"
     dd if="$F" bs=1 skip="$coff" count="$clen" 2>/dev/null | od -An -tu1 -v > "$TMP" 2>/dev/null
 
     awk -v total="$clen" '

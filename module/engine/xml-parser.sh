@@ -13,6 +13,7 @@
 
 XMLS="
 /system/etc/fonts.xml
+/system/etc/font_fallback.xml
 /system_ext/etc/fonts.xml
 /product/etc/fonts.xml
 /vendor/etc/fonts.xml
@@ -32,7 +33,6 @@ for f in $XMLS; do
             case "$line" in *'<family'*) ;; *) continue ;; esac
             fam=$(printf '%s' "$line" | sed -n 's/.*<family[^>]*name="\([^"]*\)".*/\1/p' | head -1)
             lang=$(printf '%s' "$line" | sed -n 's/.*<family[^>]*lang="\([^"]*\)".*/\1/p' | head -1)
-            [ -n "$fam" ] || continue
             # 剥掉 <axis .../> 自闭合标签，避免干扰
             clean=$(printf '%s' "$line" | sed 's#<axis[^>]*/>##g')
             # 每个 <font 起一段

@@ -1,44 +1,82 @@
 #!/system/bin/sh
-# OmniFont Mount Backend - A 模式：管理器原生 magic mount
-#
-# 原理：把字体软链写进 $MODDIR/<partition>/fonts/，由管理器在开机时做
-# magic mount 映射到系统对应分区。本后端只负责生成结构，不自己 mount。
-#
-# 接口：apply / verify / rollback / status
-#
-# 事务模型：
-#   1. 在 $MODDIR/.staging_<txn>/ 下生成完整新结构
-#   2. 逐槽位验证软链有效
-#   3. 全部成功才替换正式目录（失败保留旧结构）
-#   4. 事务记录写入 config/mount-txn（分区 + 槽位清单）
-#
-# 为什么必须 staged：
-#   旧实现「先删后建」，一旦建到一半失败，系统字体结构就空了。
+# OmniFont Mount Backend - manager-native systemless overlay.
+# Module files live under $MODDIR/system/<partition>/fonts; payloads are
+# regular files labeled system_file, never symlinks back into /data/adb.
 
-MODDIR=${MODDIR:-$(cd -- "$(dirname -- "$0")/../.." 2>/dev/null && pwd)}
+if [ -z "$MODDIR" ]; then MODDIR=$(cd -- "$(dirname -- "$0")/../.." 2>/dev/null && pwd); fi
 FONTS="$MODDIR/fonts"
 CONFDIR="$MODDIR/config"
 TXN="$CONFDIR/mount-txn"
-
-PARTS="system system_ext product vendor odm my_product my_stock mi_ext"
+TAB=$(printf '\t')
+PARTS="system system_ext product vendor odm"
+LEGACY_PARTS="system system_ext product vendor odm my_product my_stock mi_ext"
+SYSTEM_ROOT="/system"
+[ -n "$OMNI_SYSTEM_ROOT" ] && SYSTEM_ROOT="$OMNI_SYSTEM_ROOT"
 
 _known_part() {
-    case "$1" in
-        system|system_ext|product|vendor|odm|my_product|my_stock|mi_ext) return 0 ;;
-    esac
+    case "$1" in system|system_ext|product|vendor|odm) return 0 ;; esac
     return 1
 }
+
 _safe_leaf() {
-    case "$1" in ''|.|..|*/*) return 1 ;; esac
+    case "$1" in ''|.|..|.*|*/*) return 1 ;; esac
+    printf '%s' "$1" | LC_ALL=C grep '[[:cntrl:]]' >/dev/null 2>&1 && return 1
     return 0
 }
 
-# 计划里 slot 是否存在于第一列（精确匹配，不做模糊 grep）
-_plan_has_slot() {
-    awk -F'\t' -v p="$1" -v s="$2" '$1==s && $3==p{found=1; exit} END{exit !found}' "$3" 2>/dev/null
+_module_fonts_dir() {
+    _part="$1"
+    _root="$2"
+    case "$_part" in
+        system) printf '%s/system/fonts' "$_root" ;;
+        system_ext|product|vendor|odm) printf '%s/system/%s/fonts' "$_root" "$_part" ;;
+        *) return 1 ;;
+    esac
 }
 
-# 恢复一次被中断的正式目录切换。备份只包含本模块拥有的软链接。
+_system_fonts_dir() {
+    _part="$1"
+    case "$_part" in
+        system) printf '%s/fonts' "$SYSTEM_ROOT" ;;
+        system_ext|product|vendor|odm) printf '%s/%s/fonts' "$SYSTEM_ROOT" "$_part" ;;
+        *) return 1 ;;
+    esac
+}
+
+_hash_file() {
+    [ -f "$1" ] || return 1
+    command -v sha256sum >/dev/null 2>&1 || return 1
+    sha256sum "$1" 2>/dev/null | awk 'NR==1 {print $1}'
+}
+
+_set_system_context() {
+    [ "$OMNI_TEST_MODE" = "1" ] && return 0
+    mode=$(getenforce 2>/dev/null)
+    case "$mode" in
+        Disabled|disabled) return 0 ;;
+    esac
+    command -v chcon >/dev/null 2>&1 || return 1
+    chcon u:object_r:system_file:s0 "$1" 2>/dev/null
+}
+
+_txn_has_slot() {
+    [ -f "$3" ] || return 1
+    awk -F '\t' -v p="$1" -v s="$2" '$1==p && $2==s {found=1; exit} END{exit !found}' "$3" 2>/dev/null
+}
+
+_txn_hash() {
+    [ -f "$TXN" ] || return 0
+    awk -F '\t' -v p="$1" -v s="$2" '$1==p && $2==s {print $4; exit}' "$TXN" 2>/dev/null
+}
+
+_new_hash() {
+    awk -F '\t' -v p="$1" -v s="$2" '$1==p && $2==s {print $4; exit}' "$3" 2>/dev/null
+}
+
+_backup_has_slot() {
+    awk -F '\t' -v p="$1" -v s="$2" '$1==p && $2==s {found=1; exit} END{exit !found}' "$3" 2>/dev/null
+}
+
 _restore_backup() {
     rb="$1"
     [ -d "$rb" ] || return 0
@@ -46,31 +84,66 @@ _restore_backup() {
         rm -rf "$rb" 2>/dev/null
         return 0
     fi
-    for p in $PARTS; do
-        d="$MODDIR/$p/fonts"
-        [ -d "$d" ] || continue
-        for f in "$d"/*.ttf "$d"/*.otf "$d"/*.ttc; do
-            [ -L "$f" ] || continue
-            t=$(readlink "$f" 2>/dev/null)
-            case "$t" in "$FONTS"/*) rm -f "$f" 2>/dev/null ;; esac
-        done
-    done
-    for p in $PARTS; do
-        srcdir="$rb/$p/fonts"
-        [ -d "$srcdir" ] || continue
-        mkdir -p "$MODDIR/$p/fonts" 2>/dev/null
-        for f in "$srcdir"/*.ttf "$srcdir"/*.otf "$srcdir"/*.ttc; do
-            [ -L "$f" ] || continue
-            base=$(basename "$f" 2>/dev/null)
-            t=$(readlink "$f" 2>/dev/null)
-            dest="$MODDIR/$p/fonts/$base"
-            if [ -e "$dest" ] || [ -L "$dest" ]; then
-                cur=$(readlink "$dest" 2>/dev/null)
-                case "$cur" in "$FONTS"/*) rm -f "$dest" 2>/dev/null ;; *) continue ;; esac
+
+    if [ -f "$rb/.plan" ]; then
+        while IFS="$TAB" read -r p slot had_old new_hash; do
+            [ -n "$p" ] && [ -n "$slot" ] || continue
+            _known_part "$p" && _safe_leaf "$slot" || continue
+            destdir=$(_module_fonts_dir "$p" "$MODDIR")
+            backupdir=$(_module_fonts_dir "$p" "$rb")
+            dest="$destdir/$slot"
+            saved="$backupdir/$slot"
+
+            if [ "$had_old" = "1" ] && { [ -e "$saved" ] || [ -L "$saved" ]; }; then
+                restore_needed=1
+                if [ -e "$dest" ] || [ -L "$dest" ]; then
+                    if [ -n "$new_hash" ] && [ "$new_hash" != "-" ] && [ -f "$dest" ]; then
+                        current_hash=$(_hash_file "$dest")
+                        if [ "$current_hash" = "$new_hash" ]; then
+                            rm -f "$dest" 2>/dev/null
+                        elif cmp -s "$dest" "$saved" 2>/dev/null; then
+                            restore_needed=0
+                        else
+                            continue
+                        fi
+                    elif cmp -s "$dest" "$saved" 2>/dev/null; then
+                        restore_needed=0
+                    elif [ -L "$dest" ] && [ -L "$saved" ] && [ "$(readlink "$dest" 2>/dev/null)" = "$(readlink "$saved" 2>/dev/null)" ]; then
+                        restore_needed=0
+                    else
+                        continue
+                    fi
+                fi
+                if [ "$restore_needed" = "1" ]; then
+                    mkdir -p "$destdir" 2>/dev/null
+                    cp -a "$saved" "$dest" 2>/dev/null
+                    [ -f "$dest" ] && [ ! -L "$dest" ] && _set_system_context "$dest"
+                fi
+            elif [ "$had_old" = "0" ] && [ -n "$new_hash" ] && [ "$new_hash" != "-" ] && [ -f "$dest" ] && [ ! -L "$dest" ]; then
+                current_hash=$(_hash_file "$dest")
+                [ "$current_hash" = "$new_hash" ] && rm -f "$dest" 2>/dev/null
             fi
-            [ -n "$t" ] && ln -s "$t" "$dest" 2>/dev/null
+        done < "$rb/.plan"
+    else
+        # Upgrade recovery for the legacy symlink-based transaction layout.
+        for p in $LEGACY_PARTS; do
+            old="$MODDIR/$p/fonts"
+            [ -d "$old" ] || continue
+            for f in "$old"/*.ttf "$old"/*.otf "$old"/*.ttc; do
+                [ -L "$f" ] || continue
+                target=$(readlink "$f" 2>/dev/null)
+                case "$target" in "$FONTS"/*) rm -f "$f" 2>/dev/null ;; esac
+            done
+            saved="$rb/$p/fonts"
+            [ -d "$saved" ] || continue
+            mkdir -p "$old" 2>/dev/null
+            for f in "$saved"/*.ttf "$saved"/*.otf "$saved"/*.ttc; do
+                [ -L "$f" ] || continue
+                base=$(basename "$f" 2>/dev/null)
+                [ -n "$base" ] && cp -a "$f" "$old/$base" 2>/dev/null
+            done
         done
-    done
+    fi
     rm -rf "$rb" 2>/dev/null
 }
 
@@ -81,274 +154,377 @@ _recover_backups() {
     done
 }
 
+_backup_one() {
+    p="$1"; slot="$2"; new_hash="$3"; old_hash="$4"
+    destdir=$(_module_fonts_dir "$p" "$MODDIR") || return 1
+    backupdir=$(_module_fonts_dir "$p" "$backup") || return 1
+    dest="$destdir/$slot"
+    saved="$backupdir/$slot"
+    had_old=0
+
+    if [ -e "$dest" ] || [ -L "$dest" ]; then
+        owned=0
+        if [ -n "$old_hash" ]; then
+            actual_hash=$(_hash_file "$dest")
+            [ "$actual_hash" = "$old_hash" ] && owned=1
+        fi
+        if [ "$owned" = "0" ] && [ -L "$dest" ]; then
+            target=$(readlink "$dest" 2>/dev/null)
+            case "$target" in "$FONTS"/*) owned=1 ;; esac
+        fi
+        [ "$owned" = "1" ] || return 2
+        mkdir -p "$backupdir" 2>/dev/null || return 1
+        cp -a "$dest" "$saved" 2>/dev/null || return 1
+        had_old=1
+    fi
+    printf '%s\t%s\t%s\t%s\n' "$p" "$slot" "$had_old" "$new_hash" >> "$backup/.plan"
+}
+
 _apply() {
     plan="$1"
     [ -f "$plan" ] || { echo '{"ok":false,"backend":"magic_mount","error":"计划文件不存在"}'; return 1; }
 
-    # 先恢复上次在正式目录切换中被杀的事务，再清理未提交的暂存目录。
     _recover_backups
     rm -rf "$MODDIR"/.staging_* 2>/dev/null
 
     txn="mm-$(date '+%s')-$$"
     stage="$MODDIR/.staging_$txn"
-    rm -rf "$stage" 2>/dev/null
-    mkdir -p "$stage" 2>/dev/null || { echo '{"ok":false,"backend":"magic_mount","error":"无法创建暂存目录"}'; return 1; }
+    backup="$MODDIR/.rollback_$txn"
+    mkdir -p "$stage" "$backup" 2>/dev/null || {
+        rm -rf "$stage" "$backup" 2>/dev/null
+        echo '{"ok":false,"backend":"magic_mount","error":"无法创建事务暂存目录"}'
+        return 1
+    }
+    chmod 0700 "$stage" "$backup" 2>/dev/null
+    : > "$stage/.plan"
+    : > "$backup/.plan"
 
-    # ---- 1. 在暂存区生成完整结构 ----
     n=0; skip=0
-    parts_used=""
-    : > "$stage/.plan" 2>/dev/null
-    while IFS='	' read -r slot src part; do
-        [ -n "$slot" ] && [ -n "$src" ] || continue
-        _safe_leaf "$slot" && _safe_leaf "$src" || { skip=$((skip + 1)); continue; }
-        _known_part "$part" || part="system"
-        if [ ! -f "$FONTS/$src" ]; then
+    while IFS="$TAB" read -r slot src part; do
+        [ -n "$slot" ] && [ -n "$src" ] && [ -n "$part" ] || continue
+        if ! _known_part "$part" || ! _safe_leaf "$slot" || ! _safe_leaf "$src"; then
             skip=$((skip + 1))
             continue
         fi
-        d="$stage/$part/fonts"
-        mkdir -p "$d" 2>/dev/null
-        if ln -sf "$FONTS/$src" "$d/$slot" 2>/dev/null; then
-            n=$((n + 1))
-            printf '%s\t%s\n' "$part" "$slot" >> "$stage/.plan"
-            case " $parts_used " in *" $part "*) ;; *) parts_used="$parts_used $part" ;; esac
-        else
+        source="$FONTS/$src"
+        [ -f "$source" ] && [ ! -L "$source" ] && [ -s "$source" ] || {
             skip=$((skip + 1))
+            continue
+        }
+
+        stagedir=$(_module_fonts_dir "$part" "$stage")
+        mkdir -p "$stagedir" 2>/dev/null || {
+            rm -rf "$stage" "$backup" 2>/dev/null
+            echo '{"ok":false,"backend":"magic_mount","error":"无法创建分区暂存目录"}'
+            return 1
+        }
+        staged="$stagedir/$slot"
+        cp -p "$source" "$staged" 2>/dev/null || {
+            rm -rf "$stage" "$backup" 2>/dev/null
+            echo '{"ok":false,"backend":"magic_mount","error":"字体文件复制到暂存区失败"}'
+            return 1
+        }
+        chmod 0644 "$staged" 2>/dev/null
+        if ! _set_system_context "$staged"; then
+            rm -rf "$stage" "$backup" 2>/dev/null
+            echo '{"ok":false,"backend":"magic_mount","error":"无法将字体标记为 system_file，拒绝生成可能无法读取的挂载"}'
+            return 1
         fi
+        digest=$(_hash_file "$staged")
+        [ -n "$digest" ] || {
+            rm -rf "$stage" "$backup" 2>/dev/null
+            echo '{"ok":false,"backend":"magic_mount","error":"无法计算字体校验值"}'
+            return 1
+        }
+        printf '%s\t%s\t%s\t%s\n' "$part" "$slot" "$src" "$digest" >> "$stage/.plan"
+        n=$((n + 1))
     done < "$plan"
 
-    # 测试钩子：OMNI_TEST_KILL_STAGING=1 在暂存区生成后立刻自杀
-    [ "${OMNI_TEST_KILL_STAGING:-0}" = "1" ] && { kill -9 $$ 2>/dev/null; }
-
+    [ "$OMNI_TEST_KILL_STAGING" = "1" ] && kill -9 $$ 2>/dev/null
     if [ "$n" -eq 0 ]; then
-        rm -rf "$stage" 2>/dev/null
-        printf '{"ok":false,"backend":"magic_mount","error":"没有可挂载的槽位","skipped":%d}\n' "$skip"
+        rm -rf "$stage" "$backup" 2>/dev/null
+        printf '{"ok":false,"backend":"magic_mount","error":"没有可挂载的标准分区槽位","skipped":%d}\n' "$skip"
         return 1
     fi
 
-    # ---- 2. 验证暂存区：每个软链必须指向存在的文件 ----
+    # Validate staged payload before touching the active overlay.
     broken=0
-    while IFS='	' read -r p s; do
-        [ -n "$p" ] && [ -n "$s" ] || continue
-        f="$stage/$p/fonts/$s"
-        if [ ! -L "$f" ]; then broken=$((broken + 1)); continue; fi
-        t=$(readlink -f "$f" 2>/dev/null)
-        [ -n "$t" ] && [ -f "$t" ] || broken=$((broken + 1))
+    while IFS="$TAB" read -r p slot src digest; do
+        stagedir=$(_module_fonts_dir "$p" "$stage")
+        staged="$stagedir/$slot"
+        actual=$(_hash_file "$staged")
+        if [ ! -f "$staged" ] || [ -L "$staged" ] || [ "$actual" != "$digest" ] || ! cmp -s "$staged" "$FONTS/$src" 2>/dev/null; then
+            broken=$((broken + 1))
+        fi
     done < "$stage/.plan"
-
     if [ "$broken" -gt 0 ]; then
-        rm -rf "$stage" 2>/dev/null
-        printf '{"ok":false,"backend":"magic_mount","error":"暂存区校验失败","broken":%d}\n' "$broken"
+        rm -rf "$stage" "$backup" 2>/dev/null
+        printf '{"ok":false,"backend":"magic_mount","error":"暂存区字体校验失败","broken":%d}\n' "$broken"
         return 1
     fi
 
-    # 测试钩子：OMNI_TEST_KILL_SWITCH=1 在替换前自杀
-    [ "${OMNI_TEST_KILL_SWITCH:-0}" = "1" ] && { kill -9 $$ 2>/dev/null; }
-
-    # ---- 3. 备份旧结构后替换正式目录 ----
-    # 备份只收集指向本模块 fonts/ 的软链；用户和其它模块的链接绝不触碰。
-    backup="$MODDIR/.rollback_$txn"
-    mkdir -p "$backup" 2>/dev/null || {
-        rm -rf "$stage" 2>/dev/null
-        echo '{"ok":false,"backend":"magic_mount","error":"无法创建旧结构备份"}'; return 1
-    }
-    backup_fail=0
-    for p in $PARTS; do
-        old="$MODDIR/$p/fonts"
-        [ -d "$old" ] || continue
-        for f in "$old"/*.ttf "$old"/*.otf "$old"/*.ttc; do
-            [ -L "$f" ] || continue
-            t=$(readlink "$f" 2>/dev/null)
-            case "$t" in "$FONTS"/*) ;; *) continue ;; esac
-            mkdir -p "$backup/$p/fonts" 2>/dev/null || { backup_fail=1; continue; }
-            base=$(basename "$f" 2>/dev/null)
-            ln -s "$t" "$backup/$p/fonts/$base" 2>/dev/null || backup_fail=1
-        done
-    done
-    if [ "$backup_fail" != "0" ]; then
-        rm -rf "$backup" "$stage" 2>/dev/null
-        echo '{"ok":false,"backend":"magic_mount","error":"旧结构备份失败，未修改现有挂载"}'; return 1
+    # Back up all currently-owned slots, including slots removed by the new plan.
+    if [ -f "$TXN" ]; then
+        in_body=0
+        while IFS="$TAB" read -r p slot src old_hash; do
+            [ "$p" = "---" ] && { in_body=1; continue; }
+            [ "$in_body" = "1" ] || continue
+            [ -n "$p" ] && [ -n "$slot" ] || continue
+            new_hash=$(_new_hash "$p" "$slot" "$stage/.plan")
+            [ -n "$new_hash" ] || new_hash="-"
+            old_hash=$(_txn_hash "$p" "$slot")
+            _backup_one "$p" "$slot" "$new_hash" "$old_hash"
+            rc=$?
+            if [ "$rc" -ne 0 ]; then
+                rm -rf "$stage" "$backup" 2>/dev/null
+                echo '{"ok":false,"backend":"magic_mount","error":"旧字体槽位备份失败或目标被外部修改，未应用新计划"}'
+                return 1
+            fi
+        done < "$TXN"
     fi
-    : > "$backup/.ready" 2>/dev/null || {
-        rm -rf "$backup" "$stage" 2>/dev/null
-        echo '{"ok":false,"backend":"magic_mount","error":"无法标记旧结构备份"}'; return 1
-    }
 
-    # 只移除本模块自己创建的软链；不按文件名粗暴删除其它模块的链接。
-    for p in $PARTS; do
-        old="$MODDIR/$p/fonts"
-        [ -d "$old" ] || continue
-        for f in "$old"/*.ttf "$old"/*.otf "$old"/*.ttc; do
-            [ -L "$f" ] || continue
-            t=$(readlink "$f" 2>/dev/null)
-            case "$t" in "$FONTS"/*) rm -f "$f" 2>/dev/null ;; esac
-        done
-    done
-
-    # 把暂存区软链搬到正式位置。
-    moved=0
-    conflict=0
-    while IFS='	' read -r p s; do
-        [ -n "$p" ] && [ -n "$s" ] || continue
-        d="$MODDIR/$p/fonts"
-        mkdir -p "$d" 2>/dev/null
-        dest="$d/$s"
-        # 目标槽位若被用户文件或其它模块链接占用，必须中止，不能 ln -sf 覆盖。
-        if [ -e "$dest" ] || [ -L "$dest" ]; then
-            conflict=1
-            continue
-        fi
-        src_link="$stage/$p/fonts/$s"
-        if [ -L "$src_link" ]; then
-            tgt=$(readlink "$src_link" 2>/dev/null)
-            [ -n "$tgt" ] && ln -s "$tgt" "$dest" 2>/dev/null && moved=$((moved + 1))
+    # New slots not present in the old transaction may still be legacy links.
+    while IFS="$TAB" read -r p slot src digest; do
+        if ! _txn_has_slot "$p" "$slot" "$TXN"; then
+            _backup_one "$p" "$slot" "$digest" ""
+            rc=$?
+            if [ "$rc" -ne 0 ]; then
+                rm -rf "$stage" "$backup" 2>/dev/null
+                echo '{"ok":false,"backend":"magic_mount","error":"目标槽位被其他文件或模块占用"}'
+                return 1
+            fi
         fi
     done < "$stage/.plan"
 
-    if [ "$moved" != "$n" ] || [ "$conflict" != "0" ]; then
-        _restore_backup "$backup"
-        rm -rf "$stage" 2>/dev/null
-        printf '{"ok":false,"backend":"magic_mount","error":"目标槽位冲突或结构提交不完整，旧结构已恢复","expected":%d,"moved":%d}\n' "$n" "$moved"
+    # Migrate any legacy OmniFont-owned symlinks in the canonical module/system tree.
+    for p in $PARTS; do
+        olddir=$(_module_fonts_dir "$p" "$MODDIR")
+        [ -d "$olddir" ] || continue
+        for f in "$olddir"/*.ttf "$olddir"/*.otf "$olddir"/*.ttc; do
+            [ -L "$f" ] || continue
+            target=$(readlink "$f" 2>/dev/null)
+            case "$target" in "$FONTS"/*) ;; *) continue ;; esac
+            slot=$(basename "$f" 2>/dev/null)
+            _backup_has_slot "$p" "$slot" "$backup/.plan" && continue
+            _backup_one "$p" "$slot" "-" ""
+            rc=$?
+            if [ "$rc" -ne 0 ]; then
+                rm -rf "$stage" "$backup" 2>/dev/null
+                echo '{"ok":false,"backend":"magic_mount","error":"旧版字体软链迁移备份失败"}'
+                return 1
+            fi
+        done
+    done
+
+    : > "$backup/.ready" || {
+        rm -rf "$stage" "$backup" 2>/dev/null
+        echo '{"ok":false,"backend":"magic_mount","error":"无法标记回滚事务"}'
         return 1
-    fi
+    }
 
-    # 测试钩子：OMNI_TEST_KILL_BEFORE_TXN=1 在写事务记录前自杀
-    [ "${OMNI_TEST_KILL_BEFORE_TXN:-0}" = "1" ] && { kill -9 $$ 2>/dev/null; }
+    # Remove the previous owned set. A crash here is recoverable from backup/.plan.
+    while IFS="$TAB" read -r p slot had_old new_hash; do
+        [ "$had_old" = "1" ] || continue
+        destdir=$(_module_fonts_dir "$p" "$MODDIR")
+        dest="$destdir/$slot"
+        saved_dir=$(_module_fonts_dir "$p" "$backup")
+        saved="$saved_dir/$slot"
+        if [ -e "$dest" ] || [ -L "$dest" ]; then
+            if [ -e "$saved" ] || [ -L "$saved" ]; then
+                if cmp -s "$dest" "$saved" 2>/dev/null || { [ -L "$dest" ] && [ -L "$saved" ] && [ "$(readlink "$dest" 2>/dev/null)" = "$(readlink "$saved" 2>/dev/null)" ]; }; then
+                    rm -f "$dest" 2>/dev/null
+                else
+                    # For a physical old font, verify its recorded old hash before removal.
+                    old_hash=$(_txn_hash "$p" "$slot")
+                    current_hash=$(_hash_file "$dest")
+                    [ -n "$old_hash" ] && [ "$current_hash" = "$old_hash" ] || {
+                        _restore_backup "$backup"
+                        rm -rf "$stage" 2>/dev/null
+                        echo '{"ok":false,"backend":"magic_mount","error":"提交期间目标文件发生变化，已取消"}'
+                        return 1
+                    }
+                    rm -f "$dest" 2>/dev/null
+                fi
+            fi
+        fi
+    done < "$backup/.plan"
 
-    # ---- 4. 原子写入事务记录 ----
+    moved=0
+    while IFS="$TAB" read -r p slot src digest; do
+        stagedir=$(_module_fonts_dir "$p" "$stage")
+        destdir=$(_module_fonts_dir "$p" "$MODDIR")
+        mkdir -p "$destdir" 2>/dev/null
+        dest="$destdir/$slot"
+        if [ -e "$dest" ] || [ -L "$dest" ]; then
+            _restore_backup "$backup"
+            rm -rf "$stage" 2>/dev/null
+            echo '{"ok":false,"backend":"magic_mount","error":"提交时目标槽位冲突，旧字体已恢复"}'
+            return 1
+        fi
+        mv "$stagedir/$slot" "$dest" 2>/dev/null || {
+            _restore_backup "$backup"
+            rm -rf "$stage" 2>/dev/null
+            echo '{"ok":false,"backend":"magic_mount","error":"字体文件提交失败，旧字体已恢复"}'
+            return 1
+        }
+        moved=$((moved + 1))
+    done < "$stage/.plan"
+
+    [ "$OMNI_TEST_KILL_SWITCH" = "1" ] && kill -9 $$ 2>/dev/null
+    [ "$OMNI_TEST_KILL_BEFORE_TXN" = "1" ] && kill -9 $$ 2>/dev/null
+
     mkdir -p "$CONFDIR" 2>/dev/null
-    TXN_TMP="$TXN.tmp.$"
+    TXN_TMP="$TXN.tmp.$$"
     recorded=0
     if ! {
         echo "txn=$txn"
-        echo "parts=$parts_used"
+        echo "parts=$(awk -F '\t' '{if (!seen[$1]++) printf "%s%s", sep, $1; sep=" "}' "$stage/.plan")"
         echo "count=$n"
         echo "time=$(date '+%Y-%m-%d %H:%M:%S')"
         echo "---"
-        for p in $parts_used; do
-            for f in "$MODDIR/$p/fonts"/*.ttf "$MODDIR/$p/fonts"/*.otf "$MODDIR/$p/fonts"/*.ttc; do
-                [ -L "$f" ] || continue
-                t=$(readlink "$f" 2>/dev/null)
-                case "$t" in "$FONTS"/*) ;; *) continue ;; esac
-                printf '%s\t%s\n' "$p" "$(basename "$f" 2>/dev/null)"
-                recorded=$((recorded + 1))
-            done
-        done
+        while IFS="$TAB" read -r p slot src digest; do
+            printf '%s\t%s\t%s\t%s\n' "$p" "$slot" "$src" "$digest"
+            recorded=$((recorded + 1))
+        done < "$stage/.plan"
     } > "$TXN_TMP" 2>/dev/null; then
         rm -f "$TXN_TMP" 2>/dev/null
         _restore_backup "$backup"
         rm -rf "$stage" 2>/dev/null
-        echo '{"ok":false,"backend":"magic_mount","error":"事务记录写入失败，旧结构已恢复"}'; return 1
+        echo '{"ok":false,"backend":"magic_mount","error":"事务记录写入失败，旧结构已恢复"}'
+        return 1
     fi
     if [ "$recorded" -ne "$n" ] || ! mv -f "$TXN_TMP" "$TXN" 2>/dev/null; then
         rm -f "$TXN_TMP" 2>/dev/null
         _restore_backup "$backup"
         rm -rf "$stage" 2>/dev/null
-        echo '{"ok":false,"backend":"magic_mount","error":"事务记录校验失败，旧结构已恢复"}'; return 1
+        echo '{"ok":false,"backend":"magic_mount","error":"事务记录校验失败，旧结构已恢复"}'
+        return 1
     fi
 
-    # 事务记录已经原子提交：先撤销恢复标记，再清理备份。
-    # 若清理过程被杀，残留目录不会被误认为未完成切换而回滚新结构。
-    rm -f "$backup/.ready" 2>/dev/null
     rm -rf "$backup" "$stage" 2>/dev/null
-    printf '{"ok":true,"backend":"magic_mount","txn":"%s","applied":%d,"skipped":%d,"partitions":"%s"}\n' \
-        "$txn" "$n" "$skip" "$(printf '%s' "$parts_used" | sed 's/^ //')"
+
+    # Remove only obsolete legacy links from old non-system partition roots.
+    for p in $LEGACY_PARTS; do
+        old="$MODDIR/$p/fonts"
+        [ -d "$old" ] || continue
+        for f in "$old"/*.ttf "$old"/*.otf "$old"/*.ttc; do
+            [ -L "$f" ] || continue
+            target=$(readlink "$f" 2>/dev/null)
+            case "$target" in "$FONTS"/*) rm -f "$f" 2>/dev/null ;; esac
+        done
+    done
+
+    printf '{"ok":true,"backend":"magic_mount","txn":"%s","applied":%d,"skipped":%d}\n' "$txn" "$moved" "$skip"
+}
+
+_verify_payload() {
+    [ -f "$TXN" ] || { echo '{"ok":false,"backend":"magic_mount","error":"无事务记录"}'; return 1; }
+    total=0; bad=0; in_body=0; badlist=""
+    while IFS="$TAB" read -r p slot src expected_hash; do
+        [ "$p" = "---" ] && { in_body=1; continue; }
+        [ "$in_body" = "1" ] || continue
+        [ -n "$p" ] && [ -n "$slot" ] || continue
+        total=$((total + 1))
+        if ! _known_part "$p" || ! _safe_leaf "$slot"; then
+            bad=$((bad + 1)); badlist="$badlist invalid:$p/$slot"; continue
+        fi
+        destdir=$(_module_fonts_dir "$p" "$MODDIR")
+        f="$destdir/$slot"
+        if [ -n "$expected_hash" ] && [ -n "$src" ]; then
+            actual=$(_hash_file "$f")
+            if [ ! -f "$f" ] || [ -L "$f" ] || [ "$actual" != "$expected_hash" ] || ! cmp -s "$f" "$FONTS/$src" 2>/dev/null; then
+                bad=$((bad + 1)); badlist="$badlist $p/$slot"
+            fi
+        elif [ -L "$f" ]; then
+            target=$(readlink -f "$f" 2>/dev/null)
+            case "$target" in "$FONTS"/*) : ;; *) bad=$((bad + 1)); badlist="$badlist $p/$slot" ;; esac
+        else
+            bad=$((bad + 1)); badlist="$badlist $p/$slot"
+        fi
+    done < "$TXN"
+    if [ "$total" -eq 0 ] || [ "$bad" -gt 0 ]; then
+        printf '{"ok":false,"backend":"magic_mount","total":%d,"broken":%d,"brokenList":"%s"}\n' "$total" "$bad" "$(printf '%s' "$badlist" | sed 's/^ //')"
+        return 1
+    fi
+    printf '{"ok":true,"backend":"magic_mount","total":%d,"verified":%d,"phase":"payload"}\n' "$total" "$total"
 }
 
 _verify() {
-    # 只认事务记录里的分区与槽位；没有记录时按旧结构全分区检查
-    if [ ! -f "$TXN" ]; then
-        printf '{"ok":false,"backend":"magic_mount","error":"无事务记录，无法验证"}\n'
-        return 0
-    fi
-
-    total=0; ok=0; bad=0
-    badlist=""
-    in_body=0
-    while IFS='	' read -r p s; do
+    payload=$(_verify_payload) || { printf '%s\n' "$payload"; return 1; }
+    total=0; bad=0; in_body=0; badlist=""
+    while IFS="$TAB" read -r p slot src expected_hash; do
         [ "$p" = "---" ] && { in_body=1; continue; }
         [ "$in_body" = "1" ] || continue
-        [ -n "$p" ] && [ -n "$s" ] || continue
+        [ -n "$p" ] && [ -n "$slot" ] || continue
         total=$((total + 1))
-        if ! _known_part "$p" || ! _safe_leaf "$s"; then
-            bad=$((bad + 1)); badlist="$badlist invalid:$p/$s"; continue
-        fi
-        f="$MODDIR/$p/fonts/$s"
-        # 两种合法形态：
-        #   1) 软链 → $MODDIR/fonts/<font>（常规槽位）
-        #   2) 真文件（用于覆盖系统里本身就是软链的槽位，
-        #      例如 HyperOS 的 /system/fonts/MiSansVF.ttf -> /product/fonts/...）
-        if [ -L "$f" ]; then
-            t=$(readlink -f "$f" 2>/dev/null)
-            if [ -n "$t" ] && [ -f "$t" ]; then
-                ok=$((ok + 1))
-            else
-                bad=$((bad + 1)); badlist="$badlist $p/$s"
-            fi
-        elif [ -f "$f" ] && [ -s "$f" ]; then
-            ok=$((ok + 1))
-        else
-            bad=$((bad + 1)); badlist="$badlist $p/$s"
+        module_dir=$(_module_fonts_dir "$p" "$MODDIR")
+        view_dir=$(_system_fonts_dir "$p")
+        module_file="$module_dir/$slot"
+        live_file="$view_dir/$slot"
+        if [ ! -f "$live_file" ] || ! cmp -s "$module_file" "$live_file" 2>/dev/null; then
+            bad=$((bad + 1)); badlist="$badlist $p/$slot"
         fi
     done < "$TXN"
-
-    if [ "$total" -eq 0 ]; then
-        printf '{"ok":false,"backend":"magic_mount","error":"事务记录为空"}\n'
-        return 0
+    if [ "$bad" -gt 0 ]; then
+        printf '{"ok":false,"backend":"magic_mount","total":%d,"verified":%d,"broken":%d,"brokenList":"%s","phase":"live"}\n' "$total" "$((total - bad))" "$bad" "$(printf '%s' "$badlist" | sed 's/^ //')"
+        return 1
     fi
-
-    if [ "$bad" -eq 0 ]; then
-        printf '{"ok":true,"backend":"magic_mount","total":%d,"verified":%d,"weak":false}\n' "$total" "$ok"
-    else
-        printf '{"ok":false,"backend":"magic_mount","total":%d,"verified":%d,"broken":%d,"brokenList":"%s"}\n' \
-            "$total" "$ok" "$bad" "$(printf '%s' "$badlist" | sed 's/^ //')"
-    fi
+    printf '{"ok":true,"backend":"magic_mount","total":%d,"verified":%d,"phase":"live"}\n' "$total" "$total"
 }
 
 _rollback() {
-    # 只清理事务记录里登记过的分区/槽位
-    n=0
+    n=0; bad=0; in_body=0
     if [ -f "$TXN" ]; then
-        in_body=0
-        while IFS='	' read -r p s; do
+        while IFS="$TAB" read -r p slot src expected_hash; do
             [ "$p" = "---" ] && { in_body=1; continue; }
             [ "$in_body" = "1" ] || continue
-            [ -n "$p" ] && [ -n "$s" ] || continue
-            _known_part "$p" && _safe_leaf "$s" || continue
-            f="$MODDIR/$p/fonts/$s"
-            [ -L "$f" ] && rm -f "$f" 2>/dev/null && n=$((n + 1))
+            [ -n "$p" ] && [ -n "$slot" ] || continue
+            _known_part "$p" && _safe_leaf "$slot" || { bad=$((bad + 1)); continue; }
+            destdir=$(_module_fonts_dir "$p" "$MODDIR")
+            f="$destdir/$slot"
+            if [ -f "$f" ] && [ ! -L "$f" ]; then
+                actual=$(_hash_file "$f")
+                if [ -n "$expected_hash" ] && [ "$actual" = "$expected_hash" ]; then
+                    rm -f "$f" 2>/dev/null && n=$((n + 1))
+                else
+                    bad=$((bad + 1))
+                fi
+            elif [ -L "$f" ]; then
+                target=$(readlink "$f" 2>/dev/null)
+                case "$target" in "$FONTS"/*) rm -f "$f" 2>/dev/null && n=$((n + 1)) ;; *) bad=$((bad + 1)) ;; esac
+            fi
         done < "$TXN"
-        rm -f "$TXN" 2>/dev/null
+        [ "$bad" -eq 0 ] && rm -f "$TXN" 2>/dev/null
     else
-        # 无事务记录：保守处理，只删本模块创建的软链（不删普通文件）
         for p in $PARTS; do
+            d=$(_module_fonts_dir "$p" "$MODDIR")
+            [ -d "$d" ] || continue
+            for f in "$d"/*.ttf "$d"/*.otf "$d"/*.ttc; do
+                [ -L "$f" ] || continue
+                target=$(readlink "$f" 2>/dev/null)
+                case "$target" in "$FONTS"/*) rm -f "$f" 2>/dev/null && n=$((n + 1)) ;; esac
+            done
+        done
+        for p in $LEGACY_PARTS; do
             d="$MODDIR/$p/fonts"
             [ -d "$d" ] || continue
             for f in "$d"/*.ttf "$d"/*.otf "$d"/*.ttc; do
                 [ -L "$f" ] || continue
-                t=$(readlink "$f" 2>/dev/null)
-                case "$t" in "$FONTS"/*) rm -f "$f" 2>/dev/null && n=$((n + 1)) ;; esac
+                target=$(readlink "$f" 2>/dev/null)
+                case "$target" in "$FONTS"/*) rm -f "$f" 2>/dev/null && n=$((n + 1)) ;; esac
             done
         done
     fi
-
-    # 兜底：切换后被杀会导致事务记录与磁盘结构不一致，
-    # 按记录清不干净。这里再扫一遍「软链指向本模块 fonts/ 的」全部清掉，
-    # 只认 readlink 指向 $FONTS 的，不碰用户手放的软链。
-    for p in $PARTS; do
-        d="$MODDIR/$p/fonts"
-        [ -d "$d" ] || continue
-        for f in "$d"/*.ttf "$d"/*.otf "$d"/*.ttc; do
-            [ -L "$f" ] || continue
-            t=$(readlink "$f" 2>/dev/null)
-            case "$t" in
-                "$FONTS"/*) rm -f "$f" 2>/dev/null && n=$((n + 1)) ;;
-            esac
-        done
-    done
-    # 若正式目录切换中断，先恢复备份的旧软链结构。
     _recover_backups
     rm -rf "$MODDIR"/.staging_* 2>/dev/null
+    for p in $PARTS; do
+        d=$(_module_fonts_dir "$p" "$MODDIR")
+        [ -d "$d" ] && rmdir "$d" 2>/dev/null
+    done
+    if [ "$bad" -gt 0 ]; then
+        printf '{"ok":false,"backend":"magic_mount","rolledBack":false,"removed":%d,"preserved":%d}\n' "$n" "$bad"
+        return 1
+    fi
     printf '{"ok":true,"backend":"magic_mount","rolledBack":true,"removed":%d}\n' "$n"
 }
 
@@ -363,9 +539,10 @@ _status() {
 }
 
 case "$1" in
-    apply)    _apply "$2" ;;
-    verify)   _verify ;;
+    apply) _apply "$2" ;;
+    verify-payload) _verify_payload ;;
+    verify) _verify ;;
     rollback) _rollback ;;
-    status)   _status ;;
-    *)        echo "用法: magic_mount.sh apply <plan>|verify|rollback|status" ;;
+    status) _status ;;
+    *) echo "用法: magic_mount.sh apply <plan>|verify-payload|verify|rollback|status" ;;
 esac

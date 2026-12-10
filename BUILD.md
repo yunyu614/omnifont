@@ -1,37 +1,47 @@
-# 构建说明
+# OmniFont 构建与验收说明
 
-## 环境
+## 构建环境
 
-- Linux（容器或主机均可）
-- `sh`（POSIX）、`unzip`、`openssl`（仅签名用）
+- Linux / Ubuntu
+- Bash（构建脚本与 CI）
+- POSIX sh（模块运行脚本）
+- zip、unzip
+- Node.js 22（WebUI 与字体解析测试）
 
-## 构建
+## 本地构建
 
-```sh
+在仓库根目录运行：
+
+```bash
 bash pack.sh
 ```
 
-输出 `dist/OmniFont-v3.0.0-r6.zip`。
+输出路径由 module/module.prop 的 version 字段决定，例如：
 
-## 签名（可选）
-
-```sh
-openssl pkeyutl -sign -inkey keys/private.pem -rawin \
-  -in dist/OmniFont-v3.0.0-r4.zip -out dist/OmniFont-v3.0.0-r4.zip.sig
+```text
+dist/OmniFont-v4.0.0-rc.1.zip
 ```
 
-公钥已内置在 `module/config/update-pubkey.pem`。
+## 本地关键验收
 
-## 测试
-
-```sh
-sh test/selftest.sh      # 35 项功能自检
-sh test/verify-zip.sh    # 31 项包结构校验（自动取 dist/ 最新）
-sh test/txn.sh           # 8 项事务中断恢复
+```bash
+find module -type f -name '*.sh' -exec sh -n {} \;
+bash -n pack.sh
+sh test/v4-manager-detect.sh
+sh test/mount-transaction.sh
+sh test/preflight.sh
+sh test/verify-zip.sh "dist/OmniFont-$(sed -n 's/^version=//p' module/module.prop | head -1).zip"
 ```
 
-## 关键约定
+完整测试矩阵以 .github/workflows/ci.yml 为准。
 
-- `module/webroot/` 是 WebUI 唯一源。根目录 `webui/` 是历史副本，**pack.sh 不再覆盖**（曾经因此丢失 diagnostics.html 和防白屏改造）。
-- `module/system/fonts/` 只放占位 `.gitkeep`，真实软链由 apply 生成，不进仓库。
-- `keys/private.pem` 在 `.gitignore`，**不得提交**。
+## CI Artifact 与正式 Release
+
+- Actions Artifact 是短期构建产物；下载后先解压外层 Artifact，再取内部模块 ZIP。
+- 只有 CI 全部通过且候选包经过设备验证后，才应发布正式 Release。
+- README 不应固定引用旧 Artifact；应引导用户进入 Actions 页面选择最新成功运行。
+- 发布包建议包含模块 ZIP、SHA-256 摘要和变更说明；如启用签名，还应提供签名文件和公钥指纹。
+
+## 安全边界
+
+自动化测试只能证明测试覆盖范围内的脚本逻辑、包结构和模拟行为。它不能证明特定 Root 管理器在特定 ROM 上一定完成挂载，也不能证明 SystemUI 实际使用了目标字体。设备验收应记录 ROM、Android、管理器版本、挂载后端、应用前后字体证据和恢复结果。

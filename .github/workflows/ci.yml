@@ -2,9 +2,9 @@ name: OmniFont CI
 
 on:
   push:
-    branches: [main, refactor/v4-architecture]
+    branches: [main, refactor/v4-architecture, "fix/**"]
   pull_request:
-    branches: [main]
+    branches: [main, refactor/v4-architecture]
   workflow_dispatch:
 
 jobs:
@@ -53,6 +53,13 @@ jobs:
           sh test/v4-profile-report.sh
           sh -n test/v4-profile-inspect.sh
           sh test/v4-profile-inspect.sh
+      - name: Check unified Root manager detection
+        run: |
+          sh -n module/core/v4/manager-detect.sh
+          sh -n module/engine/adapter.sh
+          sh -n module/engine/detector.sh
+          sh -n test/v4-manager-detect.sh
+          sh test/v4-manager-detect.sh
       - name: Check updater version comparison
         run: sh test/update-version.sh
       - name: Check interrupted-update recovery
@@ -64,6 +71,10 @@ jobs:
           sh -n module/core/preflight.sh
           sh -n test/preflight.sh
           sh test/preflight.sh
+      - name: Check planner safety levels
+        run: |
+          sh -n test/planner-level.sh
+          sh test/planner-level.sh
       - name: Check theme backup and rollback
         run: |
           sh -n module/mount/backend/theme_copy.sh
@@ -111,7 +122,7 @@ jobs:
       - name: Upload installable module ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: OmniFont-v4.0.0-rc.1
+          name: OmniFont-review-${{ github.run_number }}
           path: dist/OmniFont-*.zip
           if-no-files-found: error
           retention-days: 14

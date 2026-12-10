@@ -28,6 +28,7 @@ FONT_DIRS="
 # 字体配置文件
 FONT_XMLS="
 /system/etc/fonts.xml
+/system/etc/font_fallback.xml
 /system_ext/etc/fonts.xml
 /product/etc/fonts.xml
 /vendor/etc/fonts.xml
@@ -43,7 +44,7 @@ CACHE="$MODDIR/config/scan-cache.json"
 KEYFILE="$MODDIR/config/scan-cache.key"
 
 # 缓存 key：系统指纹 + API + 字体目录状态（目录变了就失效）
-SCAN_KEY="$(getprop ro.build.fingerprint 2>/dev/null)|$(getprop ro.build.version.sdk 2>/dev/null)|$(ls -ld /system/fonts /system_ext/fonts /product/fonts /vendor/fonts /odm/fonts /my_product/fonts 2>/dev/null | md5sum 2>/dev/null | cut -d' ' -f1)"
+SCAN_KEY="$(getprop ro.build.fingerprint 2>/dev/null)|$(getprop ro.build.version.sdk 2>/dev/null)|$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1)"
 
 TSV=0
 [ "$1" = "tsv" ] && TSV=1
@@ -53,7 +54,13 @@ if [ "$TSV" = "0" ] && [ -f "$CACHE" ] && [ -f "$KEYFILE" ] && [ "$(cat "$KEYFIL
     exit 0
 fi
 
-TMPD=$(mktemp -d 2>/dev/null || echo "${TMPDIR:-/tmp}")
+TMPROOT="$MODDIR/tmp"
+mkdir -p "$TMPROOT" 2>/dev/null || exit 1
+chmod 0700 "$TMPROOT" 2>/dev/null
+TAB=$(printf '\t')
+TMPD="$TMPROOT/scanner.$$"
+(umask 077; mkdir "$TMPD") 2>/dev/null || exit 1
+trap 'rm -rf "$TMPD"' 0 HUP INT TERM
 NAME_LIST="$TMPD/.on_names"
 FILE_LIST="$TMPD/.on_files"
 XML_LIST="$TMPD/.on_xml"
@@ -63,12 +70,10 @@ XML_LIST="$TMPD/.on_xml"
 
 # ---------- 1. 收集字体配置里引用的文件名 ----------
 for f in $FONT_XMLS; do
-    [ -f "$f" ] || continue
-    echo "$f" >> "$XML_LIST"
-    # 从 XML 抠出所有 .ttf/.otf/.ttc 文件名
-    tr -c 'A-Za-z0-9._+-' '\n' < "$f" 2>/dev/null \
-        | grep -E '\.(ttf|otf|ttc|TTF|OTF|TTC)$' | sort -u >> "$NAME_LIST"
+    [ -f "$f" ] && echo "$f" >> "$XML_LIST"
 done
+# XML parser preserves UTF-8 and spaces in referenced font names.
+sh "$MODDIR/engine/xml-parser.sh" 2>/dev/null | awk -F '\t' 'NF >= 5 && $5 != "" { print $5 }' > "$NAME_LIST"
 sort -u -o "$NAME_LIST" "$NAME_LIST"
 
 # ---------- 2. 在各分区目录里定位真实文件 ----------
@@ -92,7 +97,7 @@ sort -u -o "$FILE_LIST" "$FILE_LIST" 2>/dev/null
     # 先输出配置里引用但目录里找不到的（理论存在，实际缺失）
     while read -r n; do
         [ -z "$n" ] && continue
-        found=$(grep -m1 -F "	$n	" "$FILE_LIST" 2>/dev/null)
+        found=$(awk -F '\t' -v n="$n" '$1==n {print; exit}' "$FILE_LIST" 2>/dev/null)
         if [ -z "$found" ]; then
             # 尝试在标准目录找
             for d in $FONT_DIRS; do

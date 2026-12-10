@@ -46,11 +46,15 @@ _boot_id() {
     date '+%s'
 }
 
+_systemui_pid() {
+    if command -v pidof >/dev/null 2>&1; then
+        pidof com.android.systemui 2>/dev/null | awk '{print $1}'
+    else
+        ps -A 2>/dev/null | awk '$NF=="com.android.systemui" {print $2; exit}'
+    fi
+}
 _systemui_alive() {
-    # ps 输出里找 com.android.systemui 进程
-    ps -A 2>/dev/null | grep -q 'com.android.systemui' && return 0
-    ps 2>/dev/null | grep -q 'com.android.systemui' && return 0
-    return 1
+    [ -n "$(_systemui_pid)" ]
 }
 
 _cfg_hash() {
@@ -67,7 +71,18 @@ _rollback() {
     log "magic_mount rollback: ${MR:-no-output}"
     SR=$(sh "$MODDIR/mount/backend/standalone_bind.sh" rollback 2>/dev/null)
     log "standalone rollback: ${SR:-no-output}"
-    rm -rf "$MODDIR/system" 2>/dev/null
+    # 只移除空的模块 overlay 目录；不递归删除未登记或被外部修改的文件。
+    if [ ! -f "$CONFDIR/manual" ]; then
+        for p in system system_ext product vendor odm; do
+            case "$p" in
+                system) d="$MODDIR/system/fonts" ;;
+                *) d="$MODDIR/system/$p/fonts" ;;
+            esac
+            [ -d "$d" ] && rmdir "$d" 2>/dev/null
+            [ "$p" = "system" ] || { parent="$MODDIR/system/$p"; [ -d "$parent" ] && rmdir "$parent" 2>/dev/null; }
+        done
+        [ -d "$MODDIR/system" ] && rmdir "$MODDIR/system" 2>/dev/null
+    fi
     # theme 链恢复
     if [ -f "$CONFDIR/webview-orig" ]; then
         ORIG=$(cat "$CONFDIR/webview-orig" 2>/dev/null)
@@ -81,9 +96,8 @@ _rollback() {
     rm -f "$STATE" 2>/dev/null
 }
 
-# 延迟确认：开机完成后 60s 再验一次，专抓运行期才暴露的问题
-#   - SystemUI 是否还活着（字体导致崩溃会在这里体现）
-#   - dmesg 里有没有与本模块相关的 AVC 拒绝（SELinux 拦了字体读取）
+# 延迟确认：检查 SystemUI 是否稳定，以及真实系统路径是否仍为目标字体。
+# dmesg ring buffer 行数不稳定，AVC 只作为诊断证据，不单独触发回滚。
 _late_check() {
     [ -f "$STATE" ] || return 0
     ph=$(sed -n 's/^phase=//p' "$STATE" 2>/dev/null)
@@ -92,21 +106,43 @@ _late_check() {
 
     bad=0
     reason=""
-
-    if ! _systemui_alive; then
-        bad=1; reason="SystemUI 不在运行"
+    pid1=$(_systemui_pid)
+    sleep 3
+    pid2=$(_systemui_pid)
+    sleep 3
+    pid3=$(_systemui_pid)
+    if [ -z "$pid1" ] || [ -z "$pid2" ] || [ -z "$pid3" ]; then
+        bad=1; reason="SystemUI 进程未持续运行"
+    elif [ "$pid1" != "$pid2" ] && [ "$pid2" != "$pid3" ]; then
+        bad=1; reason="SystemUI 疑似持续崩溃重启"
     fi
 
-    # AVC：只看本次 commit 之后新增的日志，避免历史记录误触发
-    if [ "$bad" = "0" ] && command -v dmesg >/dev/null 2>&1; then
-        MARK=0
-        [ -f "$CONFDIR/dmesg-mark" ] && MARK=$(cat "$CONFDIR/dmesg-mark" 2>/dev/null || echo 0)
-        AVC=$(dmesg 2>/dev/null | tail -n +$((MARK + 1)) \
-              | grep -i 'avc:.*denied' \
-              | grep -iE 'font|theme_webview|system_theme' | tail -5)
+    if [ "$bad" = "0" ]; then
+        if [ -f "$CONFDIR/manual" ]; then
+            manual_total=0
+            for f in "$MODDIR/system/fonts"/*.ttf "$MODDIR/system/fonts"/*.otf "$MODDIR/system/fonts"/*.ttc; do
+                [ -e "$f" ] || [ -L "$f" ] || continue
+                manual_total=$((manual_total + 1))
+                base=$(basename "$f" 2>/dev/null)
+                if [ ! -f "/system/fonts/$base" ] || ! cmp -s "$f" "/system/fonts/$base" 2>/dev/null; then
+                    bad=1; reason="手动字体覆盖与系统实际文件不一致:$base"; break
+                fi
+            done
+            [ "$manual_total" -gt 0 ] || { bad=1; reason="手动字体覆盖目录为空"; }
+        elif [ -f "$CONFDIR/mount-txn" ]; then
+            LIVE=$(sh "$MODDIR/mount/backend/magic_mount.sh" verify 2>/dev/null)
+            case "$LIVE" in *'"ok":true'*) ;; *) bad=1; reason="系统实际字体挂载校验失败"; printf '%s\n' "$LIVE" >> "$LOG" 2>/dev/null ;; esac
+        elif [ -f /data/system/theme/fonts/Roboto-Regular.ttf ]; then
+            LIVE=$(sh "$MODDIR/mount/backend/theme_copy.sh" verify 2>/dev/null)
+            case "$LIVE" in *'"ok":true'*) ;; *) bad=1; reason="主题字体实际文件校验失败"; printf '%s\n' "$LIVE" >> "$LOG" 2>/dev/null ;; esac
+        fi
+    fi
+
+    if command -v logcat >/dev/null 2>&1; then
+        AVC=$(logcat -b all -d -t 500 2>/dev/null | grep -i 'avc:.*denied' | grep -iE 'font|theme_webview|system_theme|/system.*/fonts' | tail -5)
         if [ -n "$AVC" ]; then
-            bad=1; reason="SELinux 拒绝字体访问"
             printf '%s\n' "$AVC" >> "$LOG" 2>/dev/null
+            probe_event "boot-guard-avc-observed" "检查日志已记录；以真实路径校验结果决定是否回滚"
         fi
     fi
 
@@ -223,7 +259,7 @@ case "$1" in
             exit 0
         fi
         i=0
-        while [ $i -lt 90 ]; do
+        while [ $i -lt 600 ]; do
             [ "$(getprop sys.boot_completed 2>/dev/null)" = "1" ] && _systemui_alive && break
             sleep 2
             i=$((i + 1))
@@ -232,7 +268,8 @@ case "$1" in
             _set_phase committed
             rm -f "$CONFDIR/booting" 2>/dev/null
             echo "$(date '+%s')" > "$CONFDIR/boot-ok" 2>/dev/null
-            dmesg 2>/dev/null | wc -l > "$CONFDIR/dmesg-mark" 2>/dev/null
+            _systemui_pid > "$CONFDIR/systemui-pid" 2>/dev/null
+            rm -f "$CONFDIR/dmesg-mark" 2>/dev/null
             log "guard commit ok"
             probe_event "boot-guard-commit-passed"
             # 延迟确认：60 秒后再验一次（独立进程，避免父 shell 退出后被杀）
