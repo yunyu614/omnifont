@@ -15,7 +15,7 @@ assert.equal(result.ok,true);
 assert.equal(result.sourceCount,2);
 assert.equal(result.conflicts.duplicateFamilies.length,1);
 assert.equal(result.conflicts.aliasConflicts.length,1);
-assert.equal(result.conflicts.fontCandidates.length,1);
+assert.equal(result.conflicts.fontCandidates.length,0);
 assert.equal(result.reports[0].families[0].fonts[0].inventory.status,'present');
 assert.equal(result.reports[1].families[0].fonts[0].inventory.status,'present');
 assert.deepEqual(result.reports[0].fontRootResolution.roots, ['/system/fonts']);
@@ -77,15 +77,21 @@ const audit = agg.aggregate([
  {path:'/product/fonts/Broken.ttf',exists:false,is_symlink:true,size_bytes:0}
 ]);
 const byName = Object.fromEntries(audit.fontReferenceAudit.map(x=>[x.file,x]));
-assert.equal(byName['Roboto-Regular.ttf'].status,'multiple-candidates');
+assert.equal(byName['Roboto-Regular.ttf'].status,'present-in-multiple-source-roots');
+assert.equal(byName['Roboto-Regular.ttf'].needsReview,false);
 assert.equal(byName['Roboto-Regular.ttf'].candidatePaths.length,2);
 assert.equal(byName['Roboto-Regular.ttf'].referenceCount,2);
 assert.equal(byName['Gone.ttf'].status,'missing');
 assert.equal(byName['Broken.ttf'].status,'dangling-symlink');
 assert.equal(byName['Unseen.ttf'].status,'not-in-inventory');
-assert.equal(audit.summary.fontReferenceStatusCounts['multiple-candidates'],1);
+assert.equal(audit.summary.fontReferenceStatusCounts['present-in-multiple-source-roots'],1);
 assert.equal(audit.summary.fontReferenceStatusCounts.missing,1);
 assert.equal(audit.summary.fontReferenceStatusCounts['dangling-symlink'],1);
+const ambiguousSameSource = agg.aggregate([
+  { path: '/unknown/fonts.xml', xml: '<familyset><family name="x"><font>Roboto-Regular.ttf</font></family></familyset>' }
+], inventory);
+assert.equal(ambiguousSameSource.fontReferenceAudit[0].status, 'multiple-candidates');
+assert.equal(ambiguousSameSource.fontReferenceAudit[0].needsReview, true);
 assert.equal(audit.summary.fontReferenceStatusCounts['not-in-inventory'],1);
 
 assert.throws(()=>agg.aggregate([]),e=>e.code==='PROFILE_SOURCES');
