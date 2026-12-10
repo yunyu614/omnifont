@@ -20,6 +20,8 @@ assert.equal(parsed.fontEntryCount, 2);
 assert.equal(parsed.fontEntries[0].family.name, 'sans-serif');
 assert.equal(parsed.fontEntries[0].updated, true);
 assert.equal(parsed.fontEntries[0].originalFile, '/system/fonts/Roboto-Regular.ttf');
+assert.equal(parsed.fontEntries[0].weight, 400);
+assert.equal(parsed.fontEntries[0].slant, 0);
 assert.equal(parsed.fontEntries[1].family.locale, 'zh-Hans');
 assert.equal(parsed.fontEntries[1].ttcIndex, 2);
 assert.equal(parsed.fontEntries[1].axes, 'wght=400');
