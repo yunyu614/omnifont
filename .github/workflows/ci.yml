@@ -111,7 +111,7 @@ jobs:
       - name: Upload installable module ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: OmniFont-v3.0.0-r6
+          name: OmniFont-v4.0.0-rc.1
           path: dist/OmniFont-*.zip
           if-no-files-found: error
           retention-days: 14
