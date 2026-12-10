@@ -89,6 +89,7 @@ The lifecycle probe is opt-in and records only OmniFont's own entry into the exi
 From the installed module's `module/core/v4` directory, run:
 
 - `sh cli.sh probe-status` — report whether capture is enabled and the log path.
+- `sh cli.sh probe-report` — print the current JSONL records for copying into a diagnostic report.
 - `sh cli.sh probe-enable` — explicitly enable capture for subsequent OmniFont hook invocations.
 - `sh cli.sh probe-disable` — stop future capture; existing records are retained.
 - `sh cli.sh probe-clear` — delete current and one rotated probe log.
