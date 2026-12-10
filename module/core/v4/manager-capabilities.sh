@@ -18,8 +18,8 @@ ofv4_detect_manager_capabilities() {
             OFV4_HAS_POST_MOUNT=yes
             OFV4_HAS_SYSTEM_OVERLAY=no
             if [ -L /data/adb/metamodule ]; then
-                OFV4_HAS_SYSTEM_OVERLAY=yes
-                OFV4_MOUNT_PROVIDER=metamodule
+                OFV4_HAS_SYSTEM_OVERLAY=unknown
+                OFV4_MOUNT_PROVIDER=metamodule-link-present-unverified
             else
                 OFV4_MOUNT_PROVIDER=none-detected
             fi
