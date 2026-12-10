@@ -55,6 +55,10 @@ _cfg_hash() {
 
 _rollback() {
     log "回滚：$1"
+    # magic_mount 的槽位可能分布在 system_ext/product/vendor 等分区。
+    # 先按事务清除本模块登记的软链，再清理 system 下的手动覆盖文件。
+    MR=$(sh "$MODDIR/mount/backend/magic_mount.sh" rollback 2>/dev/null)
+    log "magic_mount rollback: ${MR:-no-output}"
     rm -rf "$MODDIR/system" 2>/dev/null
     # theme 链恢复
     if [ -f "$CONFDIR/webview-orig" ]; then
