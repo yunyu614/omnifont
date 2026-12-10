@@ -99,7 +99,10 @@ while IFS='	' read -r name part size; do
         zh*|*-Hans*|*-Hant*) role="core-cjk";   risk="safe" ;;
         ja*|ko*)             role="fallback";   risk="medium" ;;
         "") ;;
-        *)                   [ "$role" = "unknown" ] && { role="core-latin"; risk="safe"; } ;;
+        # 非中英语言（藏文/阿拉伯文/希伯来文/泰文…）不占核心槽位：
+        # 它们在 fonts.xml 里是 fallback 链的一部分，替换核心槽位没有意义，
+        # 反而会让这些字符的渲染落到错误的字体上。
+        *)                   [ "$role" = "unknown" ] && { role="fallback"; risk="medium"; } ;;
     esac
 
     # 主 family 引用的文件 → 正文主字体
@@ -122,14 +125,17 @@ while IFS='	' read -r name part size; do
         else
             path=$(printf '%s\n' "$SLOT_PATHS" | awk -F'\t' -v n="$name" '$1==n{print $2; exit}')
             cov=""
+            # 用真实 cmap 覆盖率判定（lang.sh 有缓存），不再用字形数阈值：
+            # 藏文/阿拉伯文字体字形数常在 500~8000 之间，会被旧的 latin 阈值误判。
             if [ -n "$path" ] && [ -f "$path" ]; then
-                cov=$(sh "$MODDIR/font/engine.sh" coverage "$path" 2>/dev/null)
+                cov=$(sh "$MODDIR/engine/lang.sh" "$path" 2>/dev/null)
             fi
         fi
         if [ "$role" = "unknown" ]; then
             case "$cov" in
                 cjk)   role="core-cjk";   risk="medium" ;;
                 latin) role="core-latin"; risk="medium" ;;
+                both)  role="core-latin"; risk="medium" ;;
                 *)     role="fallback";   risk="medium" ;;
             esac
         fi
