@@ -10,7 +10,9 @@ TAB=$(printf '\t')
 
 ofx_apply_error() {
   _code="$1"; _message="$2"
-  printf '{"ok":false,"code":"%s","message":"%s","writable":false}\n' "$_code" "$_message"
+  printf '{"ok":false,"code":'; ofx_q "$_code"
+  printf ',"message":'; ofx_q "$_message"
+  printf ',"writable":false}\n'
   return 1
 }
 ofx_valid_leaf() {
@@ -158,7 +160,7 @@ ofx_apply() {
 
   printf 'Roboto-Regular.ttf\tlatin-source.ttf\tsystem\nMiSansL3.otf\tcjk-source.ttf\tsystem\nNotoSansCJK-Regular.ttc\tOmniFont-Xiaomi-CJK.ttc\tsystem\n' > "$WORK/plan.tsv"
   _apply_out=$(OFX_MOUNT_FONTS_DIR="$WORK" sh "$MOUNT_BACKEND" apply "$WORK/plan.tsv" 2>/dev/null)
-  case "$_apply_out" in *'"ok":true'*) ;; *) ofx_apply_error "MOUNT_APPLY_FAILED" "systemless overlay 后端拒绝应用：$_apply_out"; return 1 ;; esac
+  case "$_apply_out" in *'"ok":true'*) ;; *) ofx_apply_error "MOUNT_APPLY_FAILED" "systemless overlay 后端拒绝应用；请查看模块日志。"; return 1 ;; esac
   _verify=$(sh "$MOUNT_BACKEND" verify-payload 2>/dev/null)
   case "$_verify" in *'"ok":true'*) ;; *)
     sh "$MOUNT_BACKEND" rollback >/dev/null 2>&1
@@ -189,8 +191,10 @@ ofx_restore() {
     ofx_apply_error "RESTORE_FAILED" "覆盖恢复失败：$_out"; return 1 ;;
   esac
 }
-case "${1:-apply}" in
-  apply) ofx_apply ;;
-  restore) ofx_restore ;;
-  *) echo '{"ok":false,"error":"usage: xiaomi/apply.sh apply|restore"}'; exit 2 ;;
-esac
+if [ "${OFX_TEST_SOURCE_ONLY:-0}" != 1 ]; then
+  case "${1:-apply}" in
+    apply) ofx_apply ;;
+    restore) ofx_restore ;;
+    *) echo '{"ok":false,"error":"usage: xiaomi/apply.sh apply|restore"}'; exit 2 ;;
+  esac
+fi
