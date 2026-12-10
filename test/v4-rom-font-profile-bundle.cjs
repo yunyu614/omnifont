@@ -44,6 +44,9 @@ assert.equal(result.runtimeFontObservation.fontEntries[0].inventoryEvidence.stat
 assert.equal(result.runtimeFontObservation.fontEntries[1].ttcIndex, 2);
 assert.equal(result.runtimeFontObservation.fontEntries[1].family.locale, 'zh-Hans');
 assert.equal(result.runtimeFontObservation.processTypefaceSelection, 'not-established');
+assert.equal(result.runtimeFontObservation.fontEntries[0].mountEvidence.path.status, 'no-visible-covering-mount');
+assert.equal(result.runtimeFontObservation.fontEntries[1].mountEvidence.path.status, 'exact-mountpoint-observed');
+assert.equal(result.runtimeFontObservation.fontEntries[1].mountEvidence.mountNamespace, 'mnt:[12345]');
 assert.equal(result.sourceStatus[1].status, 'too-large');
 assert.equal(result.mountObservation.schema, 'omnifont.mountinfo-observation.v1');
 assert.equal(result.mountObservation.mountCount, 2);
