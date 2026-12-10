@@ -1,0 +1,43 @@
+#!/system/bin/sh
+# OmniFont v4 command entry. This stage intentionally exposes read-only commands only.
+MODDIR=${0%/*}
+. "$MODDIR/manager-detect.sh"
+. "$MODDIR/rom-detect.sh"
+. "$MODDIR/manager-capabilities.sh"
+. "$MODDIR/profile-inspect.sh"
+. "$MODDIR/backend-contract.sh"
+
+ofv4_usage() {
+    echo "OmniFont v4"
+    echo "Usage: sh cli.sh {diagnose|inspect|plan|apply}"
+}
+
+case "${1:-diagnose}" in
+    diagnose)
+        exec sh "$MODDIR/diagnose.sh"
+        ;;
+    inspect)
+        ofv4_detect_manager
+        ofv4_detect_rom
+        ofv4_detect_manager_capabilities
+        ofv4_profile_inventory
+        printf 'manager=%s\nmanager_confidence=%s\nrom=%s\nrom_version=%s\nandroid_sdk=%s\n' \
+            "$OFV4_MANAGER" "$OFV4_MANAGER_CONFIDENCE" "$OFV4_ROM" "$OFV4_ROM_VERSION" "$OFV4_ANDROID_SDK"
+        printf 'mount_provider=%s\nsystem_overlay=%s\nmetamodule=%s\n' \
+            "$OFV4_MOUNT_PROVIDER" "$OFV4_HAS_SYSTEM_OVERLAY" "$OFV4_METAMODULE"
+        printf 'font_configs=%s\nfont_directories=%s\nfont_symlinks=%s\n' \
+            "${OFV4_FONT_CONFIGS:-none}" "${OFV4_FONT_DIRS:-none}" "${OFV4_FONT_LINKS:-none}"
+        ;;
+    plan)
+        ofv4_backend_result false PROFILE_PLAN_NOT_IMPLEMENTED "Only read-only inspection is enabled in this build"
+        exit 2
+        ;;
+    apply)
+        ofv4_backend_apply
+        exit 2
+        ;;
+    *)
+        ofv4_usage
+        exit 2
+        ;;
+esac
