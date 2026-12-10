@@ -53,12 +53,21 @@ if [ "$LINK_GEN" = "true" ]; then
 fi
 
 # HyperOS 主题链：必须是 theme/fonts 下真实存在的文件
-if [ "$MAPPED" = "false" ] && [ -L /data/system/fonts/theme_webview/Roboto-Regular.ttf ]; then
+# 只有本模块写过 theme 目标（applied 或存在备份）时才认 theme 链。
+# 系统自带的 /data/system/fonts/theme_webview/Roboto-Regular.ttf 一直存在，
+# 把它当成「本模块已映射」会在没配置时谎报 mounted/verified。
+if [ "$MAPPED" = "false" ] && [ "$APPLIED" = "true" ] && [ -L /data/system/fonts/theme_webview/Roboto-Regular.ttf ]; then
     T=$(readlink /data/system/fonts/theme_webview/Roboto-Regular.ttf 2>/dev/null)
     case "$T" in
         /data/system/theme/fonts/*) [ -s "$T" ] && MAPPED=true ;;
     esac
 fi
+# 【真机验证发现】无配置、无链接、无事务记录时，本模块什么都没做，
+# 四个状态必须是 false。否则面板会在空状态下显示「已挂载已验证」。
+if [ "$APPLIED" != "true" ] && [ "$LINK_GEN" != "true" ] && [ ! -f "$CONFDIR/mount-txn" ]; then
+    MAPPED=false
+fi
+
 MOUNTED=$MAPPED
 
 # visible：SystemUI 进程是否能看到目标（弱判断，无法做系统级证明）
@@ -69,12 +78,16 @@ fi
 
 # verified：完整验证通过 = 有事务记录 + backend verify 成功
 VERIFIED=false
+# 只有本模块实际动过（有配置应用 / 有生成链接 / 有事务记录）才做验证。
+# 否则系统自带的 theme 目标会被误算成「本模块已验证」。
+if [ "$APPLIED" = "true" ] || [ "$LINK_GEN" = "true" ] || [ -f "$CONFDIR/mount-txn" ]; then
 if [ -f "$CONFDIR/mount-txn" ]; then
     RV=$(sh "$MODDIR/mount/backend/magic_mount.sh" verify 2>/dev/null)
     case "$RV" in *'"ok":true'*) VERIFIED=true ;; esac
 elif [ -s /data/system/theme/fonts/Roboto-Regular.ttf ]; then
     RV=$(sh "$MODDIR/mount/backend/theme_copy.sh" verify 2>/dev/null)
     case "$RV" in *'"ok":true'*) VERIFIED=true ;; esac
+fi
 fi
 
 # 开机保护状态

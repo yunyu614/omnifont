@@ -54,8 +54,12 @@ if [ "$strategy" = "theme-copy" ]; then
     src="$cur"
     [ -n "$src" ] || src="$cjk"
     [ -n "$src" ] || src="$latin"
-    printf '{"ok":true,"strategy":"theme-copy","level":"%s","src":"%s","targets":[{"slot":"Roboto-Regular.ttf","src":"%s","dst":"/data/system/theme/fonts/Roboto-Regular.ttf","partition":"system"}],"skipped":[]}\n' \
-        "$level" "$src" "$src"
+    if [ "$TSV_OUT" = "1" ]; then
+        printf 'Roboto-Regular.ttf\t%s\ttheme\n' "$src"
+    else
+        printf '{"ok":true,"strategy":"theme-copy","level":"%s","src":"%s","targets":[{"slot":"Roboto-Regular.ttf","src":"%s","dst":"/data/system/theme/fonts/Roboto-Regular.ttf","partition":"system"}],"skipped":[]}\n' \
+            "$level" "$src" "$src"
+    fi
     exit 0
 fi
 

@@ -82,19 +82,40 @@ _capability() {
     # SELinux
     se=$(getenforce 2>/dev/null || echo unknown)
 
-    # 模块 system/fonts 下是否已有真实字体软链（空目录/.gitkeep 不算）
+    # 系统挂载能力：看 metamodule / 管理器是否提供映射能力，
+    # 不看「当前模块目录里有没有已经生成好的软链」——
+    # 那只反映「有没有配置过」，不反映「能不能挂载」。
+    # 真机验证时这个误判会让 capability 在全新安装上报 unsupported。
     sysmount=0
-    for f in "$MODDIR"/system/fonts/*.ttf "$MODDIR"/system/fonts/*.otf "$MODDIR"/system/fonts/*.ttc; do
-        [ -L "$f" ] && { sysmount=1; break; }
-    done
+    [ "$mm" = "1" ] && sysmount=1
+    if [ "$sysmount" = "0" ]; then
+        for f in "$MODDIR"/system/fonts/*.ttf "$MODDIR"/system/fonts/*.otf "$MODDIR"/system/fonts/*.ttc; do
+            [ -L "$f" ] && { sysmount=1; break; }
+        done
+    fi
 
     # 支持等级：只有容器模拟过，没有真机
     level="capability_detected"
     reason=""
     backend=$(adapter_strategy 2>/dev/null || echo unknown)
+    # 是否在真机上：/data/adb/modules 存在且本模块在 /data/adb/modules/<id> 下
+    ondevice=0
+    if [ -d /data/adb/modules ] && [ -d /system/bin ] && [ -f /system/build.prop ]; then
+        case "$MODDIR" in
+            /data/adb/modules/*) ondevice=1 ;;
+        esac
+    fi
     case "$m" in
         Generic) level="unsupported"; reason="未检测到任何受支持的 Root 管理器"; backend="unsupported" ;;
-        *) level="container_tested"; reason="容器模拟测试通过，真机未验证" ;;
+        *)
+            if [ "$ondevice" = "1" ]; then
+                level="device_tested"
+                reason="已在真机检测到管理器，本机 capability 探测通过"
+            else
+                level="container_tested"
+                reason="容器环境，真机未验证"
+            fi
+            ;;
     esac
     [ "$se" = "Enforcing" ] && [ "$sysmount" = "0" ] && { level="unsupported"; reason="Enforcing 且无 system 挂载点"; }
 
