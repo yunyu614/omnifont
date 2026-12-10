@@ -32,6 +32,31 @@
     if (entry.root !== '/') return 'bind-or-subtree-candidate';
     return 'filesystem-or-provider-unknown';
   }
+  function observeTargets(mounts) {
+    return TARGETS.map(function (target) {
+      const candidates = mounts.filter(function (entry) {
+        return entry.mountpoint === target ||
+          target.startsWith(entry.mountpoint === '/' ? '/' : entry.mountpoint + '/');
+      });
+      if (!candidates.length) return {
+        target, status: 'no-visible-covering-mount', candidateMountIds: [],
+        providerIdentity: 'unknown', mountSuccess: 'not-established'
+      };
+      const longest = Math.max.apply(null, candidates.map(x => x.mountpoint.length));
+      const nearest = candidates.filter(x => x.mountpoint.length === longest);
+      return {
+        target,
+        status: nearest[0].mountpoint === target ? 'exact-mountpoint-observed' : 'covered-by-ancestor-mount',
+        coveringMountpoint: nearest[0].mountpoint,
+        candidateMountIds: nearest.map(x => x.mountId),
+        candidateCount: nearest.length,
+        stackedOrAmbiguous: nearest.length > 1,
+        selection: nearest.length > 1 ? 'ambiguous-stacked-mounts' : 'candidate-only',
+        providerIdentity: 'unknown',
+        mountSuccess: 'not-established'
+      };
+    });
+  }
   function parse(text, options) {
     options = options || {};
     if (typeof text !== 'string') fail('MOUNTINFO_INPUT', 'Mountinfo input must be a string');
