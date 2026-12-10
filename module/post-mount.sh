@@ -10,6 +10,8 @@
 MODDIR=${0%/*}
 [ -d "$MODDIR" ] || MODDIR=$(pwd)
 LOG="$MODDIR/omnifont.log"
+    . "$MODDIR/core/v4/boot-probe.sh" 2>/dev/null
+    ofv4_probe_record post-mount-entry
 log() { echo "[$(date '+%m-%d %H:%M')] $*" >> "$LOG" 2>/dev/null; }
 
 # 等 /data 与 /system 就绪（最多 60 秒）
