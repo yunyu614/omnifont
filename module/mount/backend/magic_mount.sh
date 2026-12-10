@@ -302,7 +302,9 @@ _rollback() {
             d="$MODDIR/$p/fonts"
             [ -d "$d" ] || continue
             for f in "$d"/*.ttf "$d"/*.otf "$d"/*.ttc; do
-                [ -L "$f" ] && rm -f "$f" 2>/dev/null && n=$((n + 1))
+                [ -L "$f" ] || continue
+                t=$(readlink "$f" 2>/dev/null)
+                case "$t" in "$FONTS"/*) rm -f "$f" 2>/dev/null && n=$((n + 1)) ;; esac
             done
         done
     fi
