@@ -35,6 +35,43 @@ _ofv4_json_string_array() {
     printf ']'
 }
 
+# Emit a bounded, shallow inventory of font files. This is metadata only:
+# no font bytes are read or hashed. The caller may override candidate roots in tests.
+ofv4_font_inventory_json() {
+    printf '['
+    first=true
+    count=0
+    max_entries=${OFV4_FONT_INVENTORY_LIMIT:-5000}
+    for dir in ${OFV4_FONT_DIRS:-}; do
+        [ -d "$dir" ] || continue
+        for file in "$dir"/*; do
+            [ -e "$file" ] || [ -L "$file" ] || continue
+            case "$file" in
+                *.ttf|*.TTF|*.otf|*.OTF|*.ttc|*.TTC|*.otc|*.OTC|*.woff|*.WOFF|*.woff2|*.WOFF2) ;;
+                *) continue ;;
+            esac
+            count=$((count + 1))
+            [ "$count" -le "$max_entries" ] || break
+            path=$file
+            basename=${file##*/}
+            is_link=false
+            [ -L "$file" ] && is_link=true
+            size=0
+            if [ -f "$file" ]; then
+                size=$(wc -c < "$file" 2>/dev/null | tr -d ' ')
+                case "$size" in ''|*[!0-9]*) size=0 ;; esac
+            fi
+            [ "$first" = true ] || printf ','
+            printf '{"path":'; _ofv4_json_string "$path"
+            printf ',"basename":'; _ofv4_json_string "$basename"
+            printf ',"exists":true,"is_symlink":%s,"size_bytes":%s}' "$is_link" "$size"
+            first=false
+        done
+        [ "$count" -le "$max_entries" ] || break
+    done
+    printf ']'
+}
+
 ofv4_profile_report_json() {
     printf '{'
     printf '"schema":"omnifont.profile-report.v1",'
