@@ -24,7 +24,7 @@ service.sh
 uninstall.sh
 "
 for rel in $files; do
-    mkdir -p "$TMP/${rel%/*}"
+    case "$rel" in */*) mkdir -p "$TMP/${rel%/*}" ;; esac
     printf '# test fixture\n' > "$TMP/$rel"
 done
 printf 'id=omnifont\nname=OmniFont\nversion=test\nversionCode=1\n' > "$TMP/module.prop"
