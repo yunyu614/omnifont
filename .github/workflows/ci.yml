@@ -38,6 +38,9 @@ jobs:
           sh -n module/core/v4/profile-inspect.sh
           sh -n module/core/v4/profile-report.sh
           sh -n module/core/v4/profile-dump.sh
+          sh -n module/core/v4/boot-evidence.sh
+          sh -n test/v4-boot-evidence.sh
+          sh test/v4-boot-evidence.sh
           sh -n test/v4-profile-dump.sh
           sh test/v4-profile-dump.sh
           sh -n module/core/v4/cli.sh
