@@ -255,14 +255,24 @@ _verify() {
     fi
     # 仅有文件和软链并不代表 Android 能按目标家族加载字体。
     # HyperOS/MIUI 目标槽位要求 PostScript name=MiSansVF。
+    payload_state="legacy-untracked"
+    if [ "$ok" = "1" ] && [ -f "$BACKUP/applied.sha256" ]; then
+        expected=$(cat "$BACKUP/applied.sha256" 2>/dev/null)
+        actual=$(_hash_file "$TARGET" 2>/dev/null)
+        if [ -n "$expected" ] && [ "$actual" = "$expected" ]; then
+            payload_state="sha256-verified"
+        else
+            ok=0
+        fi
+    fi
     if [ "$ok" = "1" ]; then
         . "$MODDIR/bin/lib-sfnt.sh" 2>/dev/null
         psname=$(name_field "$TARGET" 6 2>/dev/null)
         [ "$psname" = "MiSansVF" ] || ok=0
     fi
     if [ "$ok" = "1" ]; then
-        printf '{"ok":true,"backend":"theme_copy","size":%s,"postscript":"MiSansVF","webview":"%s"}\n' \
-            "$(stat -c %s "$TARGET" 2>/dev/null || echo 0)" "$cur"
+        printf '{"ok":true,"backend":"theme_copy","size":%s,"postscript":"MiSansVF","payload":"%s","webview":"%s"}\n' \
+            "$(stat -c %s "$TARGET" 2>/dev/null || echo 0)" "$payload_state" "$cur"
     else
         echo '{"ok":false,"backend":"theme_copy","error":"目标文件、PostScript 名称或 WebView 链校验失败"}'
     fi
