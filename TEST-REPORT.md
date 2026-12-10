@@ -2,9 +2,9 @@
 
 ## 本轮 CI（GitHub Actions）
 
-- 基准提交：`5bfec109b2a97aed1375ec2ca99b813418345d2c`
+- 基准提交：`c4791c36c339b18ad95f751ee6aea904f1d0c9a8`
 - 结果：**成功**
-- [CI 运行记录](https://github.com/yunyu614/omnifont/actions/runs/48473968286)
+- [CI 运行记录](https://github.com/yunyu614/omnifont/actions/runs/48474171409)
 
 | 检查 | 结果 |
 |---|---|
