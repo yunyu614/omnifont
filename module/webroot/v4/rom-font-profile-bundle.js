@@ -28,6 +28,19 @@
     }));
     const analysis = aggregator.aggregate(sources, profile.font_inventory, options);
     const romFingerprint = romRules.evaluate({ profile, configuration_dump: dump, _parsedSources: analysis.reports }, options && options.romProfileRules ? options.romProfileRules : { schema: romRules.schema, rules: [] });
+    const runtimeFontConfig = dump.runtime_font_config || null;
+    const runtimeFontObservation = runtimeFontEvidence
+      ? runtimeFontEvidence.analyze(runtimeFontConfig)
+      : { schema: 'omnifont.runtime-font-evidence.v1', status: 'analyzer-unavailable', fontEntries: [], fontEntryCount: 0, processTypefaceSelection: 'not-established' };
+    const inventoryByPath = new Map(profile.font_inventory.map(item => [item && item.path, item]));
+    runtimeFontObservation.fontEntries.forEach(entry => {
+      const item = inventoryByPath.get(entry.path);
+      entry.inventoryEvidence = item ? {
+        status: item.exists === true ? 'path-present-in-inventory' : item.exists === false ? 'path-missing-in-inventory' : 'existence-unverified',
+        isSymlink: item.is_symlink === true,
+        resolvedPath: typeof item.resolved_path === 'string' ? item.resolved_path : null
+      } : { status: 'not-in-inventory' };
+    });
     let mountObservation = null;
     if (mountInfoParser && profile.mountinfo_status === 'filtered-target-relevant' && typeof profile.mountinfo === 'string' && profile.mountinfo.length) {
       try {
@@ -86,6 +99,7 @@
       rom: profile.rom || null,
       romFingerprint,
       mountObservation,
+      runtimeFontObservation,
       sourceStatus: dump.sources.map(x => ({
         path: x && typeof x.path === 'string' ? x.path : null,
         status: x && typeof x.status === 'string' ? x.status : 'invalid-entry',
