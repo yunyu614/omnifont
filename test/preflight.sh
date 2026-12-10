@@ -4,7 +4,7 @@ ROOT=$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)
 SRC="$ROOT/module/core/preflight.sh"
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/omnifont-preflight.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT INT TERM
-mkdir -p "$TMP"/{config,fonts,font,engine,mount/backend}
+mkdir -p "$TMP/config" "$TMP/fonts" "$TMP/font" "$TMP/engine" "$TMP/mount/backend"
 cp "$SRC" "$TMP/core-preflight.sh"
 cat > "$TMP/font/engine.sh" <<'EOF'
 #!/system/bin/sh
