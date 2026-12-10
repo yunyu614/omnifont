@@ -13,6 +13,8 @@ core/jstr.sh
 core/log.sh
 core/v4/manager-detect.sh
 core/v4/manager-capabilities.sh
+core/xiaomi/profile.sh
+core/xiaomi/plan.sh
 mount/core/apply.sh
 mount/backend/theme_copy.sh
 mount/backend/magic_mount.sh
