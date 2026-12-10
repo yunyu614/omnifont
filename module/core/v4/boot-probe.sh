@@ -63,7 +63,7 @@ ofv4_probe_font_snapshot() {
     _summary=$(timeout 2 cmd font dump 2>/dev/null | awk '
       BEGIN { keep = 0; bytes = 0; count = 0; limit = 4096 }
       /^[[:space:]]*Named Family / {
-        keep = ($0 ~ /\\(sans-serif\\)/)
+        keep = ($0 ~ /\(sans-serif\)/)
         if (keep) { line = $0; if (bytes + length(line) + 1 <= limit) { print line; bytes += length(line) + 1; count++ } else exit }
         next
       }
