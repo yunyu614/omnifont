@@ -9,6 +9,7 @@ Android 运行时字体配置不一定等同于磁盘上的 `fonts.xml`。Androi
 ## 当前实现
 
 - 通过只读 `cmd font dump` 获取 FontManagerService 当前配置；也支持测试时从指定文件读取 fixture。
+- WebUI 使用精简的 `runtime-font-config` 命令，只返回运行时 dump，不额外传输整套 XML/库存报告；完整诊断仍由 `profile-bundle` 提供。
 - 采集限制为最多 2 MiB，超过上限会明确标记为截断。
 - WebUI「字体覆盖范围」区域提供「读取运行时字体配置」入口。
 - 展示命名 family、fallback locale、字体路径、weight、slant、TTC face index 和 variation axes。
