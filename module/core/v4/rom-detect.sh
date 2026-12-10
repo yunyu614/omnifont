@@ -9,13 +9,11 @@ ofv4_detect_rom() {
     OFV4_ROM_EVIDENCE="" OFV4_ROM_CONFLICT=false
     mi_hyper=$(_ofv4_prop ro.mi.os.version.name)
     mi_miui=$(_ofv4_prop ro.miui.ui.version.name)
-    if [ -n "$mi_hyper" ] && [ -n "$mi_miui" ]; then
-        OFV4_ROM=ambiguous OFV4_ROM_VERSION=unknown OFV4_ROM_CONFIDENCE=conflict
-        OFV4_ROM_EVIDENCE="ro.mi.os.version.name;ro.miui.ui.version.name"
-        OFV4_ROM_CONFLICT=true
-    elif [ -n "$mi_hyper" ]; then
+    # HyperOS builds may keep the legacy MIUI version property for compatibility.
+    if [ -n "$mi_hyper" ]; then
         OFV4_ROM=hyperos OFV4_ROM_VERSION="$mi_hyper" OFV4_ROM_CONFIDENCE=low
         OFV4_ROM_EVIDENCE="ro.mi.os.version.name"
+        [ -n "$mi_miui" ] && OFV4_ROM_EVIDENCE="ro.mi.os.version.name;legacy-ro.miui.ui.version.name"
     elif [ -n "$mi_miui" ]; then
         OFV4_ROM=miui OFV4_ROM_VERSION="$mi_miui" OFV4_ROM_CONFIDENCE=low
         OFV4_ROM_EVIDENCE="ro.miui.ui.version.name"
