@@ -8,6 +8,8 @@ sh -n "$PROFILE"
 sh -n "$ROOT/module/core/xiaomi/plan.sh"
 sh -n "$ROOT/module/core/xiaomi/apply.sh"
 grep -q "TARGET_MAP_INCOMPLETE" "$ROOT/module/core/xiaomi/apply.sh"
+grep -q 'mi_fonts_customization.xml' "$ROOT/module/core/xiaomi/profile.sh"
+grep -q 'new-locale-family/prepend' "$ROOT/module/core/xiaomi/apply.sh"
 # The former write path must stay removed until all runtime families are mapped.
 ! grep -q 'OFX_MOUNT_FONTS_DIR=.*magic_mount.sh.*apply' "$ROOT/module/core/xiaomi/apply.sh"
 ! grep -q 'cp -p .*MiSansL3' "$ROOT/module/core/xiaomi/apply.sh"
@@ -76,13 +78,15 @@ rm -rf "$TMPROOT"
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT HUP INT TERM
 MODDIR="$ROOT/module"
-OFX_RUNTIME_DUMP_FILE="$FIXTURE" OFX_XML_MAP_FILES="$ROOT/test/fixtures/xiaomi/k100pm-fonts.xml"
+OFX_RUNTIME_DUMP_FILE="$FIXTURE" OFX_XML_MAP_FILES="$ROOT/test/fixtures/xiaomi/k100pm-fonts.xml $ROOT/test/fixtures/xiaomi/k100pm-mi-customization.xml"
 ofx_plan > "$tmp"
 node - "$tmp" <<'NODE'
 const fs = require('node:fs');
 const plan = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 if (plan.schema !== 'omnifont.xiaomi-plan.v1' || plan.ok !== true || plan.writable !== false || !Array.isArray(plan.candidates)) throw Error('schema / read-only gate: ' + JSON.stringify(plan));
 if (!Array.isArray(plan.xml_families) || !plan.xml_families.some(x => x.lang === 'zh-Hans' && x.role === 'primary' && x.file === 'MiSansVF.ttf')) throw Error('planner did not include parsed XML primary family');
+const oem = plan.xml_families.filter(x => x.lang === 'zh-Hans' && x.file === 'MiSansVF.ttf' && x.customization_type === 'new-locale-family');
+if (oem.length !== 3 || !oem.every(x => x.operation === 'prepend' && x.role === 'customization-prepend' && x.precedence === 'prepend-before-base')) throw Error('Xiaomi locale prepend provenance/ordering lost: ' + JSON.stringify(oem));
 const byGroup = Object.fromEntries(plan.candidates.map(x => [x.group, x]));
 for (const group of ['latin-default','cjk-generic','cjk-simplified','cjk-traditional','japanese','korean']) {
   if (!byGroup[group]) throw Error('missing candidate group: ' + group);
@@ -128,5 +132,19 @@ if (!fallback || fallback.file !== 'NotoSansCJK-Regular.ttc' || fallback.index !
 if (!traditional || traditional.index !== '3') throw Error('zh-Hant TTC face 3 lost');
 if (!japanese || !korean || korean.index !== '1') throw Error('Japanese/Korean fallback lost');
 console.log('Xiaomi XML family mapping tests: PASS');
+NODE
+rm -f "$xml_tmp"
+
+# Xiaomi fonts-modification XML must retain prepend semantics separately from
+# ordinary familyset order. This is source provenance, not a runtime merge claim.
+sh "$ROOT/module/core/xiaomi/xml-map.sh" scan "$ROOT/test/fixtures/xiaomi/k100pm-mi-customization.xml" > "$xml_tmp"
+node - "$xml_tmp" <<'NODE'
+const fs = require('node:fs');
+const rows = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const zhHans = rows.filter(x => x.lang === 'zh-Hans');
+if (zhHans.length !== 3 || !zhHans.every(x => x.customization_type === 'new-locale-family' && x.operation === 'prepend' && x.precedence === 'prepend-before-base' && x.role === 'customization-prepend')) throw Error('OEM zh-Hans prepend metadata missing: ' + JSON.stringify(zhHans));
+const zhHant = rows.find(x => x.lang === 'zh-Hant,zh-Bopo');
+if (!zhHant || zhHant.operation !== 'prepend' || zhHant.file !== 'MiSansTCVF.ttf') throw Error('OEM zh-Hant customization missing');
+console.log('Xiaomi OEM locale customization tests: PASS');
 NODE
 rm -f "$xml_tmp"
