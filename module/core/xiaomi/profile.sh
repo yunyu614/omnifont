@@ -193,8 +193,19 @@ ofx_plan() {
     }
   ' | head -100)
   _count=$(printf '%s\n' "$_entries" | awk 'NF{n++}END{print n+0}')
+  _xml_files=
+  for _xf in /system/etc/fonts.xml /system/etc/font_fallback.xml /system_ext/etc/hyper_fonts.xml; do
+    [ -r "$_xf" ] && _xml_files="$_xml_files $_xf"
+  done
+  _xml_map='[]'
+  if [ -n "$_xml_files" ] && [ -x "$MODDIR/core/xiaomi/xml-map.sh" ]; then
+    # Paths are fixed Android system paths; no user-controlled shell text.
+    _xml_map=$(sh "$MODDIR/core/xiaomi/xml-map.sh" scan $_xml_files 2>/dev/null) || _xml_map='[]'
+  fi
   printf '{"schema":"omnifont.xiaomi-plan.v1","ok":true,"writable":false,"code":"ADVISORY_ONLY",'
   printf '"rom":'; ofx_q "$OFX_ROM"; printf ',"runtime_status":'; ofx_q "$OFX_RUNTIME_STATUS"
+  printf ',"xml_mapping_status":'; [ "$_xml_map" = '[]' ] && ofx_q unavailable || ofx_q observed
+  printf ',"xml_families":%s' "$_xml_map"
   printf ',"candidate_count":%s,"blocked_reason":' "$_count"
   ofx_q "尚未证明候选字体的 cmap、字重、斜体、TTC face index、共享引用关系及当前管理器的启动挂载时序；当前版本只生成建议，不执行写入。"
   printf ',"candidates":['
