@@ -21,7 +21,7 @@ const r=x.font_files.find(f=>f.name==='Roboto-Regular.ttf');
 if(!r || !r.server_visible || r.payload_matches_server_view) throw Error('different server view/payload not distinguished');
 NODE
 cp "$TMP/proc/1234/root/system/fonts/Roboto-Regular.ttf" "$TMP/module/system/fonts/Roboto-Regular.ttf"
-MODDIR="$ROOT/module" OFX_PROC_ROOT="$TMP/proc" OFX_SYSTEM_SERVER_PID=1234 sh "$ROOT/module/core/xiaomi/mount-visibility.sh" > "$TMP/out.json"
+MODDIR="$TMP/module" OFX_PROC_ROOT="$TMP/proc" OFX_SYSTEM_SERVER_PID=1234 sh "$ROOT/module/core/xiaomi/mount-visibility.sh" > "$TMP/out.json"
 node - "$TMP/out.json" <<'NODE'
 const fs=require('node:fs');
 const x=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
