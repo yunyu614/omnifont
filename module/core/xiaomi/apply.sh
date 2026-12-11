@@ -198,7 +198,7 @@ ofx_apply() {
   ofx_q "$_latin"
   printf ',"cjk_font":'
   ofx_q "$_cjk"
-  printf ',"ttc_faces":4,"preserved_faces":[0,1],"replaced_faces":[2,3],"requires_reboot":true,"message":"已生成并校验小米系统字体覆盖文件；请重启后检查 FontManagerService、中文、日文和韩文字形。"}\n'
+  printf ',"ttc_faces":4,"preserved_original_ttc":true,"replaced_faces":[],"requires_reboot":true,"message":"已原样保留系统 TTC，仅更新所选中文字体入口；请重启检查中文显示。"}\\n'
 }
 ofx_restore() {
   [ -f "$STATE" ] || { ofx_apply_error "NO_XIAOMI_OVERLAY" "没有由 Xiaomi Runtime Overlay 创建的覆盖记录。"; return 1; }
