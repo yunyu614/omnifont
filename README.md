@@ -8,9 +8,11 @@ OmniFont Xiaomi Edition 面向小米与 Redmi 设备。项目不再以跨 ROM �
 
 **v4.1.0-rc.2 · Xiaomi Edition（候选测试版）**
 
-本分支在 v4.0.0-rc.2 的字体库、字体解析、WebUI、事务锁、备份恢复、运行时 FontManagerService 读取和开机诊断基础上，增加小米专用设备 Profile 与运行时 family/TTC 候选分析。K100PM 写入后端目前安全锁定，只开放只读诊断与历史事务恢复。
+当前分支保留字体库、TTF/OTF/TTC 解析、WebUI、事务锁、备份恢复、FontManagerService 运行时读取和开机诊断，并新增小米设备 Profile、XML family 只读扫描和结构化候选报告。
 
-**重要：此版本仍是候选测试版，不是稳定版。** 根据 K100PM 实机 XML，简体中文主字体族是带 `wght` 轴的 `MiSansVF.ttf`，`MiSansL3.otf` 只是通用 `zh` 回退，另有 NotoSansCJK TTC face 2 回退。旧候选只替换 `MiSansL3.otf`，不能实现完整简体中文替换。当前已关闭 K100PM 字体写入，应用入口会在创建挂载事务前拒绝执行；不要将旧候选 739 作为可用字体方案。只读 Profile / 候选分析和历史事务恢复仍保留。其他小米设备的主题字体路径不因此获得额外真机认证。
+**K100PM 字体写入目前保持关闭。** 最近一次完整实机计划报告（候选 813）包含 801 条 XML font 记录，来源为 /system/etc/fonts.xml、/system/etc/font_fallback.xml 和 /system_ext/etc/hyper_fonts.xml。报告中没有 MiSansVF.ttf。MiSansL3.otf 对应通用 zh family；zh-Hans 的 XML 与 FontManager 运行时候选均指向 NotoSansCJK-Regular.ttc face 2。繁体中文使用 face 3，韩文使用 face 1；日文 XML 声明 face 0，但运行时 dump 未提供明确 index。静态 XML 与运行时 dump 是两类独立证据，不能仅凭 XML 宣称某个 family 已生效。
+
+旧文档中“MiSansVF.ttf 是当前设备简体中文主字体”的说法没有得到这份完整报告支持，已不应作为写入映射依据。当前应用入口返回 TARGET_MAP_INCOMPLETE，不会创建挂载事务或写入系统字体。候选 739 已被实机反馈为显示异常，不应继续作为可用字体方案。
 
 ## 产品范围
 
@@ -26,12 +28,13 @@ OmniFont Xiaomi Edition 面向小米与 Redmi 设备。项目不再以跨 ROM �
 - 字体库：导入、管理、字体信息检查。
 - 字体解析：TTF / OTF / TTC 元数据、字重、字形和字符覆盖分析。
 - 小米设备 Profile：设备型号、系统版本、配置文件、字体目录、Root 管理器、挂载命名空间。
-- 运行时字体配置：只读采集 FontManagerService dump，优先于静态 XML 作为运行时证据。
-- 覆盖候选分析：结构化列出 Latin、zh、zh-Hans、zh-Hant、日文和韩文运行时 family、字重、路径与 TTC face index。
-- K100PM 字体应用：当前安全锁定，返回 `TARGET_MAP_INCOMPLETE`，不会创建挂载事务或写入字体；保留只读映射分析与历史事务恢复。
+- 运行时字体配置：只读采集 FontManagerService dump。
+- XML family 清单：只读列出语言标签、文件、字重、style、variable axis、TTC index、来源与行号。
+- 覆盖候选分析：并列展示运行时 family 与 XML 声明；不将静态 XML 自动视为活动映射。
+- K100PM 字体应用：当前安全锁定，返回 TARGET_MAP_INCOMPLETE；保留只读诊断与历史事务恢复。
 - 事务安全：操作锁、备份、回滚、开机守卫和诊断日志。
-- WebUI：字体库、槽位、工具、设置、小米 Profile 和覆盖候选诊断。
-- 开机探针：默认关闭；用户显式启用后才在启动阶段采集有限的 FontManagerService 摘要。历史覆盖指纹只用于诊断，不代表当前后端可写。
+- WebUI：字体库、工具、设置、小米 Profile 和覆盖候选诊断。
+- 开机探针：默认关闭；用户显式启用后才在启动阶段采集有限的 FontManagerService 摘要。
 
 ## Root 管理器兼容策略
 
@@ -45,30 +48,25 @@ OmniFont Xiaomi Edition 面向小米与 Redmi 设备。项目不再以跨 ROM �
 
 metamodule 存在、管理器接口可用或模块目录存在，都不能单独证明目标挂载已经进入系统服务使用的命名空间。
 
-## 小米字体链路与安全边界
+## 字体链路与安全边界
 
-MIUI / HyperOS 不同系统版本可能具有不同字体配置。磁盘上的 `fonts.xml` 不一定等于 FontManagerService 当前运行时配置。TTC 文件可能被多个 fallback family 共享，并使用不同 face index；不能把单个 TTF 直接替换整个 TTC。
+MIUI / HyperOS 不同系统版本可能具有不同字体配置。磁盘上的 XML 不一定等于 FontManagerService 当前运行时配置。TTC 文件可能被多个 fallback family 共享，并使用不同 face index；不能把单个 TTF 直接替换整个 TTC。
 
-本机诊断应分别检查：
+开放写入前必须分别验证：
 
 1. FontManagerService 运行时 family / fallback。
-2. 静态 XML 配置和运行时配置差异。
-3. 字体文件实际路径、文件指纹、字重、斜体和 TTC face index。
-4. Root 管理器与 metamodule 的实际挂载证据。
-5. 应用 Typeface 选择和真实字形渲染。
+2. 静态 XML 配置与运行时配置的差异。
+3. 字体文件实际路径、指纹、cmap、字重、斜体、variable axes 和 TTC face index。
+4. 同一字体文件被多个 family 引用时的共享引用关系。
+5. Root 管理器实际挂载提供者、启动时序，以及 system_server 命名空间中的可见结果。
+6. 应用 Typeface 选择、系统界面和多语言真实字形渲染。
+7. 失败回滚、重启持久性、模块禁用和卸载恢复。
 
 主题字体文件替换不等于 SystemUI 所有文本、中文 fallback、各字重和第三方应用全部切换。游戏自绘文字、应用内置字体等也不作无条件承诺。
 
 ## 小米诊断
 
-WebUI「设置 / 字体覆盖范围」可执行：
-
-- **生成小米设备 Profile**：只读采集系统、管理器、字体配置、字体目录和运行时字体配置。
-- **分析字体覆盖候选**：生成只读建议。
-- **应用字体**：K100PM / songyuan / HyperOS / Android 17 当前拒绝写入，等待完整映射与真机挂载验证；其他 MIUI / HyperOS 设备仍使用主题字体入口。
-- **恢复字体**：回滚系统字体覆盖和主题字体备份，恢复原始显示。
-
-命令行也可执行：
+命令行：
 
 ```sh
 sh module/core/xiaomi/profile.sh detect
@@ -76,7 +74,7 @@ sh module/core/xiaomi/profile.sh report
 sh module/core/xiaomi/profile.sh plan
 ```
 
-分享诊断报告前，请检查设备型号、构建指纹和路径等隐私信息。
+profile 与 plan 为只读操作。K100PM 的 apply 是 fail-closed 安全门禁；restore 仅用于识别并恢复历史候选留下的匹配事务。分享诊断报告前，请检查设备型号、构建指纹和路径等隐私信息。
 
 ## 构建与安装
 
@@ -86,10 +84,8 @@ sh module/core/xiaomi/profile.sh plan
 bash pack.sh
 ```
 
-输出 ZIP 位于 `dist/`。下载 Actions Artifact 后，先解压外层 Artifact，再将内部的 `OmniFont-*.zip` 安装到 Root 管理器。首次测试前保留原字体备份，并确保可以从管理器禁用模块或进入救援模式。
+输出 ZIP 位于 dist/。下载 Actions Artifact 后，先解压外层 Artifact，再将内部的 OmniFont-*.zip 安装到 Root 管理器。首次测试前保留原字体备份，并确保可以从管理器禁用模块或进入救援模式。
 
 ## 发布门槛
 
-稳定版必须完成小米设备上的安装、字体应用、重启持久性、SystemUI 稳定性、中文及多语言 fallback、TTC face 保留、字重表现、恢复和卸载测试。每种 Root 管理器均需独立验证。CI 通过不等于真机字体生效。
-
-详细架构和当前限制见 [XIAOMI-EDITION.md](docs/XIAOMI-EDITION.md)。
+稳定版必须完成目标小米设备上的安装、字体应用、重启持久性、SystemUI 稳定性、中文及多语言 fallback、TTC face 保留、字重表现、恢复和卸载测试。每种 Root 管理器均需独立验证。CI 通过只代表自动化检查和打包通过，不等于真机字体生效。
