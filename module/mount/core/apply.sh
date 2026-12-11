@@ -106,8 +106,8 @@ if [ "$?" -ne 0 ]; then
 fi
 
 backend=$(_detect_backend)
-# K100PM's current runtime map is incomplete (MiSansVF primary variable
-# family plus separate generic zh and TTC fallback). Reject before creating
+# K100PM's current runtime/XML map and font compatibility are not fully
+# validated. Reject before creating
 # current.txn or touching any mount backend.
 if [ "$backend" = "xiaomi_runtime_overlay" ]; then
     out=$(sh "$MODDIR/core/xiaomi/apply.sh" apply 2>/dev/null)
