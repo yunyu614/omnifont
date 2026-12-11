@@ -262,7 +262,7 @@ slots-build)
                         ttc) source="中文 TTC（face 2/3）" ;;
                     esac
                     printf 'system\\t%s\\tactive\\t%s\\n' "$slot" "$source" >> "$GEN_FILE"
-                elif [ "$TXN_OK" = "1" ] || [ -e "$module_file" ] || [ -L "$module_file" ]; then
+                elif [ -f "$XIAOMI_STATE" ]; then
                     printf 'system\\t%s\\tbroken\\txiaomi-runtime-overlay\\n' "$slot" >> "$GEN_FILE"
                 fi
             done
