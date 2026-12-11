@@ -1133,7 +1133,7 @@
     S.slotError = '';
     if (S.tab === 'slots') render();
     try {
-      let r = await omni('slots-detail');
+      let r = await omni('slots-detail', force ? 'force' : '');
       for (let i = 0; r && r.loading && i < 240; i++) {
         await new Promise((resolve) => setTimeout(resolve, 700));
         r = await omni('slots-detail');
