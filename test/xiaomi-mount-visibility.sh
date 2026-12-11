@@ -12,6 +12,12 @@ printf 'system-server-view\n' > "$TMP/proc/1234/root/system/fonts/Roboto-Regular
 printf 'other-view\n' > "$TMP/proc/1234/root/system/fonts/MiSansL3.otf"
 printf 'payload\n' > "$TMP/module/system/fonts/Roboto-Regular.ttf"
 MODDIR="$TMP/module" OFX_PROC_ROOT="$TMP/proc" OFX_SYSTEM_SERVER_PID=1234 sh "$ROOT/module/core/xiaomi/mount-visibility.sh" > "$TMP/out.json"
+OFX_PROC_ROOT="$TMP/proc" OFX_SYSTEM_SERVER_PID=1234 sh "$ROOT/module/bin/omni.sh" xiaomi-mount-visibility > "$TMP/bridge.json"
+node - "$TMP/bridge.json" <<'NODE'
+const fs=require('node:fs');
+const x=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+if(x.schema!=='omnifont.system-server-mount-evidence.v1' || x.status!=='observed') throw Error('omni bridge did not expose mount evidence');
+NODE
 node - "$TMP/out.json" <<'NODE'
 const fs=require('node:fs');
 const x=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
