@@ -169,7 +169,10 @@ slots-detail)
     SLOT_CACHE="$MODDIR/config/slots-detail.json"
     SLOT_CACHE_KEY="$MODDIR/config/slots-detail.key"
     SLOT_LOCK="$MODDIR/config/.slots-detail.lock"
-    SLOT_KEY=$({ getprop ro.build.fingerprint 2>/dev/null; sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1; cat "$MODDIR/config/current" "$MODDIR/config/cjk" "$MODDIR/config/latin" "$MODDIR/config/level" 2>/dev/null; } | md5sum | awk '{print $1}')
+    BOOT_ID=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
+    [ -n "$BOOT_ID" ] || BOOT_ID=$(getprop ro.boot.bootreason 2>/dev/null)
+    TXN_KEY=$(cat "$MODDIR/config/mount-txn" "$MODDIR/backup/theme-orig/applied.sha256" 2>/dev/null | md5sum | awk '{print $1}')
+    SLOT_KEY=$({ printf '%s\n' "$BOOT_ID" "$TXN_KEY"; getprop ro.build.fingerprint 2>/dev/null; sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1; for k in current cjk latin level; do printf '%s=' "$k"; cat "$MODDIR/config/$k" 2>/dev/null; done; } | md5sum | awk '{print $1}')
     if [ -s "$SLOT_CACHE" ] && [ -f "$SLOT_CACHE_KEY" ] && [ "$(cat "$SLOT_CACHE_KEY" 2>/dev/null)" = "$SLOT_KEY" ]; then
         cat "$SLOT_CACHE"
         exit 0
@@ -195,16 +198,27 @@ slots-build)
     SLOT_CACHE_KEY="$MODDIR/config/slots-detail.key"
     SLOT_TMP="$MODDIR/config/.slots-detail.$$"
     [ -n "$WORK_KEY" ] && [ -d "$SLOT_LOCK" ] || exit 1
-    trap 'rm -f "$SLOT_TMP" 2>/dev/null; rm -rf "$SLOT_LOCK" 2>/dev/null' EXIT HUP INT TERM
-    {
-        CLASS_T=$(sh "$MODDIR/engine/classifier.sh" tsv 2>/dev/null)
-        PLAN_J=$(sh "$MODDIR/engine/planner.sh" 2>/dev/null)
+    trap 'rm -f "$SLOT_TMP" "$MODDIR/config/.slot-class.$$" "$MODDIR/config/.slot-plan.$$" "$MODDIR/config/.slot-gen.$$" 2>/dev/null; rm -rf "$SLOT_LOCK" 2>/dev/null' EXIT HUP INT TERM
+
+    CLASS_FILE="$MODDIR/config/.slot-class.$$"
+    PLAN_FILE="$MODDIR/config/.slot-plan.$$"
+    GEN_FILE="$MODDIR/config/.slot-gen.$$"
+    sh "$MODDIR/engine/classifier.sh" tsv > "$CLASS_FILE" 2>/dev/null
+    CLASS_RC=$?
+    sh "$MODDIR/engine/planner.sh" tsv > "$PLAN_FILE" 2>/dev/null
+    PLAN_RC=$?
+    : > "$GEN_FILE"
+
+    # HyperOS/MIUI 使用主题字体单入口：以真实后端 verify 作为生效证据，
+    # 不再把主题目标误判为普通 system/fonts 软链。
+    ROM_NOW=$(sh "$MODDIR/engine/detector.sh" rom 2>/dev/null)
+    if [ "$ROM_NOW" = "HyperOS" ] || [ "$ROM_NOW" = "MIUI" ]; then
+        if grep -q '^Roboto-Regular.ttf' "$PLAN_FILE" 2>/dev/null; then
+            TV=$(sh "$MODDIR/mount/backend/theme_copy.sh" verify 2>/dev/null)
+            case "$TV" in *'"ok":true'*) printf 'system\tRoboto-Regular.ttf\ttheme-copy\n' >> "$GEN_FILE" ;; esac
+        fi
+    else
         PARTS="system system_ext product vendor odm my_product my_stock mi_ext"
-    
-        # 收集所有分区真实映射。必须写真实 TSV；shell 双引号中的 \t/\n
-        # 不会自动变成制表符/换行符，旧实现因此无法正确解析 GEN_MAP。
-        GEN_MAP_FILE="$MODDIR/config/.gen-map.$$"
-        : > "$GEN_MAP_FILE"
         for part in $PARTS; do
             GEN="$MODDIR/$part/fonts"
             SYSDIR="/$part/fonts"
@@ -217,32 +231,29 @@ slots-build)
                 [ -L "$src" ] && src=$(readlink -f "$src" 2>/dev/null)
                 [ -n "$src" ] && [ -f "$src" ] || continue
                 if cmp -s "$src" "$sys" 2>/dev/null; then
-                    printf '%s\t%s\t%s\n' "$part" "$base" "$src" >> "$GEN_MAP_FILE"
+                    printf '%s\t%s\t%s\n' "$part" "$base" "$src" >> "$GEN_FILE"
                 fi
             done
         done
-    
-        # 一次 awk 完成全部槽位输出，按“分区/槽位名”做唯一键，避免跨分区同名冲突。
-        printf '%s\n' "$CLASS_T" | awk -F'\t' -v planjson="$PLAN_J" -v genfile="$GEN_MAP_FILE" '
+    fi
+
+    if [ "$CLASS_RC" -ne 0 ] || [ "$PLAN_RC" -ne 0 ]; then
+        printf '{"ok":false,"error":"槽位分类或替换计划生成失败，状态无法确认","slots":[]}' > "$SLOT_TMP"
+    else
+        awk -F '\t' -v planfile="$PLAN_FILE" -v genfile="$GEN_FILE" '
         BEGIN {
-            n = split(planjson, parts, "},{")
-            for (i = 1; i <= n; i++) {
-                p = parts[i]
-                if (match(p, /"slot":"[^"]*"/)) {
-                    s = substr(p, RSTART + 8, RLENGTH - 9)
-                    if (match(p, /"src":"[^"]*"/)) {
-                        v = substr(p, RSTART + 7, RLENGTH - 8)
-                        part = "system"
-                        if (match(p, /"partition":"[^"]*"/))
-                            part = substr(p, RSTART + 13, RLENGTH - 14)
-                        plan[part "/" s] = v
-                    }
+            while ((getline line < planfile) > 0) {
+                n = split(line, p, "\t")
+                if (n >= 3 && p[1] != "" && p[2] != "") {
+                    part = p[3]
+                    if (part == "theme") part = "system"
+                    plan[part "/" p[1]] = p[2]
                 }
             }
+            close(planfile)
             while ((getline line < genfile) > 0) {
-                split(line, kv, "\t")
-                if (kv[1] != "" && kv[2] != "")
-                    gen[kv[1] "/" kv[2]] = kv[3]
+                split(line, g, "\t")
+                if (g[1] != "" && g[2] != "") gen[g[1] "/" g[2]] = g[3]
             }
             close(genfile)
             first = 1
@@ -251,8 +262,9 @@ slots-build)
         {
             name = $1
             if (name == "") next
+            part = $2
             size = $3; role = $4; risk = $5
-            key = $2 "/" name
+            key = part "/" name
             rep = (key in plan) ? plan[key] : ""
             st = "untouched"; cur = ""
             if (key in gen && gen[key] != "") {
@@ -261,27 +273,28 @@ slots-build)
                 cur = seg[n2]
             } else if (rep != "") {
                 st = "pending"
-            } else if (key in gen) {
-                st = "broken"
             }
             if (size == "") size = 0
-            gsub(/"/, "\\\"", name)
-            gsub(/"/, "\\\"", rep)
-            gsub(/"/, "\\\"", cur)
+            gsub(/\\/, "\\\\", name); gsub(/"/, "\\\"", name)
+            gsub(/\\/, "\\\\", part); gsub(/"/, "\\\"", part)
+            gsub(/\\/, "\\\\", rep); gsub(/"/, "\\\"", rep)
+            gsub(/\\/, "\\\\", cur); gsub(/"/, "\\\"", cur)
             if (!first) printf ","
             first = 0
-            printf "{\"name\":\"%s\",\"partition\":\"%s\",\"role\":\"%s\",\"risk\":\"%s\",\"size\":%s,\"replace\":\"%s\",\"state\":\"%s\",\"current\":\"%s\"}", name, $2, role, risk, size, rep, st, cur
+            printf "{\"name\":\"%s\",\"partition\":\"%s\",\"role\":\"%s\",\"risk\":\"%s\",\"size\":%s,\"replace\":\"%s\",\"state\":\"%s\",\"current\":\"%s\"}", name, part, role, risk, size, rep, st, cur
         }
         END { printf "]}\n" }
-        '
-        rm -f "$GEN_MAP_FILE" 2>/dev/null
-    
-    } > "$SLOT_TMP" 2>/dev/null
-    SLOT_RC=$?
-    SLOT_NOW=$({ getprop ro.build.fingerprint 2>/dev/null; sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1; cat "$MODDIR/config/current" "$MODDIR/config/cjk" "$MODDIR/config/latin" "$MODDIR/config/level" 2>/dev/null; } | md5sum | awk '{print $1}')
-    if [ "$SLOT_RC" -eq 0 ] && [ "$WORK_KEY" = "$SLOT_NOW" ] && grep -q '"ok":true' "$SLOT_TMP" 2>/dev/null; then
+        ' "$CLASS_FILE" > "$SLOT_TMP"
+    fi
+
+    BOOT_ID_NOW=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
+    [ -n "$BOOT_ID_NOW" ] || BOOT_ID_NOW=$(getprop ro.boot.bootreason 2>/dev/null)
+    TXN_NOW=$(cat "$MODDIR/config/mount-txn" "$MODDIR/backup/theme-orig/applied.sha256" 2>/dev/null | md5sum | awk '{print $1}')
+    SLOT_NOW=$({ printf '%s\n' "$BOOT_ID_NOW" "$TXN_NOW"; getprop ro.build.fingerprint 2>/dev/null; sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1; for k in current cjk latin level; do printf '%s=' "$k"; cat "$MODDIR/config/$k" 2>/dev/null; done; } | md5sum | awk '{print $1}')
+    if [ -s "$SLOT_TMP" ] && [ "$WORK_KEY" = "$SLOT_NOW" ] && grep -q '"ok":true' "$SLOT_TMP" 2>/dev/null; then
         mv -f "$SLOT_TMP" "$SLOT_CACHE" && printf '%s' "$WORK_KEY" > "$SLOT_CACHE_KEY"
     fi
+    rm -f "$CLASS_FILE" "$PLAN_FILE" "$GEN_FILE" 2>/dev/null
     rm -rf "$SLOT_LOCK" 2>/dev/null
     trap - EXIT HUP INT TERM
     exit 0
