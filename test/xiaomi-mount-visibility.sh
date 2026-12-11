@@ -26,13 +26,18 @@ if(x.same_mount_namespace!==false) throw Error('namespace mismatch was not detec
 if(x.server_font_root_access!=='readable') throw Error('server font root access state missing');
 const r=x.font_files.find(f=>f.name==='Roboto-Regular.ttf');
 if(!r || !r.server_visible || r.payload_matches_server_view) throw Error('different server view/payload not distinguished');
+const vf=x.font_files.find(f=>f.name==='MiSansVF.ttf');
+if(!vf || !vf.server_visible || vf.payload_matches_server_view) throw Error('MiSansVF path not checked');
 NODE
 cp "$TMP/proc/1234/root/system/fonts/Roboto-Regular.ttf" "$TMP/module/system/fonts/Roboto-Regular.ttf"
+cp "$TMP/proc/1234/root/system/fonts/MiSansVF.ttf" "$TMP/module/system/fonts/MiSansVF.ttf"
 MODDIR="$TMP/module" OFX_PROC_ROOT="$TMP/proc" OFX_SYSTEM_SERVER_PID=1234 sh "$ROOT/module/core/xiaomi/mount-visibility.sh" > "$TMP/out.json"
 node - "$TMP/out.json" <<'NODE'
 const fs=require('node:fs');
 const x=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 const r=x.font_files.find(f=>f.name==='Roboto-Regular.ttf');
 if(!r || !r.payload_matches_server_view) throw Error('matching payload evidence was not detected');
+const vf=x.font_files.find(f=>f.name==='MiSansVF.ttf');
+if(!vf || !vf.payload_matches_server_view) throw Error('matching MiSansVF payload evidence was not detected');
 console.log('system_server mount visibility probe tests: PASS');
 NODE
