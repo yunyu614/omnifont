@@ -301,7 +301,7 @@
     'emoji': 'Emoji', 'mono': '等宽', 'serif': '衬线', 'symbol': '符号',
     'icon': '图标', 'clock': '时钟', 'fallback': '备用', 'unknown': '未分类',
   };
-  const STATE_CN = { active: '已验证生效', pending: '待重启', broken: '链接异常', untouched: '未纳入替换', unknown: '状态未知' };
+  const STATE_CN = { active: '已验证挂载', pending: '待重启', broken: '链接异常', untouched: '未纳入替换', unknown: '状态未知' };
 
   function pageSlots() {
     const list = S.slots || [];
@@ -1145,8 +1145,12 @@
   }
 
   async function runBackgroundTask(command, argument, extra) {
-    const started = await omni('task-start', command, argument || '', extra || '');
-    if (!started || !started.ok || !started.task) throw new Error((started && started.error) || '后台任务启动失败');
+    if (S.activeTask) throw new Error('已有字体分析任务正在运行');
+    S.activeTask = 'starting';
+    let started;
+    try { started = await omni('task-start', command, argument || '', extra || ''); }
+    catch (e) { S.activeTask = ''; throw e; }
+    if (!started || !started.ok || !started.task) { S.activeTask = ''; throw new Error((started && started.error) || '后台任务启动失败'); }
     const id = started.task;
     S.activeTask = id;
     for (let i = 0; i < 180; i++) {
