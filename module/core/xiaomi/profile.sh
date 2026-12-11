@@ -95,6 +95,7 @@ ofx_config_inventory() {
     /system/etc/fonts.xml /system/etc/font_fallback.xml /system/etc/fonts_customization.xml \
     /system_ext/etc/fonts.xml /system_ext/etc/font_fallback.xml /system_ext/etc/fonts_customization.xml \
     /product/etc/fonts.xml /product/etc/font_fallback.xml /product/etc/fonts_customization.xml \
+    /product/etc/mi_fonts_customization.xml \
     /system_ext/etc/hyper_fonts.xml /product/etc/hyper_fonts.xml \
     /system/etc/hyper_fonts.xml /vendor/etc/fonts.xml; do
     [ -f "$_f" ] || continue
@@ -200,7 +201,7 @@ ofx_plan() {
     for _xf in \
       /system/etc/fonts.xml /system/etc/font_fallback.xml /system/etc/fonts_customization.xml /system/etc/hyper_fonts.xml \
       /system_ext/etc/fonts.xml /system_ext/etc/font_fallback.xml /system_ext/etc/fonts_customization.xml /system_ext/etc/hyper_fonts.xml \
-      /product/etc/fonts.xml /product/etc/font_fallback.xml /product/etc/fonts_customization.xml /product/etc/hyper_fonts.xml \
+      /product/etc/fonts.xml /product/etc/font_fallback.xml /product/etc/fonts_customization.xml /product/etc/mi_fonts_customization.xml /product/etc/hyper_fonts.xml \
       /vendor/etc/fonts.xml /vendor/etc/font_fallback.xml /vendor/etc/fonts_customization.xml /vendor/etc/hyper_fonts.xml \
       /odm/etc/fonts.xml /odm/etc/font_fallback.xml /odm/etc/fonts_customization.xml /odm/etc/hyper_fonts.xml \
       /mi_ext/etc/fonts.xml /mi_ext/etc/font_fallback.xml /mi_ext/etc/fonts_customization.xml /mi_ext/etc/hyper_fonts.xml; do
