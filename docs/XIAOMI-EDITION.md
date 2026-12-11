@@ -22,19 +22,21 @@ The profile records:
 - available font directories;
 - bounded `cmd font dump` output, status, byte count and checksum.
 
-The advisory planner intentionally returns `writable:false`. The separate
-experimental apply command accepts only the K100PM / songyuan / HyperOS / SDK 37
-profile and the exact runtime paths observed in the supplied profile. It checks
-Latin/CJK cmap thresholds, validates the original four-face NotoSansCJK
-collection, extracts and preserves Japanese/Korean faces 0/1, replaces only
-Chinese TTC face index 2/3 with the same selected CJK source, while preserving
-Japanese/Korean TTC face index 0/1, then writes three files
-through the existing systemless transaction backend. This does not preserve the
-original SC/TC-specific glyph-outline differences; cmap thresholds are coarse
-filters, not proof of complete character coverage. KSU-family managers must
-also expose the target mountpoint and metadata-confirmed provider state. The
-command is opt-in, requires reboot, and includes a restore action. It remains
-unverified on the actual phone until the user tests it. The apply transaction persists checksums for its three overlay files; the opt-in boot probe compares those checksums with the active /system/fonts files at post-mount, service-commit and boot-completed stages, recording match/mismatch/missing evidence.
+The advisory planner intentionally returns `writable:false`. The normal Apply
+button routes the validated K100PM / songyuan / HyperOS / SDK 37 profile through
+the guarded systemless backend. The selected font is copied byte-for-byte to
+the generic Chinese fallback `/system/fonts/MiSansL3.otf`. Unless the user has
+explicitly selected a Latin font, the original `Roboto-Regular.ttf` is retained.
+The original four-face `NotoSansCJK-Regular.ttc` is copied unchanged and remains
+the final locale-specific fallback; OmniFont does not extract, repack or rewrite
+its face indexes in this compatibility build. The staged SFNT files are checked
+for format, cmap range coverage and byte identity before the mount transaction.
+No font name-table rewriting is performed. This deliberately favors valid,
+readable rendering over forcing every CJK glyph into one selected font; glyphs
+missing from the selected font continue to come from the OEM fallback.
+The command requires reboot and includes a restore action. Real rendering still
+requires device validation. The opt-in boot probe compares the overlay payload
+checksums with the active `/system/fonts` files.
 ## Why this is strict
 
 A static `fonts.xml` file may differ from the FontManagerService runtime dump.
@@ -73,7 +75,7 @@ only after reviewing device identifiers and build fingerprint for privacy.
 
 ## K100PM experimental runtime map
 
-The supplied K100PM profile reports `sans-serif` → `/system/fonts/Roboto-Regular.ttf`, generic `zh` → `/system/fonts/MiSansL3.otf`, `zh-Hans` → `/system/fonts/NotoSansCJK-Regular.ttc` face 2, `zh-Hant,zh-Bopo` → the same TTC face 3, Japanese → face 0, and Korean → face 1. The experimental builder keeps face 0/1 from the original collection and inserts the selected CJK source into face 2/3. It does not replace NotoSerifCJK, emoji, symbols, or other language fallback families. This is a targeted first test, not universal system-font coverage.
+The supplied K100PM profile reports `sans-serif` → `/system/fonts/Roboto-Regular.ttf`, generic `zh` → `/system/fonts/MiSansL3.otf`, `zh-Hans` → `/system/fonts/NotoSansCJK-Regular.ttc` face 2, `zh-Hant,zh-Bopo` → the same TTC face 3, Japanese → face 0, and Korean → face 1. This compatibility build changes only the generic `zh` fallback (and an explicitly selected Latin font); it keeps the OEM TTC unchanged, so the Simplified/Traditional/Japanese/Korean faces retain their original data and indexes. Fonts that lack a glyph fall back to the OEM collection. NotoSerifCJK, emoji, symbols, and other language families are not replaced. This prioritizes stable readable text over forcing incomplete CJK coverage.
 
 ## Release gate
 
