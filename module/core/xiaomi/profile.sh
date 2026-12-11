@@ -198,7 +198,7 @@ ofx_plan() {
     [ -r "$_xf" ] && _xml_files="$_xml_files $_xf"
   done
   _xml_map='[]'
-  if [ -n "$_xml_files" ] && [ -x "$MODDIR/core/xiaomi/xml-map.sh" ]; then
+  if [ -n "$_xml_files" ] && [ -r "$MODDIR/core/xiaomi/xml-map.sh" ]; then
     # Paths are fixed Android system paths; no user-controlled shell text.
     _xml_map=$(sh "$MODDIR/core/xiaomi/xml-map.sh" scan $_xml_files 2>/dev/null) || _xml_map='[]'
   fi
