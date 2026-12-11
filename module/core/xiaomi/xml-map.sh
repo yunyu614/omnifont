@@ -14,14 +14,7 @@ awk '
   }
   function emit(    role) {
     if (font_file == "") return
-    if (lang == "zh-Hans") {
-      zh_hans_count++
-      role=(zh_hans_count==1 ? "primary" : "fallback")
-    } else if (lang == "zh") role="generic-fallback"
-    else if (lang ~ /zh-Hant/) role="traditional"
-    else if (lang == "ja") role="japanese"
-    else if (lang == "ko") role="korean"
-    else role="other"
+    role=family_role
     if (emitted++) printf ","
     printf "{\"source\":\"%s\",\"line\":%d,\"lang\":\"%s\",\"role\":\"%s\",\"file\":\"%s\",\"weight\":\"%s\",\"style\":\"%s\",\"index\":\"%s\",\"axes\":\"%s\"}", FILENAME, font_line, lang, role, font_file, weight, style, face_index, axes
   }
@@ -32,6 +25,12 @@ awk '
       family_open=1; family_tag=line
       if (family_tag !~ />/) { while (getline more>0 && more !~ />/) family_tag=family_tag " " more; family_tag=family_tag " " more }
       lang=attr(family_tag,"lang"); if (lang=="") lang="und"
+      if (lang == "zh-Hans") { zh_hans_count++; family_role=(zh_hans_count==1 ? "primary" : "fallback") }
+      else if (lang == "zh") family_role="generic-fallback"
+      else if (lang ~ /zh-Hant/) family_role="traditional"
+      else if (lang == "ja") family_role="japanese"
+      else if (lang == "ko") family_role="korean"
+      else family_role="other"
     }
     if (family_open && index(line,"<font")) {
       font_tag=line; font_line=FNR
