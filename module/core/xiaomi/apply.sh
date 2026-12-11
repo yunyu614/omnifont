@@ -1,6 +1,6 @@
 #!/system/bin/sh
-# Experimental Xiaomi runtime overlay for the validated Redmi K100PM profile.
-# This is deliberately opt-in and fails closed on any unrecognized mapping.
+# Xiaomi runtime overlay guard for the observed Redmi K100PM profile.
+# Writes remain disabled until the complete FontManager map is implemented and device-validated.
 MODDIR=${MODDIR:-$(cd -- "$(dirname -- "$0")/../.." 2>/dev/null && pwd)}
 export MODDIR
 OFX_TEST_SOURCE_ONLY=1 . "$MODDIR/core/xiaomi/profile.sh"
@@ -47,7 +47,7 @@ ofx_restore() {
       }
     done
     rm -f "$STATE"
-    printf '{"ok":true,"restored":true,"already_absent":true,"requires_reboot":true,"message":"覆盖事务已不存在，未发现残留目标文件。重启后确认原字体。"}\\n'
+    printf '{"ok":true,"restored":true,"already_absent":true,"requires_reboot":true,"message":"覆盖事务已不存在，未发现残留目标文件。重启后确认原字体。"}\n'
     return 0
   fi
   ofx_txn_is_ours || { ofx_apply_error "FOREIGN_MOUNT_TRANSACTION" "当前挂载事务与小米实验覆盖记录不一致，拒绝自动恢复。"; return 1; }
