@@ -12,13 +12,14 @@ write_state() {
 
 case "$1" in
     start)
-        CMD="$2"; ARG="$3"
+        CMD="$2"; ARG="$3"; ARG2="$4"
         case "$CMD" in inspect|size) ;; *) echo '{"ok":false,"error":"不支持的后台任务"}'; exit 1 ;; esac
         ID="$(date +%s)-$$"
         DIR="$TASKROOT/$ID"
         (umask 077; mkdir "$DIR") 2>/dev/null || { echo '{"ok":false,"error":"任务创建失败，请重试"}'; exit 1; }
         printf '%s' "$CMD" > "$DIR/command"
         printf '%s' "$ARG" > "$DIR/argument"
+        printf '%s' "$ARG2" > "$DIR/argument2"
         write_state "$ID" queued
         nohup sh "$MODDIR/bin/task.sh" worker "$ID" >/dev/null 2>&1 </dev/null &
         echo "$!" > "$DIR/pid"
@@ -33,7 +34,8 @@ case "$1" in
         write_state "$ID" running
         CMD=$(cat "$DIR/command" 2>/dev/null)
         ARG=$(cat "$DIR/argument" 2>/dev/null)
-        sh "$MODDIR/bin/omni.sh" "$CMD" "$ARG" > "$DIR/result.tmp" 2>&1 &
+        ARG2=$(cat "$DIR/argument2" 2>/dev/null)
+        sh "$MODDIR/bin/omni.sh" "$CMD" "$ARG" "$ARG2" > "$DIR/result.tmp" 2>&1 &
         CHILD=$!
         echo "$CHILD" > "$DIR/child"
         wait "$CHILD"
