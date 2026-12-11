@@ -5,6 +5,14 @@ SRC="$ROOT/module/mount/core/apply.sh"
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/omnifont-backend-select.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT INT TERM
 mkdir -p "$TMP/mount/core" "$TMP/engine" "$TMP/core/v4" "$TMP/config" "$TMP/fonts" "$TMP/mount/backend"
+mkdir -p "$TMP/core/xiaomi"
+cat > "$TMP/core/xiaomi/profile.sh" <<'EOF'
+ofx_detect() {
+    OFX_ROM="${MOCK_PROFILE_ROM:-unsupported}"
+    OFX_DEVICE="${MOCK_DEVICE:-}"
+    OFX_SDK="${MOCK_SDK:-0}"
+}
+EOF
 cp "$SRC" "$TMP/mount/core/apply.sh"
 cat > "$TMP/engine/planner.sh" <<'EOF'
 #!/system/bin/sh
@@ -40,6 +48,8 @@ check_backend() {
     esac
 }
 check_backend theme_copy env MOCK_ROM=HyperOS MOCK_MANAGER=KernelSU
+check_backend xiaomi_runtime_overlay env MOCK_ROM=HyperOS MOCK_PROFILE_ROM=hyperos MOCK_DEVICE=songyuan MOCK_SDK=37 MOCK_MANAGER=KernelSU
+check_backend theme_copy env MOCK_ROM=HyperOS MOCK_PROFILE_ROM=hyperos MOCK_DEVICE=other MOCK_SDK=37 MOCK_MANAGER=KernelSU
 check_backend unsupported env MOCK_ROM=AOSP MOCK_MANAGER=Magisk
 check_backend unsupported env MOCK_ROM=AOSP MOCK_MANAGER=KernelSU MOCK_PROVIDER_VALIDATION=metadata-confirmed
 check_backend unsupported env MOCK_ROM=AOSP MOCK_MANAGER=KernelSU MOCK_PROVIDER_VALIDATION=missing-module-prop
