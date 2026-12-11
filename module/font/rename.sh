@@ -10,7 +10,8 @@
 #   （name 表 nameID=6）不是 MiSansVF，minikin 不会把它当成该家族的成员，
 #   系统继续用回退字体 —— 表现为「挂载成功但字体没变」。
 #
-#   因此需要把用户字体的 nameID 1/4/6 改写成目标名。
+#   因此只改写 nameID=6（PostScript name）；保留 family/full name，避免
+#   把字体家族元数据也改成 MiSansVF，造成应用按家族/样式选择时发生冲突。
 #
 # 实现：直接覆盖 name 表里的字符串。目标名比原名短时补零，
 # 比原名长时拒绝（不重建 name 表，避免破坏字符串池偏移）。
@@ -82,11 +83,9 @@ while [ "$i" -lt "$CNT" ]; do
     slen=$(u16 "$F" $((rec + 8)))
     soff=$(u16 "$F" $((rec + 10)))
 
-    # 只改 1(family) 4(full) 6(postscript)
-    case "$nid" in
-        1|4|6) ;;
-        *) i=$((i + 1)); continue ;;
-    esac
+    # 只改 6(PostScript)。nameID 1/4 保留原值；它们可能与其他 name
+    # 记录共享字符串池偏移，批量覆盖会污染家族/全名元数据。
+    [ "$nid" = "6" ] || { i=$((i + 1)); continue; }
 
     strpos=$((NOFF + SOFF + soff))
 
