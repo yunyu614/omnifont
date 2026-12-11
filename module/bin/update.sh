@@ -42,8 +42,17 @@ ver_gt() {
     # 支持 v3.0.0 与 v3.0.0-r6 这类发布标签；同一基础版本比较 -rN。
     av=${1#v}; bv=${2#v}
     ar=0; br=0
-    case "$av" in *-r*) ar=${av##*-r}; av=${av%-r*} ;; esac
-    case "$bv" in *-r*) br=${bv##*-r}; bv=${bv%-r*} ;; esac
+    # rc/beta/alpha/preview 标签按 SemVer 预发布版本处理；比较基础版本号，
+    # 防止较新的候选版被较低版本正式 Release 覆盖。
+    apre=0; bpre=0
+    case "$av" in
+        *-rc.*|*-beta.*|*-alpha.*|*-preview.*) apre=1; av=${av%%-*} ;;
+        *-r*) ar=${av##*-r}; av=${av%-r*} ;;
+    esac
+    case "$bv" in
+        *-rc.*|*-beta.*|*-alpha.*|*-preview.*) bpre=1; bv=${bv%%-*} ;;
+        *-r*) br=${bv##*-r}; bv=${bv%-r*} ;;
+    esac
     oldifs=$IFS
     IFS=.
     set -- $av; a1=${1:-0}; a2=${2:-0}; a3=${3:-0}
@@ -57,6 +66,8 @@ ver_gt() {
     [ "$a3" -gt "$b3" ] 2>/dev/null && return 0
     [ "$a3" -lt "$b3" ] 2>/dev/null && return 1
     [ "$ar" -gt "$br" ] 2>/dev/null && return 0
+    [ "$apre" -eq 1 ] && [ "$bpre" -eq 0 ] && return 1
+    [ "$apre" -eq 0 ] && [ "$bpre" -eq 1 ] && return 0
     return 1
 }
 
@@ -177,6 +188,10 @@ check)
 install)
     JSON=$(fetch_api) || die "fetch" "无法连接更新服务器"
     LATEST=$(echo "$JSON" | grep -o '"tag_name"[^,]*' | head -1 | sed 's/.*"\(v[^"]*\)".*/\1/')
+    [ -n "$LATEST" ] || die "release" "更新源没有返回有效版本号"
+    if ver_gt "$CUR_VER" "$LATEST"; then
+        die "downgrade" "当前版本 $CUR_VER 高于最新正式版 $LATEST，已阻止降级安装"
+    fi
     ZIP_NAME="OmniFont-${LATEST}.zip"
 
     TMP=/data/local/tmp/omnifont_update.zip
