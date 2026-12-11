@@ -14,8 +14,8 @@ case "$PID" in ''|*[!0-9]*) PID= ;; esac
 
 _json_bool() { [ "$1" = 1 ] && printf true || printf false; }
 _file_hash() {
-  [ -f "$1" ] || { printf missing; return; }
-  ofx_sha "$1"
+  if [ -f "$1" ] && [ -r "$1" ]; then ofx_sha "$1"; return; fi
+  if [ -e "$1" ] || [ -L "$1" ]; then printf inaccessible; else printf missing; fi
 }
 
 printf '{"schema":"omnifont.system-server-mount-evidence.v1","read_only":true,'
@@ -40,12 +40,20 @@ fi
 MOUNTINFO="$PROC_ROOT/$PID/mountinfo"
 MOUNT_STATUS=unavailable
 [ -r "$MOUNTINFO" ] && MOUNT_STATUS=observed
+SERVER_FONT_ROOT="$PROC_ROOT/$PID/root/system/fonts"
+SERVER_ROOT_ACCESS=unavailable
+if [ -d "$SERVER_FONT_ROOT" ] && [ -r "$SERVER_FONT_ROOT" ]; then
+  SERVER_ROOT_ACCESS=readable
+elif [ -e "$PROC_ROOT/$PID/root" ] || [ -L "$PROC_ROOT/$PID/root" ]; then
+  SERVER_ROOT_ACCESS=inaccessible
+fi
 
 printf ',"status":"observed","self_mount_namespace":'; ofx_q "$SELF_NS"
 printf ',"server_mount_namespace":'; ofx_q "$SERVER_NS"
 printf ',"same_mount_namespace":'
 case "$SAME" in 1) printf true ;; 0) printf false ;; *) printf null ;; esac
 printf ',"mountinfo_status":'; ofx_q "$MOUNT_STATUS"
+printf ',"server_font_root_access":'; ofx_q "$SERVER_ROOT_ACCESS"
 printf ',"font_mountpoints":['
 if [ -r "$MOUNTINFO" ]; then
   awk '
@@ -66,18 +74,20 @@ FIRST=1
 for NAME in Roboto-Regular.ttf MiSansL3.otf NotoSansCJK-Regular.ttc; do
   SERVER_FILE="$PROC_ROOT/$PID/root/system/fonts/$NAME"
   PAYLOAD="$MODDIR/system/fonts/$NAME"
-  SERVER_HASH=$(_file_hash "$SERVER_FILE")
+  if [ "$SERVER_ROOT_ACCESS" = readable ]; then SERVER_HASH=$(_file_hash "$SERVER_FILE"); else SERVER_HASH=$SERVER_ROOT_ACCESS; fi
   PAYLOAD_HASH=$(_file_hash "$PAYLOAD")
   VISIBLE=0
-  [ "$SERVER_HASH" != missing ] && [ "$SERVER_HASH" != unavailable ] && VISIBLE=1
+  [ "$SERVER_HASH" != missing ] && [ "$SERVER_HASH" != unavailable ] && [ "$SERVER_HASH" != inaccessible ] && VISIBLE=1
   MATCH=0
-  [ "$VISIBLE" = 1 ] && [ "$PAYLOAD_HASH" != missing ] && [ "$SERVER_HASH" = "$PAYLOAD_HASH" ] && MATCH=1
+  [ "$VISIBLE" = 1 ] && [ "$PAYLOAD_HASH" != missing ] && [ "$PAYLOAD_HASH" != unavailable ] && [ "$PAYLOAD_HASH" != inaccessible ] && [ "$SERVER_HASH" = "$PAYLOAD_HASH" ] && MATCH=1
   [ "$FIRST" = 1 ] || printf ','
   FIRST=0
   printf '{"name":'; ofx_q "$NAME"
   printf ',"server_visible":'; _json_bool "$VISIBLE"
-  printf ',"server_sha256":'; ofx_q "$SERVER_HASH"
-  printf ',"module_payload_sha256":'; ofx_q "$PAYLOAD_HASH"
+  printf ',"server_file_status":'; ofx_q "$SERVER_HASH"
+  printf ',"server_sha256":'; ofx_q "$([ "$VISIBLE" = 1 ] && echo "$SERVER_HASH" || echo null)"
+  printf ',"module_payload_status":'; ofx_q "$PAYLOAD_HASH"
+  printf ',"module_payload_sha256":'; ofx_q "$([ "$PAYLOAD_HASH" != missing ] && [ "$PAYLOAD_HASH" != inaccessible ] && [ "$PAYLOAD_HASH" != unavailable ] && echo "$PAYLOAD_HASH" || echo null)
   printf ',"payload_matches_server_view":'; _json_bool "$MATCH"
   printf '}'
 done
