@@ -22,6 +22,15 @@ TXNDIR="$CONFDIR/txn"
 _log() { sh "$MODDIR/core/log.sh" "$1" "$2" mount 2>/dev/null; }
 
 _detect_backend() {
+    # K100PM / songyuan / Android 17 has a validated runtime font map.
+    # Route its normal Apply button through that systemless overlay engine,
+    # not the older single-file theme_webview copy path.
+    OFX_TEST_SOURCE_ONLY=1 . "$MODDIR/core/xiaomi/profile.sh" 2>/dev/null
+    ofx_detect
+    if [ "$OFX_ROM" = hyperos ] && [ "$OFX_DEVICE" = songyuan ] && [ "$OFX_SDK" = 37 ]; then
+        echo "xiaomi_runtime_overlay"
+        return
+    fi
     rom=$(sh "$MODDIR/engine/detector.sh" rom 2>/dev/null)
     case "$rom" in
         HyperOS|MIUI) echo "theme_copy"; return ;;
@@ -108,8 +117,20 @@ printf 'txn=%s\nbackend=%s\nconfig=%s/%s/%s\ntime=%s\nphase=started\n' \
 _log info "挂载开始 txn=$txn backend=$backend"
 
 case "$backend" in
+    xiaomi_runtime_overlay)
+        out=$(sh "$MODDIR/core/xiaomi/apply.sh" apply 2>/dev/null)
+        case "$out" in
+            *'"ok":true'*) ;;
+            *)
+                _log error "Xiaomi Runtime Overlay 失败: $out"
+                printf '{"ok":false,"txn":"%s","backend":"xiaomi_runtime_overlay","error":%s}\n' "$txn" \
+                    "$(sh "$MODDIR/core/jstr.sh" "$out")"
+                exit 1
+                ;;
+        esac
+        ;;
     theme_copy)
-        # 单字体复制：优先全局，其次中文，其次英文
+        # Legacy single-file theme route for other MIUI/HyperOS profiles.
         src="$cur"; [ -n "$src" ] || src="$cjk"; [ -n "$src" ] || src="$latin"
         out=$(sh "$MT/backend/theme_copy.sh" apply "$src" 2>/dev/null)
         case "$out" in
@@ -157,14 +178,18 @@ esac
 
 # ---- 验证 ----
 case "$backend" in
-    magic_mount) verr=$(sh "$MT/backend/$backend.sh" verify-payload 2>/dev/null) ;;
+    magic_mount|xiaomi_runtime_overlay) verr=$(sh "$MT/backend/magic_mount.sh" verify-payload 2>/dev/null) ;;
     *) verr=$(sh "$MT/backend/$backend.sh" verify 2>/dev/null) ;;
 esac
 case "$verr" in
     *'"ok":true'*) ;;
     *)
         _log error "验证失败: $verr，开始回滚"
-        rb=$(sh "$MT/backend/$backend.sh" rollback 2>/dev/null)
+        case "$backend" in
+            xiaomi_runtime_overlay) rb=$(sh "$MODDIR/core/xiaomi/apply.sh" restore 2>/dev/null) ;;
+            magic_mount) rb=$(sh "$MT/backend/magic_mount.sh" rollback 2>/dev/null) ;;
+            *) rb=$(sh "$MT/backend/$backend.sh" rollback 2>/dev/null) ;;
+        esac
         case "$rb" in
             *'"ok":true'*) rb_state="restored" ;;
             *) rb_state="restore-failed"; _log error "回滚未确认成功: $rb" ;;
