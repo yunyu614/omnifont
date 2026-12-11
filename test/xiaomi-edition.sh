@@ -22,7 +22,7 @@ grep -q '\[ "$nid" = "6" \]' "$ROOT/module/font/rename.sh"
 grep -q 'cp -p /system/fonts/NotoSansCJK-Regular.ttc "$WORK/original.ttc"' "$ROOT/module/core/xiaomi/apply.sh"
 grep -q "DEVICE_PROFILE_NOT_VALIDATED" "$ROOT/module/core/xiaomi/apply.sh"
 grep -q 'writable.*false' "$PROFILE"
-grep -q 'TTC face index' "$ROOT/docs/XIAOMI-EDITION.md"
+grep -q 'OEM TTC' "$ROOT/docs/XIAOMI-EDITION.md"
 
 # Source only for deterministic property/runtime fixture tests.
 OFX_TEST_SOURCE_ONLY=1 MODDIR="$ROOT/module" . "$PROFILE"
