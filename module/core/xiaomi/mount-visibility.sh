@@ -70,7 +70,7 @@ if [ -r "$MOUNTINFO" ]; then
 fi
 printf '],"font_files":['
 FIRST=1
-for NAME in Roboto-Regular.ttf MiSansL3.otf NotoSansCJK-Regular.ttc; do
+for NAME in Roboto-Regular.ttf MiSansVF.ttf MiSansVF_Overlay.ttf MiSansTCVF.ttf MiSansL3.otf NotoSansCJK-Regular.ttc NotoSerifCJK-Regular.ttc; do
   SERVER_FILE="$PROC_ROOT/$PID/root/system/fonts/$NAME"
   PAYLOAD="$MODDIR/system/fonts/$NAME"
   if [ "$SERVER_ROOT_ACCESS" = readable ]; then SERVER_HASH=$(_file_hash "$SERVER_FILE"); else SERVER_HASH=$SERVER_ROOT_ACCESS; fi
