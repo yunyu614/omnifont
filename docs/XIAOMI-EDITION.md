@@ -55,7 +55,7 @@ The K100PM apply entry currently returns TARGET_MAP_INCOMPLETE before creating a
 - sh module/core/xiaomi/apply.sh apply
 - sh module/core/xiaomi/apply.sh restore
 
-Profile and plan are read-only. Review device identifiers and build fingerprint before sharing a profile report.
+Profile, plan and mount-visibility are read-only. The mount-visibility probe reads the system_server PID, mount namespace, mountinfo and the system_server-visible font files through /proc; it compares file hashes against module payloads when present. An inaccessible /proc/<pid>/root path is reported as unavailable evidence, never treated as a successful mount. Review device identifiers and build fingerprint before sharing a profile report.
 
 ## Validation matrix
 
