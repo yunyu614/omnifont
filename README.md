@@ -25,15 +25,30 @@
 
    重启后生效。查状态用 `xiaomi-theme status`，验收用 `xiaomi-theme verify`。
 
-## 怎么还原
+## 怎么还原（`xiaomi-theme rollback`）
+
+想换回系统原字体时，执行：
 
 ```sh
 sh /data/adb/modules/omnifont/bin/omni.sh xiaomi-theme rollback
 ```
 
-然后重启，就回到系统原字体。
+然后重启，界面恢复原厂字体。
 
-> 注意：字体是**复制**进系统主题目录的，不是挂载。所以直接卸载模块**不会**自动还原字体，请先执行上面的 rollback。
+**为什么必须用这条命令**：换字体是把 TTF 文件**复制**到系统主题目录 `/data/system/theme/fonts/Roboto-Regular.ttf`（不是挂载），所以**直接卸载模块不会自动还原**，字体还是新的。卸载模块前请先 rollback。
+
+**它做了什么**：
+
+1. 先核对当前字体是不是模块写进去的字节（`applied.sha256` 里记录的值）；
+2. 是的话，把备份 `/data/adb/modules/omnifont/backup/theme-orig/Roboto-Regular.ttf` 复制到同目录临时文件；
+3. 还原原文件的权限、属主（`6101:6101`）和 SELinux 标签；
+4. 原子替换回去、刷新目录，重启后生效。
+
+**安全**：当前字体如果被别的工具改过、和记录不一致，它会拒绝覆盖并报错，不会把别人的修改冲掉。
+
+**什么时候用**：换回原字体、想换别的字体（先 rollback 再 apply）、或者卸载模块之前。
+
+**只读检查**：`xiaomi-theme status` 看当前是不是应用状态，`xiaomi-theme verify` 校验字节和元数据，两条都不改任何东西。
 
 ## 为什么要先 certify
 
