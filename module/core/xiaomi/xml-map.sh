@@ -23,7 +23,7 @@ awk '
     else if (lang == "ko") role="korean"
     else role="other"
     if (emitted++) printf ","
-    printf "{\"source\":\"%s\",\"line\":%d,\"lang\":\"%s\",\"role\":\"%s\",\"file\":\"%s\",\"weight\":\"%s\",\"style\":\"%s\",\"axes\":\"%s\"}", FILENAME, font_line, lang, role, font_file, weight, style, axes
+    printf "{\"source\":\"%s\",\"line\":%d,\"lang\":\"%s\",\"role\":\"%s\",\"file\":\"%s\",\"weight\":\"%s\",\"style\":\"%s\",\"index\":\"%s\",\"axes\":\"%s\"}", FILENAME, font_line, lang, role, font_file, weight, style, face_index, axes
   }
   FNR==1 { zh_hans_count=0; family_open=0; font_open=0; lang="" }
   {
