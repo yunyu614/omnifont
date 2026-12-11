@@ -169,7 +169,7 @@ slots-detail)
     SLOT_CACHE="$MODDIR/config/slots-detail.json"
     SLOT_CACHE_KEY="$MODDIR/config/slots-detail.key"
     SLOT_LOCK="$MODDIR/config/.slots-detail.lock"
-    SLOT_KEY=$({ getprop ro.build.fingerprint 2>/dev/null; cat "$MODDIR/config/scan-cache.key" "$MODDIR/config/class-cache.key" "$MODDIR/config/current" "$MODDIR/config/cjk" "$MODDIR/config/latin" "$MODDIR/config/level" 2>/dev/null; } | md5sum | awk '{print $1}')
+    SLOT_KEY=$({ getprop ro.build.fingerprint 2>/dev/null; sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1; cat "$MODDIR/config/current" "$MODDIR/config/cjk" "$MODDIR/config/latin" "$MODDIR/config/level" 2>/dev/null; } | md5sum | awk '{print $1}')
     if [ -s "$SLOT_CACHE" ] && [ -f "$SLOT_CACHE_KEY" ] && [ "$(cat "$SLOT_CACHE_KEY" 2>/dev/null)" = "$SLOT_KEY" ]; then
         cat "$SLOT_CACHE"
         exit 0
@@ -279,7 +279,7 @@ slots-build)
     
     } > "$SLOT_TMP" 2>/dev/null
     SLOT_RC=$?
-    SLOT_NOW=$({ getprop ro.build.fingerprint 2>/dev/null; cat "$MODDIR/config/scan-cache.key" "$MODDIR/config/class-cache.key" "$MODDIR/config/current" "$MODDIR/config/cjk" "$MODDIR/config/latin" "$MODDIR/config/level" 2>/dev/null; } | md5sum | awk '{print $1}')
+    SLOT_NOW=$({ getprop ro.build.fingerprint 2>/dev/null; sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1; cat "$MODDIR/config/current" "$MODDIR/config/cjk" "$MODDIR/config/latin" "$MODDIR/config/level" 2>/dev/null; } | md5sum | awk '{print $1}')
     if [ "$SLOT_RC" -eq 0 ] && [ "$WORK_KEY" = "$SLOT_NOW" ] && grep -q '"ok":true' "$SLOT_TMP" 2>/dev/null; then
         mv -f "$SLOT_TMP" "$SLOT_CACHE" && printf '%s' "$WORK_KEY" > "$SLOT_CACHE_KEY"
     fi
