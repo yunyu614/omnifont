@@ -10,7 +10,7 @@ OmniFont Xiaomi Edition 面向小米与 Redmi 设备。项目不再以跨 ROM �
 
 本分支在 v4.0.0-rc.2 的字体库、字体解析、WebUI、事务锁、备份恢复、运行时 FontManagerService 读取和开机诊断基础上，增加小米专用设备 Profile、运行时 family/TTC 候选分析，以及一个严格限于 Redmi K100PM / songyuan / HyperOS / Android 17 的实验性 systemless 字体覆盖后端。
 
-**重要：此版本仍是候选测试版，不是稳定版。** 默认 theme-copy 仍是主题字体单入口；新增的实验性 systemless 后端必须由用户在 WebUI 明确点击才会执行，并且只开放给经过识别的 K100PM / songyuan / HyperOS / Android 17 映射。它覆盖运行时 `sans-serif`、`zh` fallback 和 NotoSansCJK TTC 的中文 face 2/3，保留日文/韩文 face 0/1；简体和繁体中文 face 2/3 使用同一份选定 CJK 字体，因此不会保留原系统中 SC/TC 两套字形差异。字符覆盖率检查是粗筛，不等于无缺字保证。其他小米设备、系统版本、字体映射或 Root 挂载证据不匹配时会拒绝写入。该路径尚未经过你的真机验证。
+**重要：此版本仍是候选测试版，不是稳定版。** Redmi K100PM / songyuan / HyperOS / Android 17 的普通「应用字体」入口已切换到专用 systemless 运行时映射：所选字体原样复制到通用中文回退 `MiSansL3.otf`，默认保留系统原始 `Roboto-Regular.ttf`，原始四面 `NotoSansCJK-Regular.ttc` 也按字节原样保留，不再运行时提取、重打包或改写 TTC face。未覆盖字符继续由系统 OEM fallback 显示。没有单独选择拉丁字体时不会把中文字体自动塞进 Roboto。其他小米设备仍使用旧主题字体后端；该兼容路径同样不再改写上传字体的 name 表。实际字体渲染仍需在你的 K100PM 真机验收。
 
 ## 产品范围
 
@@ -28,7 +28,7 @@ OmniFont Xiaomi Edition 面向小米与 Redmi 设备。项目不再以跨 ROM �
 - 小米设备 Profile：设备型号、系统版本、配置文件、字体目录、Root 管理器、挂载命名空间。
 - 运行时字体配置：只读采集 FontManagerService dump，优先于静态 XML 作为运行时证据。
 - 覆盖候选分析：结构化列出 Latin、zh、zh-Hans、zh-Hant、日文和韩文运行时 family、字重、路径与 TTC face index。
-- K100PM 实验性覆盖：明确确认后才会通过 systemless overlay 替换默认 Latin、zh fallback 和中文 TTC face 2/3；保留 face 0/1，支持恢复。
+- K100PM 字体应用：普通应用入口走专用 systemless overlay，默认仅替换通用 `zh` 中文回退，保留原始 Latin 和 NotoSansCJK TTC；显式选择拉丁字体时才替换 Latin，支持事务恢复。
 - 事务安全：操作锁、备份、回滚、开机守卫和诊断日志。
 - WebUI：字体库、槽位、工具、设置、小米 Profile 和覆盖候选诊断。
 - 开机探针：默认关闭；用户显式启用后才在启动阶段采集有限的 FontManagerService 摘要，并比对实验性覆盖的三个目标文件指纹，帮助确认挂载是否真正生效。
@@ -65,8 +65,8 @@ WebUI「设置 / 字体覆盖范围」可执行：
 
 - **生成小米设备 Profile**：只读采集系统、管理器、字体配置、字体目录和运行时字体配置。
 - **分析字体覆盖候选**：生成只读建议。
-- **应用实验性系统字体覆盖**：仅 K100PM / songyuan / HyperOS / Android 17，应用前检查字体格式、Latin/CJK cmap、TTC 面数、Root 管理器和挂载事务。
-- **恢复实验性系统字体覆盖**：撤销本实验后端创建的三个 systemless 覆盖目标。
+- **应用字体**：K100PM / songyuan / HyperOS / Android 17 自动使用运行时映射；其他 MIUI / HyperOS 设备使用主题字体入口。应用前检查字体结构、字符覆盖类别、Root 管理器和挂载事务。
+- **恢复字体**：回滚系统字体覆盖和主题字体备份，恢复原始显示。
 
 命令行也可执行：
 
