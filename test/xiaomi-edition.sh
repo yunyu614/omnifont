@@ -23,6 +23,7 @@ grep -q "__OMNIFONT_KEEP_SYSTEM_LATIN__" "$ROOT/module/core/xiaomi/apply.sh"
 grep -q '\[ "$nid" = "6" \]' "$ROOT/module/font/rename.sh"
 grep -q 'cp -p /system/fonts/NotoSansCJK-Regular.ttc "$WORK/original.ttc"' "$ROOT/module/core/xiaomi/apply.sh"
 grep -q "DEVICE_PROFILE_NOT_VALIDATED" "$ROOT/module/core/xiaomi/apply.sh"
+grep -q "TARGET_MAP_INCOMPLETE" "$ROOT/module/core/xiaomi/apply.sh"
 grep -q 'writable.*false' "$PROFILE"
 grep -q 'OEM TTC' "$ROOT/docs/XIAOMI-EDITION.md"
 
