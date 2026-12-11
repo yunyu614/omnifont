@@ -22,24 +22,16 @@ The profile records:
 - available font directories;
 - bounded `cmd font dump` output, status, byte count and checksum.
 
-The advisory planner intentionally returns `writable:false`. The normal Apply
-button routes the validated K100PM / songyuan / HyperOS / SDK 37 profile through
-the guarded systemless backend. The selected font is copied byte-for-byte to
-the generic Chinese fallback `/system/fonts/MiSansL3.otf`. Unless the user has
-explicitly selected a Latin font, the original `Roboto-Regular.ttf` is retained.
-The original four-face `NotoSansCJK-Regular.ttc` is copied unchanged and remains
-the final locale-specific fallback; OmniFont does not extract, repack or rewrite
-its face indexes in this compatibility build. The staged SFNT files are checked
-for format, cmap range coverage and byte identity before the mount transaction.
-No font name-table rewriting is performed. This deliberately favors valid,
-readable rendering over forcing every CJK glyph into one selected font; glyphs
-missing from the selected font continue to come from the OEM fallback.
-Before reboot, the apply path verifies the staged module payload and checksums;
-it does not claim that system services can already see the new overlay in the
-current session. The change requires a full reboot and includes a restore action.
-After reboot, the opt-in boot probe compares the active `/system/fonts` files
-with the recorded payload checksums. Real Typeface selection and glyph rendering
-still require device validation.
+The advisory planner intentionally returns `writable:false`. Although an
+experimental K100PM route exists in the code, **write operations are currently
+blocked**: the supplied ROM XML shows a primary `zh-Hans` variable family
+(`MiSansVF.ttf`), a generic `zh` fallback (`MiSansL3.otf`), and a separate
+`zh-Hans` TTC fallback (face 2). The current backend does not replace and verify
+all of these entries as one coherent mapping. It therefore returns
+`TARGET_MAP_INCOMPLETE` before creating a mount transaction. Do not enable or
+ship this route as a working font replacement. Latin, Traditional Chinese,
+Japanese, Korean, serif, emoji and symbols must remain untouched until a
+complete mapping, mount visibility and rollback test suite is available.
 ## Why this is strict
 
 A static `fonts.xml` file may differ from the FontManagerService runtime dump.
