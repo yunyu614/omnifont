@@ -176,13 +176,15 @@ ofx_apply() {
     return 1
     ;;
   esac
+  _latin_label=$_latin
+  [ "$_latin" = "__OMNIFONT_KEEP_SYSTEM_LATIN__" ] && _latin_label="system-default"
   {
     echo "schema=omnifont.xiaomi-runtime-overlay.v1"
     echo "device=$OFX_DEVICE"
     echo "rom=$OFX_ROM"
     echo "rom_version=$OFX_ROM_VERSION"
     echo "sdk=$OFX_SDK"
-    echo "latin=$_latin"
+    echo "latin=$_latin_label"
     echo "cjk=$_cjk"
     echo "ttc_faces=4"
     echo "preserved_original_ttc=yes"
@@ -194,10 +196,10 @@ ofx_apply() {
   } > "$STATE"
   chmod 0600 "$STATE" 2>/dev/null
   printf '{"ok":true,"backend":"xiaomi-runtime-overlay","targets":3,"latin_font":'
-  ofx_q "$_latin"
+  ofx_q "$_latin_label"
   printf ',"cjk_font":'
   ofx_q "$_cjk"
-  printf ',"ttc_faces":4,"preserved_original_ttc":true,"replaced_faces":[],"requires_reboot":true,"message":"已原样保留系统 TTC，仅更新所选中文字体入口；请重启检查中文显示。"}\\n'
+  printf ',"ttc_faces":4,"preserved_original_ttc":true,"replaced_faces":[],"requires_reboot":true,"message":"已原样保留系统 TTC，仅更新所选中文字体入口；请重启检查中文显示。"}\n'
 }
 ofx_restore() {
   [ -f "$STATE" ] || { ofx_apply_error "NO_XIAOMI_OVERLAY" "没有由 Xiaomi Runtime Overlay 创建的覆盖记录。"; return 1; }
