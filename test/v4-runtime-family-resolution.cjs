@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const api = require('../module/webroot/v4/runtime-family-resolution.js');
+const parser = require('../module/webroot/v4/rom-font-profile.js');
 const reports = [
   { source: '/system/etc/fonts.xml', rootKind: 'familyset', families: [
     { name: 'sans-serif', lang: null, fonts: [
@@ -40,4 +41,18 @@ const unknown = result.families.find(x => x.name === 'unknown-family');
 assert.equal(unknown.status, 'runtime-family-not-found-in-static-config');
 assert.equal(result.processTypefaceSelection, 'not-established');
 assert.equal(result.glyphRendering, 'not-established');
+const oem = parser.parse('<fonts-modification version="1"><family customizationType="new-locale-family" operation="prepend" lang="zh-Hans"><font weight="400">MiSansVF.ttf</font></family></fonts-modification>', '/product/etc/mi_fonts_customization.xml').report;
+const oemResult = api.analyze([oem], {
+  fontEntries: [{
+    path: '/system/fonts/MiSansVF.ttf',
+    family: { kind: 'fallback', locale: 'zh-Hans-CN' },
+    weight: 400, slant: 0, ttcIndex: 0
+  }]
+});
+const oemFamily = oemResult.families[0];
+assert.equal(oemFamily.staticDefinitionCount, 1, 'zh-Hans config must correlate with runtime zh-Hans-CN');
+assert.equal(oemFamily.staticDefinitions[0].customizationType, 'new-locale-family');
+assert.equal(oemFamily.staticDefinitions[0].operation, 'prepend');
+assert.equal(oemFamily.entries[0].staticReferenceMatches[0].operation, 'prepend');
+assert.equal(oemFamily.entries[0].matchStatus, 'runtime-font-basename-matches-static-family-reference');
 console.log('v4 runtime family resolution: PASS');
