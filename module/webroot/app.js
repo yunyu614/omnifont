@@ -139,7 +139,6 @@
     const st = S.status || {};
     const fonts = S.fonts || [];
     const mounted = !!st.mounted;
-    const slots = st.slots || 0;
     const themeBackend = /HyperOS|MIUI/i.test(String(st.rom || '')) || /theme-copy/i.test(String(st.strategy || ''));
 
     let dotCls = '', statusText = '读取中…', pill = '';
@@ -154,7 +153,7 @@
     } else if (mounted) {
       dotCls = 'on';
       statusText = themeBackend ? '主题字体链已验证' : '字体映射已验证';
-      pill = `<span class="pill ok">${themeBackend ? '主题入口' : slots + ' 槽位'}</span>`;
+      pill = `<span class="pill ok">${themeBackend ? '主题入口' : '映射已验证'}</span>`;
     } else if (st.current) {
       dotCls = 'warn'; statusText = '已选择，待重启生效';
     } else {
@@ -184,7 +183,7 @@
         </div>
         <div class="metrics">
           <div class="metric"><span>当前字体</span><b>${esc(st.current || '未设置')}</b></div>
-          <div class="metric"><span>挂载状态</span><b>${mounted ? (themeBackend ? '主题字体链已验证' : '映射已验证 · ' + slots + ' 槽位') : '未验证'}</b></div>
+          <div class="metric"><span>挂载状态</span><b>${mounted ? (themeBackend ? '主题字体链已验证' : '映射已验证') : '未验证'}</b></div>
         </div>
         <div class="metrics" style="margin-top:9px">
           <div class="metric"><span>管理器</span><b>${esc(st.manager || '—')}</b></div>
@@ -192,7 +191,6 @@
         </div>
         <div class="metrics" style="margin-top:9px">
           <div class="metric"><span>挂载策略</span><b>${st.strategy || '—'}</b></div>
-          <div class="metric"><span>槽位</span><b>${st.slotTotal || 0}${st.slotProtected ? ' · 保护 ' + st.slotProtected : ''}</b></div>
         </div>
         ${(st.cjk || st.latin) ? `
         <div class="metrics" style="margin-top:9px">
@@ -1209,7 +1207,7 @@
     // 防止 DOMContentLoaded 与 readyState 双入口同时发起 Root 命令。
     if (S.refreshing) return;
     S.refreshing = true;
-    // 先绘制骨架，避免 Root 命令和槽位扫描期间出现整页白屏。
+    // 先绘制骨架，避免 Root 命令期间出现整页白屏。
     if (!S.status) renderSkeleton();
     if (!isKsu()) {
       S.status = { ok: false, noBridge: true, error: '当前环境没有可用的 Root 执行桥接' };
