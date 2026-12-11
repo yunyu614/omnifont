@@ -506,14 +506,15 @@
         <div class="card-head">
           <div>
             <div class="card-title">在线更新</div>
-            <div class="card-sub">GitHub Release + 镜像双源</div>
+            <div class="card-sub">GitHub Release + 镜像双源 · 仅安装更高版本</div>
           </div>
-          ${u.ok ? `<span class="pill ${u.hasUpdate ? 'warn' : 'ok'}">${u.hasUpdate ? '有新版本' : '已最新'}</span>` : ''}
+          ${u.ok ? `<span class="pill ${u.hasUpdate ? 'warn' : (/-((rc|beta|alpha|preview)|r[0-9]+)/i.test(String(st.module || '')) ? 'accent' : 'ok')}">${u.hasUpdate ? '有新版本' : (/-((rc|beta|alpha|preview)|r[0-9]+)/i.test(String(st.module || '')) ? '预览版' : '已是最新正式版')}</span>` : ''}
         </div>
         <div class="metrics">
           <div class="metric"><span>当前版本</span><b>${esc(st.module || '—')}</b></div>
-          <div class="metric"><span>最新版本</span><b>${esc(u.latest || '—')}</b></div>
+          <div class="metric"><span>最新正式版</span><b>${esc(u.latest || '—')}</b></div>
         </div>
+        ${/-((rc|beta|alpha|preview)|r[0-9]+)/i.test(String(st.module || '')) && u.latest ? '<div class="note">当前安装的是预览候选版；更新源显示的是最新正式 Release。若正式版版本号低于当前候选版，不应覆盖安装或降级。</div>' : ''}
         <div class="actions">
           <button class="btn ghost sm" id="btnCheckUpdate">检查更新</button>
           <button class="btn primary sm" id="btnDoUpdate" ${u.hasUpdate ? '' : 'disabled'}>下载并安装</button>
@@ -576,8 +577,8 @@
           <b>字体覆盖取决于系统实际加载的字体配置。</b>不同 ROM 会使用命名字体、语言 fallback、
           字重/斜体变体及 TTC 字体集合；应用也可能缓存 Typeface、使用自带字体或自行绘制。
           <br><br>
-          当前 HyperOS/MIUI 主题字体后端只处理主题字体入口，不代表已覆盖 FontManager 的全部系统字体家族。
-          请先查看运行时配置，再判断本机实际覆盖范围。
+          常规字体应用流程在 HyperOS/MIUI 上仍使用主题字体入口；这不等于覆盖 FontManager 的全部系统字体家族。
+          下方“小米专用实验性系统覆盖”是独立后端，仅在设备型号与运行时映射完全匹配时开放。请以运行时配置和开机挂载诊断判断实际覆盖范围。
         </div>
         <div class="actions">
           <button class="btn ghost sm" id="btnRuntimeMap">读取运行时字体配置</button>
@@ -637,8 +638,9 @@
         </div>
         <div class="metrics" style="margin-top:9px">
           <div class="metric"><span>管理器</span><b>${esc(st.manager || '—')}</b></div>
-          <div class="metric"><span>挂载方式</span><b>${st.metamodule ? esc(st.metamoduleName || '元模块') : '原生'}</b></div>
+          <div class="metric"><span>挂载方式</span><b>${esc(st.mountLabel || (st.metamodule ? (st.metamoduleName || '元模块') : (st.manager === 'Magisk' ? 'Magisk 原生挂载' : '未检测到元模块')))}</b></div>
         </div>
+        ${st.mountReason ? `<div class="note">${esc(st.mountReason)}</div>` : ''}
       </div>
 
       <div class="card">
