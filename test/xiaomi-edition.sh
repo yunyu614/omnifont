@@ -38,7 +38,7 @@ ofx_detect
 [ "$OFX_ROM_VERSION" = OS4.0 ]
 [ "$OFX_ROM_EVIDENCE" = ro.mi.os.version.name+legacy-miui-compat-property ]
 
-# Exercise the apply planner's exact runtime map and transaction ownership gate
+# Exercise the write-denial response and transaction ownership gate
 # without touching the host module directory or system font paths.
 TMPROOT=$(mktemp -d)
 mkdir -p "$TMPROOT/config"
@@ -59,6 +59,13 @@ ofx_prop() {
 }
 MODDIR="$TMPROOT"
 STATE="$TMPROOT/config/xiaomi-runtime-overlay.state"
+apply_out=$(ofx_apply 2>/dev/null) && { echo "incomplete K100PM map unexpectedly accepted"; exit 1; }
+case "$apply_out" in *'"code":"TARGET_MAP_INCOMPLETE"'*) ;; *) echo "unexpected apply denial: $apply_out"; exit 1 ;; esac
+blocked_line=$(grep -n 'if \[ "$backend" = "xiaomi_runtime_overlay" \]' "$ROOT/module/mount/core/apply.sh" | cut -d: -f1)
+txn_line=$(grep -n '^txn=' "$ROOT/module/mount/core/apply.sh" | head -1 | cut -d: -f1)
+[ -n "$blocked_line" ] && [ -n "$txn_line" ] && [ "$blocked_line" -lt "$txn_line" ] || {
+  echo "K100PM guard must execute before current.txn is created"; exit 1;
+}
 printf 'system\tRoboto-Regular.ttf\tsrc.ttf\tdeadbeef\nsystem\tMiSansL3.otf\tsrc.ttf\tdeadbeef\nsystem\tNotoSansCJK-Regular.ttc\tsrc.ttc\tdeadbeef\n' > "$TMPROOT/config/mount-txn"
 ofx_txn_is_ours || { echo "Xiaomi transaction ownership check rejected its own plan"; exit 1; }
 printf 'system\tForeign.ttf\tsrc.ttf\tdeadbeef\n' >> "$TMPROOT/config/mount-txn"
