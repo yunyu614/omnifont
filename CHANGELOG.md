@@ -16,7 +16,7 @@
 
 ## 2026-12-11 — K100PM 映射证据纠偏与安全锁定
 
-- 根据候选 813 的完整实机计划 JSON（801 条 XML font 记录）纠正旧映射说明：扫描到的三个 XML 文件中均未发现 MiSansVF.ttf。
+- 根据候选 813 的较新报告记录当前 XML inventory：801 条记录中未发现 MiSansVF.ttf 或 MiSansVF_Overlay.ttf；同时补记 2026-12-10 历史 profile bundle 曾在 XML 中声明 MiSansVF / MiSansVF_Overlay，但同一时点 FontManager runtime 仍为 Roboto + NotoSansCJK face 2，证明静态 XML 与运行时解析不能混为一谈。
 - MiSansL3.otf 在三个配置来源中均属于通用 zh fallback；zh-Hans 的 XML 与 FontManager 运行时候选均指向 NotoSansCJK-Regular.ttc face 2。
 - 繁体中文使用 TTC face 3、韩文使用 face 1；日文 XML 声明 face 0，但当前运行时 dump 摘要没有明确给出 index。
 - 明确区分测试 fixture 与实机证据：含 MiSansVF.ttf 的 XML fixture 仅用于验证解析器，不代表设备存在该文件。
