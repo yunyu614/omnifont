@@ -77,6 +77,7 @@
           variant: node.attrs.variant || null,
           legacyFamilyFallbackFor: node.attrs.fallbackFor || null,
           customizationType: node.attrs.customizationType || null,
+          operation: node.attrs.operation || null,
           fonts: validFonts, sourcePath: path
         };
         families.push(family);
