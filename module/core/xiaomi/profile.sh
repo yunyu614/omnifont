@@ -195,27 +195,46 @@ ofx_plan() {
   _count=$(printf '%s\n' "$_entries" | awk 'NF{n++}END{print n+0}')
   _xml_files=${OFX_XML_MAP_FILES:-}
   if [ -z "$_xml_files" ]; then
-    for _xf in /system/etc/fonts.xml /system/etc/font_fallback.xml /system_ext/etc/hyper_fonts.xml; do
+    # Inventory known Android font configuration locations across partitions.
+    # Keep this list explicit: do not recursively traverse mounted system trees.
+    for _xf in \
+      /system/etc/fonts.xml /system/etc/font_fallback.xml /system/etc/fonts_customization.xml /system/etc/hyper_fonts.xml \
+      /system_ext/etc/fonts.xml /system_ext/etc/font_fallback.xml /system_ext/etc/fonts_customization.xml /system_ext/etc/hyper_fonts.xml \
+      /product/etc/fonts.xml /product/etc/font_fallback.xml /product/etc/fonts_customization.xml /product/etc/hyper_fonts.xml \
+      /vendor/etc/fonts.xml /vendor/etc/font_fallback.xml /vendor/etc/fonts_customization.xml /vendor/etc/hyper_fonts.xml \
+      /odm/etc/fonts.xml /odm/etc/font_fallback.xml /odm/etc/fonts_customization.xml /odm/etc/hyper_fonts.xml \
+      /mi_ext/etc/fonts.xml /mi_ext/etc/font_fallback.xml /mi_ext/etc/fonts_customization.xml /mi_ext/etc/hyper_fonts.xml; do
       [ -r "$_xf" ] && _xml_files="$_xml_files $_xf"
     done
   fi
   _xml_status=unavailable
+  _xml_tmp=
   if [ -n "$_xml_files" ] && [ -r "$MODDIR/core/xiaomi/xml-map.sh" ]; then
-    _xml_status=observed
+    if command -v mktemp >/dev/null 2>&1; then
+      _xml_tmp=$(mktemp /data/local/tmp/omnifont-xml.XXXXXX 2>/dev/null) || _xml_tmp=
+    fi
+    if [ -n "$_xml_tmp" ]; then
+      if sh "$MODDIR/core/xiaomi/xml-map.sh" scan $_xml_files > "$_xml_tmp" 2>/dev/null; then
+        _xml_status=observed
+      else
+        # Discard any partial JSON emitted before a scanner/input error.
+        _xml_status=failed
+        : > "$_xml_tmp"
+      fi
+    else
+      _xml_status=unavailable
+    fi
   fi
   printf '{"schema":"omnifont.xiaomi-plan.v1","ok":true,"writable":false,"code":"ADVISORY_ONLY",'
   printf '"rom":'; ofx_q "$OFX_ROM"; printf ',"runtime_status":'; ofx_q "$OFX_RUNTIME_STATUS"
   printf ',"xml_mapping_status":'; ofx_q "$_xml_status"
   printf ',"xml_families":'
   if [ "$_xml_status" = observed ]; then
-    # Stream the scanner output directly. Do not store the complete XML map in
-    # a shell variable: Android's external printf can exceed ARG_MAX on large ROM XML.
-    # These are fixed system paths (or test fixtures), not arbitrary user input.
-    # shellcheck disable=SC2086
-    sh "$MODDIR/core/xiaomi/xml-map.sh" scan $_xml_files 2>/dev/null || printf '[]'
+    cat "$_xml_tmp"
   else
     printf '[]'
   fi
+  [ -n "$_xml_tmp" ] && rm -f "$_xml_tmp"
   printf ','
   printf '"candidate_count":%s,"blocked_reason":' "$_count"
   ofx_q "尚未证明候选字体的 cmap、字重、斜体、TTC face index、共享引用关系及当前管理器的启动挂载时序；当前版本只生成建议，不执行写入。"
