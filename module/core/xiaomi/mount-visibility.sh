@@ -26,8 +26,7 @@ if [ -n "$PID" ]; then printf '%s' "$PID"; else printf 'null'; fi
 if [ -z "$PID" ] || [ ! -d "$PROC_ROOT/$PID" ]; then
   printf ',"status":"system_server-not-found","self_mount_namespace":'
   ofx_q "$(readlink "$PROC_ROOT/self/ns/mnt" 2>/dev/null)"
-  printf ',"server_mount_namespace":null,"same_mount_namespace":null,"mountinfo_status":"unavailable","font_files":[]}
-'
+  printf '%s\n' ',"server_mount_namespace":null,"same_mount_namespace":null,"mountinfo_status":"unavailable","font_files":[]}'
   exit 0
 fi
 
@@ -93,5 +92,4 @@ for NAME in Roboto-Regular.ttf MiSansL3.otf NotoSansCJK-Regular.ttc; do
   printf ',"payload_matches_server_view":'; _json_bool "$MATCH"
   printf '}'
 done
-printf ']}
-'
+printf '%s\n' ']}'
