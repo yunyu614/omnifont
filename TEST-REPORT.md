@@ -1,100 +1,52 @@
-# 测试报告（v3.0.0-r6）
+# OmniFont Xiaomi Edition — 当前测试报告
 
-## 本轮 CI（GitHub Actions）
+## 构建基线
 
-- 基准提交：`905dbf0484f02718be54ff47a340dbf04859443d`
-- 结果：**成功**
-- [CI 运行记录](https://github.com/yunyu614/omnifont/actions/runs/48474265923)
+- 分支：fix/runtime-performance-coverage
+- 提交：3f320ae9867ec60d74be5b997ccc08dd783c5314
+- CI：[#853 — OmniFont CI](https://github.com/yunyu614/omnifont/actions/runs/48724363659)
+- 结果：**全部通过**
+- 构建产物：OmniFont-review-853（Artifact ID：16491167388）
+- Artifact SHA-256：e4d9e77fdc224eb6944194cb7eb7b672122efea3171d1b25c653b354be09aa2c
+- Artifact 大小：169,238 bytes；有效期至 2026-12-25
 
-| 检查 | 结果 |
+## 自动化验证
+
+| 检查项 | 结果 |
 |---|---|
-| module 下全部 Shell 脚本 `sh -n` | 通过 |
-| `pack.sh` Bash 语法 | 通过 |
-| `v3.0.0-rN` 更新版本比较单元测试 | 通过 |
-| 中断更新恢复器模拟测试 | 通过 |
-| 多分区挂载事务（跨分区替换/中断回滚/外部链接保护） | 通过 |
-| `module/webroot/app.js` Node 语法 | 通过 |
-| 构建模块 ZIP | 通过 |
-| `test/verify-zip.sh` 包结构校验 | 通过 |
-| 构建后恢复 WebUI 源 index.html | 通过 |
-| ZIP 不包含临时备份文件 | 通过 |
-| 上传安装包构建产物 | 通过（artifact：`OmniFont-v3.0.0-r6`，约 102 KB，保留 14 天） |
+| 全部模块 Shell 脚本语法、pack.sh | 通过 |
+| Xiaomi / MIUI / HyperOS 与 Root manager 识别 | 通过 |
+| 小米 Profile、运行时 family 与 XML 清单 fixture | 通过 |
+| XML 扫描失败时丢弃部分输出并保持 JSON 完整 | 通过 |
+| system_server mount namespace / 文件可见性模拟 | 通过 |
+| SFNT / TTC 双 face、表目录边界与损坏偏移模拟 | 通过 |
+| TTC 导入和应用预检路径 | 通过 |
+| 事务锁、扫描缓存、更新恢复、多分区挂载模拟 | 通过 |
+| 字体预检、主题备份恢复、backend selection | 通过 |
+| WebUI JavaScript、字体解析器和 specimen 测试 | 通过 |
+| 模块 ZIP 构建与结构校验 | 通过 |
 
-**本次 CI 证明静态语法、更新版本比较、更新恢复器模拟、多分区挂载事务模拟、打包结构和构建清理流程通过，不等于真实字体挂载功能测试通过。** 本轮没有在 CI 中运行依赖 Android 字体目录的 `selftest.sh` / `txn.sh`，也没有真实 Root 环境或 SystemUI。
+## 本次修复范围
 
-## r6 新增逻辑的验证边界
+- 纠正 K100PM 映射文档：候选 813 的完整报告未发现 MiSansVF.ttf；MiSansL3.otf 属于通用 zh fallback；zh-Hans XML 与运行时候选指向 NotoSansCJK-Regular.ttc face 2。
+- 新增只读 system_server 挂载可见性探针，比较 system_server 进程视角文件与模块 payload 的 SHA-256。
+- 修复 TTC 被当成普通 SFNT 文件解析的问题；逐面检查 face header、表目录和表数据边界。
+- cmap 检查遍历 encoding records 并校验 format 4/12 子表长度和边界。
+- TTC 导入和应用预检先执行完整容器验证，再输出逐面报告。
+- WebUI 增加 system_server 挂载可见性检查入口；修正旧的 MiSansVF 映射文案。
 
-- HyperOS/MIUI：PostScript name 改写、TTC 第 0 面提取、主题链回滚均已加入 fail-closed 校验；尚未在真实 HyperOS/MIUI 上验证 SystemUI 是否实际绘制新字体。
-- 多分区：状态和槽位数据已覆盖 8 个分区；Shell 语法与包结构通过，尚未在设备上验证每个管理器的实际挂载时序。
-- 回滚：Boot Guard、手动恢复、卸载统一调用多分区 magic-mount rollback；尚未执行真实 bootloop / 卸载恢复测试。
-- WebUI：首屏骨架、延迟槽位扫描、状态文案区分已更新；JavaScript 语法通过，白屏是否彻底消失仍需目标设备 WebView 验证。
+## 不能由 CI 证明的事项
 
----
+以下事项仍未在 Redmi K100PM / HyperOS / KernelSU 3.3.1 + Hybrid Mount 6.2.6 真机完成验证：
 
-## 汇总
+1. OmniFont 覆盖是否进入 system_server 实际使用的 mount namespace。
+2. 重启后 FontManagerService 是否解析到目标字体文件。
+3. 中文标点、常用汉字、粗体/细体、斜体以及繁体/日文/韩文 fallback 的真实渲染。
+4. SystemUI 稳定性、第三方应用 Typeface 选择和长时间运行表现。
+5. 实机禁用、回滚、卸载和异常启动恢复。
 
-| 测试 | 数量 | 通过 | 失败 |
-|---|---|---|---|
-| `test/selftest.sh` | 38 | 38 | 0 |
-| `test/verify-zip.sh` | 31 | 31 | 0 |
-| `test/txn.sh`（新增） | 8 | 8 | 0 |
-| `sh -n` 全脚本 | 80 文件 | 全 | 0 |
-| `node --check` webroot | 2 文件 | 2 | 0 |
+因此 K100PM 字体写入仍返回 TARGET_MAP_INCOMPLETE，不会创建挂载事务或写入系统字体。OmniFont-review-853 是可安装的只读诊断候选，不是已验证可应用字体的正式包。候选 739 已被反馈显示异常，不应继续作为可用方案。
 
-## 事务中断测试明细（test/txn.sh，r4 历史记录）
+## 发布门槛
 
-> 以下是 r4 旧事务语义下的历史记录；r6 已改为恢复旧基线，新的跨分区中断测试见上方 CI。
-
-```text
-1. 建立基线（2 槽位）                          ✓
-2. 暂存生成后 SIGKILL → 旧结构保留（2 个）       ✓
-3. 被杀后暂存残留 1 个（预期行为）               ✓
-4. 下次 apply 清掉残留                          ✓
-5. 替换前 SIGKILL → 旧结构保留（2 个）           ✓
-6. 写事务记录前 SIGKILL → 结构已切换             ✓
-7. 中断后 verify 正确报错（结构不一致）          ✓
-8. 中断后 rollback 清空（0 残留）                ✓
-```
-
-测试环境：容器（proot），非真机。
-
-## 字体引擎实测
-
-| 文件 | 结果 |
-|---|---|
-| `NotoSansCJK-Regular.ttc` | faces=5 全部 ok，cjk 99% kana 98% hangul 99% |
-| `NotoSerif-Regular.ttf` | latin 94% greek 88% cyrillic 100% |
-| `MiSansArabicVF.ttf` | fvar wght:150-700，size 159072 |
-
-## 更新事务测试（函数级）
-
-```text
-_validate_stage  3 项：完整结构通过 / 缺 core 拒绝 / 语法错误拒绝
-_backup         10 项：备份成功 / 清单 56 行 / 7 个目录齐全
-_restore_from    2 项：恢复成功内容还原 / 备份不存在拒绝
-```
-
-## 签名测试
-
-```text
-正常文件验签 → Signature Verified Successfully (exit 0)
-篡改文件验签 → Signature Verification Failure (exit 1)
-```
-
-## 槽位语言匹配实测
-
-```text
-只设中文字体    11 槽位 → 2 槽位（仅 NotoSansCJK / NotoSerifCJK）
-中英都设        2 CJK→中文字体，9 西文→拉丁字体
-lang 判定       拉丁字体=latin，CJK TTC=cjk
-unicode 扫描    NotoSerif 0.05s，NotoSansCJK TTC 0.45s（原 86s）
-缓存命中        0.025s
-```
-
-## 未测试
-
-1. 真机任何平台
-2. 真实下载（容器到 GitHub 不通）
-3. 真实切换的成功路径
-4. 更新中途下载失败 / 解压失败 / 去重
-5. WebUI 白屏根因（缺真机日志）
+必须先取得目标设备的 system_server 挂载证据，再进行一次严格受控的字体应用/重启/渲染/恢复验证。CI 通过、模块 ZIP 可安装、Root 管理器识别成功，都不能替代这项真机验收。
