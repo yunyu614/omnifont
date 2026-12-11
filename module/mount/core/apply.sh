@@ -178,7 +178,7 @@ esac
 
 # ---- 验证 ----
 case "$backend" in
-    magic_mount|xiaomi_runtime_overlay) verr=$(sh "$MT/backend/magic_mount.sh" verify-payload 2>/dev/null) ;;
+    magic_mount|xiaomi_runtime_overlay) verr=$(sh "$MT/backend/magic_mount.sh" verify 2>/dev/null) ;;
     *) verr=$(sh "$MT/backend/$backend.sh" verify 2>/dev/null) ;;
 esac
 case "$verr" in
