@@ -84,7 +84,7 @@ fi
 
 case "$rom" in
     HyperOS|MIUI)
-        [ -x "$MODDIR/font/rename.sh" ] || [ -f "$MODDIR/font/rename.sh" ] || _fail THEME_BACKEND_MISSING "主题字体名称改写引擎缺失"
+        [ -f "$MODDIR/font/engine.sh" ] || _fail FONT_ENGINE_MISSING "字体解析引擎缺失"
         [ -f "$MODDIR/mount/backend/theme_copy.sh" ] || _fail THEME_BACKEND_MISSING "主题字体后端缺失"
         ;;
 esac
