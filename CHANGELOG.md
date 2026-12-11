@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-11 — K100PM 字体写入安全锁定
+
+- 根据实机 `fonts.xml` / `font_fallback.xml` 核对，简体中文主入口为带 `wght` 轴的 `MiSansVF.ttf`，`MiSansL3.otf` 仅为通用 `zh` 回退，另有 NotoSansCJK TTC face 2 回退。
+- 旧候选只替换 `MiSansL3.otf`，不能代表完整简体中文全局替换；此前关于三目标覆盖的候选说明均由本条修正取代。
+- K100PM 应用入口现在返回 `TARGET_MAP_INCOMPLETE`，并在创建 `current.txn` 前退出；不执行系统字体写入。
+- 删除旧的不可达覆盖代码；WebUI 写入按钮禁用；README、Xiaomi Edition 文档和 PR 说明同步更新。
+- 保留只读 Profile / 运行时候选分析及历史事务恢复入口。
+- CI run #765 通过（Shell/JS 检查、Xiaomi 安全测试、模块 ZIP 构建与完整性校验）；不代表真机字体渲染验证。
+
+
 ## v4.1.0-rc.2 (2026-12-11) — Xiaomi Edition
 
 ### 产品方向
