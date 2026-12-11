@@ -166,6 +166,14 @@ ofx_apply() {
     done
   fi
 
+  # Unwind any legacy theme-copy font before applying the runtime map.
+  # Rollback is idempotent and refuses to overwrite third-party modifications.
+  _theme_restore=$(MODDIR="$MODDIR" sh "$MODDIR/mount/backend/theme_copy.sh" rollback 2>/dev/null)
+  case "$_theme_restore" in
+    *'"ok":true'*) ;;
+    *) ofx_apply_error "THEME_COPY_RESTORE_FAILED" "旧主题字体链未能确认恢复，已停止叠加新的系统字体映射。"; return 1 ;;
+  esac
+
   printf 'Roboto-Regular.ttf\tlatin-source.ttf\tsystem\nMiSansL3.otf\tcjk-source.ttf\tsystem\nNotoSansCJK-Regular.ttc\tOmniFont-Xiaomi-CJK.ttc\tsystem\n' > "$WORK/plan.tsv"
   _apply_out=$(OFX_MOUNT_FONTS_DIR="$WORK" sh "$MOUNT_BACKEND" apply "$WORK/plan.tsv" 2>/dev/null)
   case "$_apply_out" in *'"ok":true'*) ;; *) ofx_apply_error "MOUNT_APPLY_FAILED" "systemless overlay 后端拒绝应用；请查看模块日志。"; return 1 ;; esac
