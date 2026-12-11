@@ -78,6 +78,11 @@ jobs:
           sh -n module/core/xiaomi/mount-visibility.sh
           sh -n test/xiaomi-mount-visibility.sh
           sh test/xiaomi-mount-visibility.sh
+      - name: Check SFNT and TTC validation
+        run: |
+          sh -n module/font/engine.sh
+          sh -n test/font-engine-validation.sh
+          sh test/font-engine-validation.sh
       - name: Check updater version comparison
         run: sh test/update-version.sh
       - name: Check shared font operation lock
