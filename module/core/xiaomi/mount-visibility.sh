@@ -85,9 +85,11 @@ for NAME in Roboto-Regular.ttf MiSansL3.otf NotoSansCJK-Regular.ttc; do
   printf '{"name":'; ofx_q "$NAME"
   printf ',"server_visible":'; _json_bool "$VISIBLE"
   printf ',"server_file_status":'; ofx_q "$SERVER_HASH"
-  printf ',"server_sha256":'; ofx_q "$([ "$VISIBLE" = 1 ] && echo "$SERVER_HASH" || echo null)"
+  printf ',"server_sha256":'
+  if [ "$VISIBLE" = 1 ]; then ofx_q "$SERVER_HASH"; else printf null; fi
   printf ',"module_payload_status":'; ofx_q "$PAYLOAD_HASH"
-  printf ',"module_payload_sha256":'; ofx_q "$([ "$PAYLOAD_HASH" != missing ] && [ "$PAYLOAD_HASH" != inaccessible ] && [ "$PAYLOAD_HASH" != unavailable ] && echo "$PAYLOAD_HASH" || echo null)
+  printf ',"module_payload_sha256":'
+  case "$PAYLOAD_HASH" in missing|inaccessible|unavailable) printf null ;; *) ofx_q "$PAYLOAD_HASH" ;; esac
   printf ',"payload_matches_server_view":'; _json_bool "$MATCH"
   printf '}'
 done
