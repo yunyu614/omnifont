@@ -35,6 +35,13 @@ _validate_font_file() {
     fi
 }
 
+# K100PM（songyuan / M098FE）走已实机验证的主题字体精确替换后端。
+_is_k100pm() {
+    . "$MODDIR/core/xiaomi/legacy-boot-gate.sh" 2>/dev/null || return 1
+    ofx_is_k100pm "$(getprop ro.product.device 2>/dev/null)" "$(getprop ro.product.model 2>/dev/null)"
+}
+_theme_exact() { exec sh "$MODDIR/mount/backend/theme_exact.sh" "$@"; }
+
 CMD="$1"
 shift 2>/dev/null
 
@@ -390,6 +397,7 @@ apply)
     N="$1"; MODE="${2:-global}"
     case "$N" in ''|*/*|..*) echo '{"ok":false,"error":"非法字体名"}'; exit 1 ;; esac
     case "$MODE" in global|cjk|latin) ;; *) echo '{"ok":false,"error":"应用模式只能是 global / cjk / latin"}'; exit 1 ;; esac
+    if _is_k100pm; then _theme_exact apply "$N"; fi
     ROM_NOW=$(sh "$MODDIR/engine/detector.sh" rom 2>/dev/null)
     case "$ROM_NOW:$MODE" in
         HyperOS:cjk|HyperOS:latin|MIUI:cjk|MIUI:latin)
@@ -470,6 +478,7 @@ apply)
     fi
     ;;
 rollback)
+    if _is_k100pm; then _theme_exact rollback; fi
     [ ! -f "$CONFDIR/manual" ] || { echo '{"ok":false,"error":"当前处于手动覆盖模式，请先还原系统字体后再执行自动回退"}'; exit 1; }
     PREV=$(cat "$CONFDIR/previous" 2>/dev/null | tr -d '\r\n')
     [ -n "$PREV" ] || { echo '{"ok":false,"error":"没有可回退的字体"}'; exit 1; }
@@ -559,7 +568,10 @@ clear-split)
         echo '{"ok":true,"cleared":true}'
     fi
     ;;
-restore)  sh "$MODDIR/bin/restore.sh" ;;
+restore)
+    if _is_k100pm; then _theme_exact rollback; fi
+    sh "$MODDIR/bin/restore.sh"
+    ;;
 
 # ---------- 删除字体 ----------
 font-del)

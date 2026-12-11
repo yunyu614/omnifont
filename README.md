@@ -25,6 +25,8 @@
 
    重启后生效。查状态用 `xiaomi-theme status`，验收用 `xiaomi-theme verify`。
 
+   > 小米 / Redmi 机型上，WebUI 里点「应用」也会走同一条路径：模块会先自动检查字符覆盖，缺字的字体直接拒绝并说明原因，通过后才写入。
+
 ## 怎么还原（`xiaomi-theme rollback`）
 
 想换回系统原字体时，执行：

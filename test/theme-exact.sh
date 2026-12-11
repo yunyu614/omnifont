@@ -14,6 +14,11 @@ cat > "$TMP/mod/font/engine.sh" <<'EOF'
 case "$1" in
     format) printf 'TTF\n' ;;
     validate) printf '{"ok":true}\n' ;;
+    uro)
+        case "$2" in
+            *bad*) printf '{"ok":true,"uro":{"mapped":1000,"total":20992},"latin":{"mapped":50,"total":95},"punct":{"mapped":10,"total":20}}\n' ;;
+            *) printf '{"ok":true,"uro":{"mapped":20900,"total":20992},"latin":{"mapped":95,"total":95},"punct":{"mapped":20,"total":20}}\n' ;;
+        esac ;;
 esac
 EOF
 # Android-only SELinux tools are absent on the host: emulate a label query.
@@ -46,6 +51,7 @@ base=$(sha256sum "$target" | cut -d' ' -f1)
 } > "$TMP/mod/backup/theme-orig/meta.txt"
 printf 'candidate-font' > "$TMP/mod/fonts/good.ttf"
 printf 'other-font' > "$TMP/mod/fonts/other.ttf"
+printf 'bad-font' > "$TMP/mod/fonts/bad.ttf"
 good=$(sha256sum "$TMP/mod/fonts/good.ttf" | cut -d' ' -f1)
 run() {
     MODDIR="$TMP/mod" OMNI_CONFIG_DIR="$TMP/mod/config" OMNI_FONTS="$TMP/mod/fonts" \
@@ -59,9 +65,12 @@ expect_fail() { if run "$@" >/dev/null 2>&1; then echo "unexpected success: $*";
 expect_fail apply good.ttf
 expect_fail certify deadbeef
 run capture >/dev/null || { echo 'capture failed'; exit 1; }
-expect_fail apply good.ttf
+run apply good.ttf >/dev/null || { echo 'auto-certified apply failed'; exit 1; }
+run rollback >/dev/null
+expect_fail apply bad.ttf
 run certify "$good" >/dev/null
 [ "$(run allowed)" = "$good" ]
+expect_fail apply bad.ttf
 expect_fail apply missing.ttf
 expect_fail apply ../good.ttf
 expect_fail apply "$(printf 'x')"
@@ -101,5 +110,13 @@ run adopt other.ttf >/dev/null 2>&1 && { echo 'adopt accepted a different font';
 run adopt good.ttf >/dev/null || { echo 'adopt failed'; exit 1; }
 run verify | grep -q '"state":"applied"'
 run rollback >/dev/null || { echo 'rollback after adopt failed'; exit 1; }
+[ "$(sha256sum "$target" | cut -d' ' -f1)" = "$base" ]
+# 已应用状态下直接切换字体（不需要先还原基线）。
+run rollback >/dev/null
+run apply good.ttf >/dev/null
+printf 'third-font' > "$TMP/mod/fonts/third.ttf"
+run apply third.ttf >/dev/null || { echo 'switch from applied state failed'; exit 1; }
+run verify | grep -q '"state":"applied"'
+run rollback >/dev/null
 [ "$(sha256sum "$target" | cut -d' ' -f1)" = "$base" ]
 printf '%s\n' 'HyperOS exact theme backend: PASS'

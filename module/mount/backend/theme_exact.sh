@@ -94,6 +94,19 @@ _allowed_has() {
     awk -v h="$1" '$1==h && length($1)==64 && $1 !~ /[^0-9a-f]/ {found=1} END {exit !found}' "$ALLOWED" 2>/dev/null
 }
 
+# 字符覆盖门禁：只放行覆盖完整的字体（缺字字体会满屏方块）。
+# 与 unicode 的区间统计不同，engine.sh uro 只统计真正映射到非 0 glyph 的码位。
+_gate() {
+    gsrc=$1
+    greport=$(sh "$MODDIR/font/engine.sh" uro "$gsrc" 2>/dev/null) || return 2
+    guro=$(printf '%s' "$greport" | sed -n 's/.*"uro":{"mapped":\([0-9][0-9]*\).*/\1/p')
+    glat=$(printf '%s' "$greport" | sed -n 's/.*"latin":{"mapped":\([0-9][0-9]*\).*/\1/p')
+    gpun=$(printf '%s' "$greport" | sed -n 's/.*"punct":{"mapped":\([0-9][0-9]*\).*/\1/p')
+    [ -n "$guro" ] && [ -n "$glat" ] && [ -n "$gpun" ] || return 2
+    GATE_TEXT="汉字 $guro/20992、英文 $glat/95、标点 $gpun/20"
+    [ "$guro" -ge 19943 ] && [ "$glat" -ge 90 ] && [ "$gpun" -ge 18 ]
+}
+
 _certify() {
     h="$1"
     [ "${#h}" -eq 64 ] || { fail INVALID_HASH '需要 64 位十六进制 SHA-256'; return 1; }
@@ -142,15 +155,26 @@ _apply() {
     case "$name" in ''|.|..|*/*) fail BAD_FONT '需要 fonts/ 目录内的字体文件名'; return 1 ;; esac
     src="$FONTS/$name"
     [ -f "$src" ] && [ ! -L "$src" ] || { fail FONT_MISSING '候选字体不存在或不是普通文件'; return 1; }
-    _at_baseline || { fail BASELINE_INVALID '基线或原始备份校验失败，拒绝写入'; return 1; }
+    _record_valid || { fail BASELINE_INVALID '基线记录或原始备份校验失败，拒绝写入'; return 1; }
     cand=$(sha "$src") || { fail HASH_UNAVAILABLE '无法读取候选字体哈希'; return 1; }
     base=$(_base_field sha256)
     [ "$cand" != "$base" ] || { fail ALREADY_BASELINE '候选与原字体相同'; return 1; }
-    _allowed_has "$cand" || { fail FONT_NOT_CERTIFIED '候选字体的 SHA-256 未通过离线认证'; return 1; }
+    if ! _allowed_has "$cand"; then
+        _gate "$src" || {
+            fail COVERAGE "字体覆盖不足（${GATE_TEXT:-无法读取 cmap}），要求汉字≥19943、英文≥90、标点≥18；换上去会缺字乱码"
+            return 1
+        }
+        _certify "$cand" >/dev/null || { fail CERTIFY '无法记录覆盖认证结果'; return 1; }
+    fi
     fmt=$(sh "$MODDIR/font/engine.sh" format "$src" 2>/dev/null)
     case "$fmt" in TTF|OTF) ;; *) fail FONT_FORMAT '候选字体格式无效或为字体集合'; return 1 ;; esac
     sh "$MODDIR/font/engine.sh" validate "$src" >/dev/null 2>&1 || { fail FONT_STRUCTURE '候选字体结构校验失败'; return 1; }
-    [ "$(sha "$TARGET")" = "$base" ] || { fail TARGET_CHANGED '主题字体已不是基线字节，拒绝覆盖'; return 1; }
+    cur=$(sha "$TARGET") || cur=""
+    prev=""; [ -f "$APPLIED" ] && prev=$(cat "$APPLIED" 2>/dev/null)
+    if [ "$cur" != "$base" ]; then
+        [ -n "$prev" ] && [ "$cur" = "$prev" ] ||
+            { fail TARGET_CHANGED '主题字体既不是基线也不是本模块写入的字节，拒绝覆盖'; return 1; }
+    fi
     lock="$THEME_DIR/.omnifont-theme-exact-lock"
     mkdir "$lock" 2>/dev/null || { fail BUSY '另一个主题字体写入正在进行'; return 1; }
     tmp=""
@@ -168,7 +192,7 @@ _apply() {
     command -v chcon >/dev/null 2>&1 && [ -n "$c" ] && chcon "$c" "$tmp" 2>/dev/null || { fail LABEL '无法设置 SELinux 标签'; return 1; }
     [ "$(label_of "$tmp")" = "$c" ] || { fail LABEL_VERIFY '临时文件 SELinux 标签不符'; return 1; }
     sync "$tmp" 2>/dev/null || { fail SYNC '临时文件同步失败'; return 1; }
-    [ "$(sha "$TARGET")" = "$base" ] || { fail TARGET_CHANGED '写入前目标被改动'; return 1; }
+    [ "$(sha "$TARGET")" = "$cur" ] || { fail TARGET_CHANGED '写入前目标被改动'; return 1; }
     mv -T "$tmp" "$TARGET" </dev/null || { fail RENAME '原子替换失败'; return 1; }
     tmp=""
     sync "$THEME_DIR" 2>/dev/null || { printf '%s' "$cand" > "$APPLIED"; fail SYNC_DIR '替换已发生但目录同步失败，需重启后核对'; return 1; }

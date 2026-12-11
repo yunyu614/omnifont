@@ -644,6 +644,135 @@ _coverage() {
     fi
 }
 
+# Unicode 精确覆盖：只统计 cmap 中真正映射到非 0 glyph 的码位。
+# 与 unicode 的区间统计不同，缺字字体会在这里暴露（声明区间不等于有字形）。
+_uro_coverage() {
+    base=$(_face_offset 0 2>/dev/null || echo 0)
+    [ -n "$base" ] || base=0
+    r=$(find_table "$F" "cmap" "$base" 2>/dev/null) || { echo '{"ok":false,"error":"无 cmap 表"}'; return 1; }
+    set -- $r
+    coff=$1; clen=$2
+    [ -n "$clen" ] && [ "$clen" -gt 16 ] 2>/dev/null || { echo '{"ok":false,"error":"cmap 表长度异常"}'; return 1; }
+    TMPROOT="$MODDIR/tmp"
+    mkdir -p "$TMPROOT" 2>/dev/null || { echo '{"ok":false,"error":"无法创建字体解析临时目录"}'; return 1; }
+    chmod 0700 "$TMPROOT" 2>/dev/null
+    TMP="$TMPROOT/omnifont_uro.$$"
+    dd if="$F" bs=1 skip="$coff" count="$clen" 2>/dev/null | od -An -tu1 -v > "$TMP" 2>/dev/null
+    awk '
+    BEGIN {
+        split("12289 12290 65292 65281 65311 12298 12299 8216 8217 8220 8221 12304 12305 65307 65306 65288 65289 8212 8230 183", P, " ")
+        nP = 20
+        uro = 0; lat = 0; pun = 0; work = 0
+    }
+    { for (i = 1; i <= NF; i++) b[n++] = $i + 0 }
+    function u16(p) { return b[p] * 256 + b[p+1] }
+    function u32(p) { return ((b[p] * 256 + b[p+1]) * 256 + b[p+2]) * 256 + b[p+3] }
+    function lo(a, c) { return (a > c) ? a : c }
+    function hi(a, c) { return (a < c) ? a : c }
+    # 连续区间 [gs,ge] 映射到 gid = base + (c - gs)；zero 为 gid==0 的码位（无则 -1）。
+    # 参数里多写的是局部变量，避免污染外层循环变量。
+    function addContig(gs, ge, base, zero,   a, z, cnt, k, c, g) {
+        a = lo(gs, 19968); z = hi(ge, 40959)
+        if (z >= a) {
+            cnt = z - a + 1
+            if (zero >= a && zero <= z) cnt--
+            uro += cnt
+        }
+        a = lo(gs, 32); z = hi(ge, 126)
+        if (z >= a) {
+            cnt = z - a + 1
+            if (zero >= a && zero <= z) cnt--
+            lat += cnt
+        }
+        for (k = 1; k <= nP; k++) {
+            c = P[k] + 0
+            if (c < gs || c > ge || c == zero) continue
+            g = base + (c - gs)
+            if (g != 0) pun++
+        }
+    }
+    END {
+        if (n < 16) { print "{\"ok\":false,\"error\":\"cmap 数据不足\"}"; exit 1 }
+        ntab = b[2] * 256 + b[3]
+        off4 = -1; off12 = -1
+        for (t = 0; t < ntab; t++) {
+            sp = 4 + t * 8
+            if (sp + 7 >= n) break
+            so = u32(sp + 4)
+            if (so + 3 >= n) continue
+            f = u16(so)
+            if (f == 12 && off12 < 0) off12 = so
+            if (f == 4 && off4 < 0) off4 = so
+        }
+        if (off12 >= 0) {
+            ng = u32(off12 + 12)
+            for (g = 0; g < ng; g++) {
+                gp = off12 + 16 + g * 12
+                if (gp + 11 >= n) break
+                gs = u32(gp); ge = u32(gp + 4); sg = u32(gp + 8)
+                if (ge < gs) continue
+                addContig(gs, ge, sg, (sg == 0) ? gs : -1)
+            }
+            fmt = 12
+        } else if (off4 >= 0) {
+            segx2 = u16(off4 + 6)
+            segs = int(segx2 / 2)
+            for (i = 0; i < segs; i++) {
+                ep = off4 + 14 + i * 2
+                sp2 = off4 + 16 + segs * 2 + i * 2
+                if (ep + 1 >= n || sp2 + 1 >= n) break
+                ec = u16(ep); sc = u16(sp2)
+                if (sc > ec) continue
+                dp = off4 + 16 + 4 * segs + i * 2
+                rp = off4 + 16 + 6 * segs + i * 2
+                if (dp + 1 >= n || rp + 1 >= n) break
+                d = u16(dp); ro = u16(rp)
+                if (ro == 0) {
+                    zc = (d % 65536 == 0) ? -1 : (65536 - (d % 65536))
+                    addContig(sc, ec, 1, zc); continue
+                }
+                a = lo(sc, 19968); z = hi(ec, 40959)
+                if (z >= a) {
+                    work += z - a + 1
+                    if (work > 400000) { print "{\"ok\":false,\"error\":\"cmap 结构过于复杂\"}"; exit 1 }
+                    for (c = a; c <= z; c++) {
+                        q = rp + ro + 2 * (c - sc)
+                        if (q + 1 >= n) continue
+                        gid = b[q] * 256 + b[q+1]
+                        if (gid != 0) { gid = (gid + d) % 65536; if (gid != 0) uro++ }
+                    }
+                }
+                a = lo(sc, 32); z = hi(ec, 126)
+                if (z >= a) {
+                    for (c = a; c <= z; c++) {
+                        q = rp + ro + 2 * (c - sc)
+                        if (q + 1 >= n) continue
+                        gid = b[q] * 256 + b[q+1]
+                        if (gid != 0) { gid = (gid + d) % 65536; if (gid != 0) lat++ }
+                    }
+                }
+                for (k = 1; k <= nP; k++) {
+                    c = P[k] + 0
+                    if (c < sc || c > ec) continue
+                    q = rp + ro + 2 * (c - sc)
+                    if (q + 1 >= n) continue
+                    gid = b[q] * 256 + b[q+1]
+                    if (gid != 0) { gid = (gid + d) % 65536; if (gid != 0) pun++ }
+                }
+            }
+            fmt = 4
+        } else {
+            print "{\"ok\":false,\"error\":\"没有可用的 cmap 子表（format 4/12）\"}"
+            exit 1
+        }
+        printf "{\"ok\":true,\"cmapFormat\":%d,\"uro\":{\"mapped\":%d,\"total\":20992},\"latin\":{\"mapped\":%d,\"total\":95},\"punct\":{\"mapped\":%d,\"total\":20}}\n", fmt, uro, lat, pun
+    }
+    ' "$TMP" 2>/dev/null
+    RC=$?
+    rm -f "$TMP" 2>/dev/null
+    return $RC
+}
+
 case "$1" in
     info)
         BASE=$(_face_offset 0)
@@ -663,11 +792,12 @@ case "$1" in
     ttc-faces) _faces ;;
     validate)  _validate ;;
     coverage)  _coverage ;;
+    uro)       _uro_coverage ;;
     cmap)      _cmap_ok ;;
     unicode)   _unicode_coverage ;;
     faces)     _faces_report ;;
     format)    _fmt ;;
     *)
-        echo "用法: font/engine.sh info|weight|glyphs|variable|faces|validate|coverage|cmap|format <file>"
+        echo "用法: font/engine.sh info|weight|glyphs|variable|faces|validate|coverage|uro|cmap|format <file>"
         ;;
 esac
