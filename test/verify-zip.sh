@@ -89,6 +89,8 @@ printf '%s' "$LIST" | grep -q " webroot/v4/xiaomi-target-preview.js$" && ok "xia
 _mp=$(mktemp 2>/dev/null || echo /tmp/.on_mp.$$)
 unzip -p "$ZIP" module.prop 2>/dev/null > "$_mp"
 if grep -q '^webui=' "$_mp" 2>/dev/null; then ok "module.prop 声明 webui=1"; else bad "module.prop 缺 webui 声明"; fi
+if printf '%s' "$LIST" | grep -qE ' tmp/| omnifont\.log'; then bad "包内混入运行时临时文件"; else ok "无运行时临时文件"; fi
+
 rm -f "$_mp" 2>/dev/null
 
 sect "垃圾文件"

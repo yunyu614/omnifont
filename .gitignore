@@ -30,6 +30,7 @@ Thumbs.db
 *.swp
 
 # 运行时缓存
+module/tmp/
 module/config/scan-cache.json
 module/config/scan-cache.key
 module/config/boot-state

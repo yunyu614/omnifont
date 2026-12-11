@@ -210,7 +210,7 @@ jobs:
         run: grep -q 'app.js?v=__BUILD__' module/webroot/index.html
       - name: Ensure no transient backup is packaged
         run: |
-          if unzip -l dist/*.zip | grep -E '\.index\.html\.bak|index\.html\.tmp'; then
-            echo "transient WebUI file found in package"
+          if unzip -l dist/*.zip | grep -E '\.index\.html\.bak|index\.html\.tmp| tmp/omnifont_'; then
+            echo "transient file found in package"
             exit 1
           fi
