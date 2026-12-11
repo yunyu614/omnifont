@@ -497,7 +497,7 @@
         <pre id="xiaomiProfileOut" class="result" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto"></pre>
         <div class="note" style="margin-top:12px">
           K100PM 当前仅开放只读诊断与历史事务恢复，字体写入已安全锁定。
-          最新完整报告未发现 MiSansVF.ttf；MiSansL3.otf 属于通用 zh 回退，zh-Hans 的 XML 与 FontManager 运行时候选指向 NotoSansCJK-Regular.ttc face 2。繁体中文为 face 3，韩文为 face 1；日文 XML 为 face 0，但运行时 dump 未提供明确 index。
+          两份报告存在时间差：2026-12-10 历史 XML 曾声明 sans-serif → MiSansVF_Overlay、zh-Hans → MiSansVF，但同一时点 FontManager runtime 仍是 Roboto + NotoSansCJK face 2；2026-12-11 候选 813 的较新 XML 已无 MiSansVF，zh-Hans 仍为 NotoSansCJK face 2。旧 XML 不能当作当前活动映射。
         </div>
         <div class="actions">
           <button class="btn ghost sm" id="btnXiaomiApply" disabled>字体写入暂未开放</button>
