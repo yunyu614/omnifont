@@ -11,6 +11,8 @@ printf '1 0 0:1 / /system rw,relatime - ext4 /dev/block/system rw\n' > "$TMP/pro
 printf 'system-server-view\n' > "$TMP/proc/1234/root/system/fonts/Roboto-Regular.ttf"
 printf 'other-view\n' > "$TMP/proc/1234/root/system/fonts/MiSansL3.otf"
 printf 'payload\n' > "$TMP/module/system/fonts/Roboto-Regular.ttf"
+printf 'system-server-vf\n' > "$TMP/proc/1234/root/system/fonts/MiSansVF.ttf"
+printf 'different-vf-payload\n' > "$TMP/module/system/fonts/MiSansVF.ttf"
 MODDIR="$TMP/module" OFX_PROC_ROOT="$TMP/proc" OFX_SYSTEM_SERVER_PID=1234 sh "$ROOT/module/core/xiaomi/mount-visibility.sh" > "$TMP/out.json"
 OFX_PROC_ROOT="$TMP/proc" OFX_SYSTEM_SERVER_PID=1234 sh "$ROOT/module/bin/omni.sh" xiaomi-mount-visibility > "$TMP/bridge.json"
 node - "$TMP/bridge.json" <<'NODE'
