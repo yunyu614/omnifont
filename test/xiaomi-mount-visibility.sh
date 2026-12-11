@@ -23,6 +23,7 @@ const fs=require('node:fs');
 const x=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 if(x.status!=='observed') throw Error('probe did not observe process');
 if(x.same_mount_namespace!==false) throw Error('namespace mismatch was not detected');
+if(x.server_font_root_access!=='readable') throw Error('server font root access state missing');
 const r=x.font_files.find(f=>f.name==='Roboto-Regular.ttf');
 if(!r || !r.server_visible || r.payload_matches_server_view) throw Error('different server view/payload not distinguished');
 NODE
