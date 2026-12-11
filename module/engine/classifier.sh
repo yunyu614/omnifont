@@ -49,6 +49,17 @@ awk -F'\t' '!seen[$5]++ { print $5"\t"$1"\t"$2 }' "$TMPD/.xml" > "$TMPD/.ref"
 awk -F'\t' '$2=="sans-serif" || $2=="" { print $1 }' "$TMPD/.ref" | sort -u > "$TMPD/.core_files"
 CORE_LIST=$(tr '\n' ' ' < "$TMPD/.core_files" 2>/dev/null)
 
+# 将 XML 引用和真实路径一次性关联，避免每个槽位反复启动 awk。
+printf '%s\n' "$SLOT_PATHS" | awk -F'\t' 'NF >= 2 { print $1"\t"$2 }' > "$TMPD/.paths"
+awk -F'\t' '
+    FILENAME == ARGV[1] { if (!($1 in fam)) { fam[$1]=$2; lang[$1]=$3 } ; next }
+    FILENAME == ARGV[2] { if (!($1 in path)) path[$1]=$2; next }
+    FILENAME == ARGV[3] {
+        printf "%s\t%s\t%s\t%s\t%s\t%s\n", $1, $2, $3,
+            fam[$1], lang[$1], path[$1]
+    }
+' "$TMPD/.ref" "$TMPD/.paths" "$TMPD/.slots" > "$TMPD/.enriched"
+
 TSV=0
 [ "$1" = "tsv" ] && TSV=1
 
@@ -126,7 +137,6 @@ while IFS='	' read -r name part size; do
             role="fallback"; risk="medium"
             cov=""
         else
-            path=$(printf '%s\n' "$SLOT_PATHS" | awk -F'\t' -v n="$name" '$1==n{print $2; exit}')
             cov=""
             # 用真实 cmap 覆盖率判定（lang.sh 有缓存），不再用字形数阈值：
             # 藏文/阿拉伯文字体字形数常在 500~8000 之间，会被旧的 latin 阈值误判。
@@ -156,7 +166,7 @@ while IFS='	' read -r name part size; do
         "$(printf '%s' "$lang" | sed 's/"/\\"/g')"
     fi
     FIRST=0
-done < "$TMPD/.slots"
+done < "$TMPD/.enriched"
 [ "$TSV" = "0" ] && printf ']}\n'
 
 # tsv 模式：把累积结果输出并落盘缓存
