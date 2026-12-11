@@ -27,6 +27,33 @@ ADAPTJSON=$(sh "$MODDIR/engine/adapter.sh" json 2>/dev/null)
 MGR=$(printf '%s' "$ENVJSON" | sed -n 's/.*"manager":"\([^"]*\)".*/\1/p')
 ROM=$(printf '%s' "$ADAPTJSON" | sed -n 's/.*"rom":"\([^"]*\)".*/\1/p')
 STRAT=$(printf '%s' "$ADAPTJSON" | sed -n 's/.*"strategy":"\([^"]*\)".*/\1/p')
+SDK=$(getprop ro.build.version.sdk 2>/dev/null | tr -cd '0-9')
+[ -n "$SDK" ] || SDK=0
+CAPJSON=$(sh "$MODDIR/engine/adapter.sh" capability 2>/dev/null)
+MM_DETECTED=$(printf '%s' "$CAPJSON" | sed -n 's/.*"metamodule_detected":\([0-9]*\).*/\1/p')
+MM_TYPE=$(printf '%s' "$CAPJSON" | sed -n 's/.*"metamodule_type":"\([^"]*\)".*/\1/p')
+MOUNT_BACKEND=$(printf '%s' "$CAPJSON" | sed -n 's/.*"backend":"\([^"]*\)".*/\1/p')
+MOUNT_LEVEL=$(printf '%s' "$CAPJSON" | sed -n 's/.*"support_level":"\([^"]*\)".*/\1/p')
+MOUNT_REASON=$(printf '%s' "$CAPJSON" | sed -n 's/.*"reason":"\([^"]*\)".*/\1/p')
+case "$MM_TYPE" in
+    hybrid_mount) MM_NAME="Hybrid Mount" ;;
+    magic_mount) MM_NAME="Magic Mount" ;;
+    "") MM_NAME="" ;;
+    *) MM_NAME="$MM_TYPE" ;;
+esac
+if [ "$MM_DETECTED" = 1 ]; then
+    MOUNT_LABEL="$MM_NAME（能力已识别）"
+elif [ "$MGR" = Magisk ]; then
+    MOUNT_LABEL="Magisk 原生挂载"
+else
+    MOUNT_LABEL="未检测到元模块"
+fi
+case "$MOUNT_LEVEL" in
+    capability_detected) MOUNT_REASON="已识别 $MM_NAME / $MOUNT_BACKEND；挂载可用性尚未经过本机实测。" ;;
+    needs_provider) MOUNT_REASON="未检测到已声明的挂载提供方，当前不能确认 systemless 挂载能力。" ;;
+    unsupported) MOUNT_REASON="当前管理器或挂载环境未通过能力检查。" ;;
+    *) [ -n "$MOUNT_REASON" ] || MOUNT_REASON="挂载方式仅表示能力探测结果，不代表字体已成功挂载。" ;;
+esac
 
 # 配置状态必须先初始化：后面的 theme / mount 判断会使用 APPLIED。
 APPLIED=false
@@ -147,8 +174,8 @@ fi
 
 VER=$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1)
 [ -n "$VER" ] || VER="unknown"
-printf '{"ok":true,"module":"%s","manager":%s,"rom":%s,"strategy":%s,"current":%s,"cjk":%s,"latin":%s,"level":%s,"previous":%s,"applied":%s,"linkGenerated":%s,"mapped":%s,"visible":%s,"mounted":%s,"verified":%s,"protect":%s,"phase":%s,"autoDisabled":%s,"slots":%s,"slotTotal":%s,"slotProtected":%s,"fonts":[%s]}\n' \
-    "$VER" "$(jstr "$MGR")" "$(jstr "$ROM")" "$(jstr "$STRAT")" \
+printf '{"ok":true,"module":"%s","manager":%s,"rom":%s,"sdk":%s,"strategy":%s,"metamodule":%s,"metamoduleName":%s,"mountLabel":%s,"mountBackend":%s,"mountSupportLevel":%s,"mountReason":%s,"current":%s,"cjk":%s,"latin":%s,"level":%s,"previous":%s,"applied":%s,"linkGenerated":%s,"mapped":%s,"visible":%s,"mounted":%s,"verified":%s,"protect":%s,"phase":%s,"autoDisabled":%s,"slots":%s,"slotTotal":%s,"slotProtected":%s,"fonts":[%s]}\n' \
+    "$VER" "$(jstr "$MGR")" "$(jstr "$ROM")" "$SDK" "$(jstr "$STRAT")" "$(jstr "$MM_DETECTED")" "$(jstr "$MM_NAME")" "$(jstr "$MOUNT_LABEL")" "$(jstr "$MOUNT_BACKEND")" "$(jstr "$MOUNT_LEVEL")" "$(jstr "$MOUNT_REASON")" \
     "$(jstr "$CUR")" "$(jstr "$CJKF")" "$(jstr "$LATF")" "$(jstr "$LEVEL")" "$(jstr "$PREV")" \
     "$APPLIED" "$LINK_GEN" "$MAPPED" "$VISIBLE" "$MOUNTED" "$VERIFIED" "$PROTECT" "$(jstr "$PHASE")" "$DISABLED" \
     "$SLOT_TOTAL" "$SLOT_TOTAL" "$SLOT_PROTECTED" \
