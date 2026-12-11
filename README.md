@@ -72,9 +72,10 @@ MIUI / HyperOS 不同系统版本可能具有不同字体配置。磁盘上的 X
 sh module/core/xiaomi/profile.sh detect
 sh module/core/xiaomi/profile.sh report
 sh module/core/xiaomi/profile.sh plan
+sh module/core/xiaomi/mount-visibility.sh
 ```
 
-profile 与 plan 为只读操作。K100PM 的 apply 是 fail-closed 安全门禁；restore 仅用于识别并恢复历史候选留下的匹配事务。分享诊断报告前，请检查设备型号、构建指纹和路径等隐私信息。
+profile、plan 和 mount-visibility 均为只读操作。mount-visibility 从 system_server 进程视角读取挂载命名空间、mountinfo 和字体文件指纹，并与模块 payload 对比。K100PM 的 apply 是 fail-closed 安全门禁；restore 仅用于识别并恢复历史候选留下的匹配事务。分享诊断报告前，请检查设备型号、构建指纹和路径等隐私信息。
 
 ## 构建与安装
 
