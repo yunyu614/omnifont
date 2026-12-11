@@ -19,7 +19,7 @@ grep -q "K100PM 字体写入被安全门禁阻止" "$ROOT/module/mount/core/appl
 grep -q 'id="btnXiaomiApply" disabled' "$ROOT/module/webroot/app.js"
 grep -q "magic_mount 回滚失败" "$ROOT/module/bin/restore.sh"
 grep -q 'writable.*false' "$PROFILE"
-grep -q 'earlier 2026-12-10 profile bundle' "$ROOT/docs/XIAOMI-EDITION.md"
+grep -q 'mi_fonts_customization.xml' "$ROOT/docs/XIAOMI-EDITION.md"
 
 # Source only for deterministic property/runtime fixture tests.
 OFX_TEST_SOURCE_ONLY=1 MODDIR="$ROOT/module" . "$PROFILE"
