@@ -65,12 +65,9 @@ TSV=0
 
 [ "$TSV" = "0" ] && printf '{"ok":true,"slots":['
 FIRST=1
-while IFS='	' read -r name part size; do
+while IFS='\t' read -r name part size fam lang path; do
     [ -z "$name" ] && continue
     lname=$(printf '%s' "$name" | tr 'A-Z' 'a-z')
-
-    fam=""; lang=""
-    [ -f "$TMPD/.ref" ] && { fam=$(awk -F'\t' -v n="$name" '$1==n{print $2; exit}' "$TMPD/.ref"); lang=$(awk -F'\t' -v n="$name" '$1==n{print $3; exit}' "$TMPD/.ref"); }
 
     role="unknown"; risk="medium"
 
