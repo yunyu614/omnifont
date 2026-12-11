@@ -199,15 +199,24 @@ ofx_plan() {
       [ -r "$_xf" ] && _xml_files="$_xml_files $_xf"
     done
   fi
-  _xml_map='[]'
+  _xml_status=unavailable
   if [ -n "$_xml_files" ] && [ -r "$MODDIR/core/xiaomi/xml-map.sh" ]; then
-    # Paths are fixed Android system paths; no user-controlled shell text.
-    _xml_map=$(sh "$MODDIR/core/xiaomi/xml-map.sh" scan $_xml_files 2>/dev/null) || _xml_map='[]'
+    _xml_status=observed
   fi
   printf '{"schema":"omnifont.xiaomi-plan.v1","ok":true,"writable":false,"code":"ADVISORY_ONLY",'
   printf '"rom":'; ofx_q "$OFX_ROM"; printf ',"runtime_status":'; ofx_q "$OFX_RUNTIME_STATUS"
-  printf ',"xml_mapping_status":'; [ "$_xml_map" = '[]' ] && ofx_q unavailable || ofx_q observed
-  printf ',"xml_families":%s' "$_xml_map"
+  printf ',"xml_mapping_status":'; ofx_q "$_xml_status"
+  printf ',"xml_families":'
+  if [ "$_xml_status" = observed ]; then
+    # Stream the scanner output directly. Do not store the complete XML map in
+    # a shell variable: Android's external printf can exceed ARG_MAX on large ROM XML.
+    # These are fixed system paths (or test fixtures), not arbitrary user input.
+    # shellcheck disable=SC2086
+    sh "$MODDIR/core/xiaomi/xml-map.sh" scan $_xml_files 2>/dev/null || printf '[]'
+  else
+    printf '[]'
+  fi
+  printf ','
   printf ',"candidate_count":%s,"blocked_reason":' "$_count"
   ofx_q "尚未证明候选字体的 cmap、字重、斜体、TTC face index、共享引用关系及当前管理器的启动挂载时序；当前版本只生成建议，不执行写入。"
   printf ',"candidates":['
