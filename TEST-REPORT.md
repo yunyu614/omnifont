@@ -8,6 +8,7 @@
 - 结果：**全部通过**
 - 构建产物：OmniFont-review-882（Artifact ID：16491368476）
 - Artifact SHA-256：3b66603337e011713f846557d742eeb6b48289d63dcb044bbd23a49c334f0af5
+- 内层模块 ZIP：OmniFont-v4.1.0-rc.2.zip（181,256 bytes），SHA-256：93b7d0f2e5341a6425137c4a733e6fe09d679d2162ecb4e59e2275846153f69a；已执行 unzip -t 校验
 - Artifact 大小：169,442 bytes；有效期至 2026-12-25
 
 ## 自动化验证
