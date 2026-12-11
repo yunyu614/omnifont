@@ -480,7 +480,7 @@
           字重/斜体变体及 TTC 字体集合；应用也可能缓存 Typeface、使用自带字体或自行绘制。
           <br><br>
           常规字体应用流程在 HyperOS/MIUI 上仍使用主题字体入口；这不等于覆盖 FontManager 的全部系统字体家族。
-          下方“小米专用实验性系统覆盖”是独立后端，仅在设备型号与运行时映射完全匹配时开放。请以运行时配置和开机挂载诊断判断实际覆盖范围。
+          下方小米字体写入入口当前锁定；Profile 与候选分析只读，开机诊断只用于采集运行时证据。
         </div>
         <div class="actions">
           <button class="btn ghost sm" id="btnRuntimeMap">读取运行时字体配置</button>
@@ -988,7 +988,6 @@
       } finally { busy(false); }
     };
 
-    const xiaomiApplyButton = $('#btnXiaomiApply');
     const xiaomiRestoreButton = $('#btnXiaomiRestore');
     if (xiaomiRestoreButton) xiaomiRestoreButton.onclick = async () => {
       const confirmed = await ask('恢复原系统字体',
