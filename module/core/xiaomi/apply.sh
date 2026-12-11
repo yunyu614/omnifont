@@ -31,10 +31,14 @@ ofx_apply() {
     ofx_apply_error "DEVICE_PROFILE_NOT_VALIDATED" "当前只识别 Redmi K100PM / songyuan / HyperOS / Android 17；其他设备只允许只读诊断。"
     return 1
   }
-  # The latest complete device report contains no MiSansVF.ttf. MiSansL3 is
-  # generic zh fallback; zh-Hans maps to NotoSansCJK TTC face 2, with further
-  # language/face references. No coherent write map is validated. Refuse.
-  ofx_apply_error "TARGET_MAP_INCOMPLETE" "最新完整报告未发现 MiSansVF.ttf；MiSansL3 属于通用 zh 回退，zh-Hans 指向 NotoSansCJK TTC face 2，其他语言共享 face 关系尚未完整验证；已拒绝写入。"
+  # Current device evidence includes Xiaomi mi_fonts_customization.xml:
+  # new-locale-family / prepend / zh-Hans / MiSansVF. Base font XML also
+  # declares MiSansVF and a later Noto TTC face-2 family. The runtime dump,
+  # merged customization provenance, actual Typeface selection, binary face
+  # compatibility and shared TTC consumers are not yet fully reconciled.
+  # Keep the write path fail-closed; never infer active precedence from a
+  # single XML file or from locale labels alone.
+  ofx_apply_error "TARGET_MAP_INCOMPLETE" "已观察到小米 mi_fonts_customization.xml 将 MiSansVF 以 new-locale-family/prepend 加入 zh-Hans；基础 XML 另有 MiSansVF 与 NotoSansCJK TTC face 2。当前尚未证明 OEM 配置合并后的运行时优先级、实际 Typeface 选择、全部字体 face/axis 兼容性及 TTC 共享引用关系，继续拒绝写入。"
   return 1
 }
 ofx_restore() {
