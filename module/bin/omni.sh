@@ -251,7 +251,7 @@ slots-build)
     if [ "$CLASS_RC" -ne 0 ] || [ "$PLAN_RC" -ne 0 ]; then
         printf '{"ok":false,"error":"槽位分类或替换计划生成失败，状态无法确认","slots":[]}' > "$SLOT_TMP"
     else
-        awk -F '\t' -v planfile="$PLAN_FILE" -v genfile="$GEN_FILE" '
+        awk -F '\t' -v planfile="$PLAN_FILE" -v genpath="$GEN_FILE" '
         BEGIN {
             while ((getline line < planfile) > 0) {
                 n = split(line, p, "\t")
@@ -262,11 +262,11 @@ slots-build)
                 }
             }
             close(planfile)
-            while ((getline line < genfile) > 0) {
+            while ((getline line < genpath) > 0) {
                 split(line, g, "\t")
-                if (g[1] != "" && g[2] != "") { gen[g[1] "/" g[2]] = g[3]; genfile[g[1] "/" g[2]] = g[4] }
+                if (g[1] != "" && g[2] != "") { gen[g[1] "/" g[2]] = g[3]; gen_src[g[1] "/" g[2]] = g[4] }
             }
-            close(genfile)
+            close(genpath)
             first = 1
             printf "{\"ok\":true,\"slots\":["
         }
@@ -280,7 +280,7 @@ slots-build)
             st = "untouched"; cur = ""
             if (key in gen && gen[key] == "active") {
                 st = "active"
-                n2 = split(genfile[key], seg, "/")
+                n2 = split(gen_src[key], seg, "/")
                 cur = seg[n2]
             } else if (key in gen && gen[key] == "broken") {
                 st = "broken"
@@ -299,13 +299,18 @@ slots-build)
         }
         END { printf "]}\n" }
         ' "$CLASS_FILE" > "$SLOT_TMP"
+        AWK_RC=$?
+        if [ "$AWK_RC" -ne 0 ] || [ ! -s "$SLOT_TMP" ]; then
+            printf '{"ok":false,"error":"槽位结果生成失败（解析器退出码：%s）","slots":[]}' "$AWK_RC" > "$SLOT_TMP"
+        fi
     fi
 
     BOOT_ID_NOW=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
     [ -n "$BOOT_ID_NOW" ] || BOOT_ID_NOW=$(getprop ro.boot.bootreason 2>/dev/null)
     TXN_NOW=$(cat "$MODDIR/config/mount-txn" "$MODDIR/backup/theme-orig/applied.sha256" 2>/dev/null | md5sum | awk '{print $1}')
     SLOT_NOW=$({ printf '%s\n' "$BOOT_ID_NOW" "$TXN_NOW"; getprop ro.build.fingerprint 2>/dev/null; sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1; for k in current cjk latin level; do printf '%s=' "$k"; cat "$MODDIR/config/$k" 2>/dev/null; done; } | md5sum | awk '{print $1}')
-    if [ -s "$SLOT_TMP" ] && [ "$WORK_KEY" = "$SLOT_NOW" ] && grep -q '"ok":true' "$SLOT_TMP" 2>/dev/null; then
+    if [ -s "$SLOT_TMP" ] && [ "$WORK_KEY" = "$SLOT_NOW" ]; then
+        # 成功和失败都缓存本次结果，避免失败时前端不断触发同一轮扫描。
         mv -f "$SLOT_TMP" "$SLOT_CACHE" && printf '%s' "$WORK_KEY" > "$SLOT_CACHE_KEY"
     fi
     rm -f "$CLASS_FILE" "$PLAN_FILE" "$GEN_FILE" 2>/dev/null
