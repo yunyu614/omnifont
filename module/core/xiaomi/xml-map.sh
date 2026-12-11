@@ -40,7 +40,7 @@ awk '
       style=attr(font_tag,"style"); if (style=="") style="normal"
       axes=""; font_file=""
       if (index(font_tag,"</font>")) {
-        font_file=font_tag; sub(/^.*>/,"",font_file); sub(/<\/font>.*/,"",font_file); font_file=trim(font_file); emit(); font_open=0
+        font_file=font_tag; gsub(/<[^>]*>/," ",font_file); font_file=trim(font_file); emit(); font_open=0
       } else { font_open=1; font_content="" }
     } else if (font_open) {
       if (index(line,"<axis")) {
@@ -51,7 +51,7 @@ awk '
       }
       if (index(line,"</font>")) {
         font_content=font_content " " line
-        font_file=font_content; sub(/^.*>/,"",font_file); sub(/<\/font>.*/,"",font_file); font_file=trim(font_file); emit(); font_open=0
+        font_file=font_content; gsub(/<[^>]*>/," ",font_file); font_file=trim(font_file); emit(); font_open=0
       } else font_content=font_content " " line
     }
     if (index(line,"</family>")) { family_open=0; font_open=0; lang="" }
