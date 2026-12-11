@@ -232,13 +232,47 @@ slots-build)
     # 不再把主题目标误判为普通 system/fonts 软链。
     ROM_NOW=$(sh "$MODDIR/engine/detector.sh" rom 2>/dev/null)
     if [ "$ROM_NOW" = "HyperOS" ] || [ "$ROM_NOW" = "MIUI" ]; then
-        if grep -q '^Roboto-Regular.ttf' "$PLAN_FILE" 2>/dev/null; then
+        # Xiaomi runtime overlay is a separate three-target backend. Do not
+        # collapse its evidence into the legacy theme-copy Roboto-only check.
+        XIAOMI_STATE="$MODDIR/config/xiaomi-runtime-overlay.state"
+        if [ -f "$XIAOMI_STATE" ]; then
+            TXN_OK=0
+            awk -F '\\t' '
+                NF >= 4 {
+                    n++
+                    if (!(($1 == "system") && ($2 == "Roboto-Regular.ttf" || $2 == "MiSansL3.otf" || $2 == "NotoSansCJK-Regular.ttc"))) bad=1
+                }
+                END { exit !(n == 3 && !bad) }
+            ' "$MODDIR/config/mount-txn" 2>/dev/null && TXN_OK=1
+            for spec in \
+                "Roboto-Regular.ttf:latin" \
+                "MiSansL3.otf:cjk" \
+                "NotoSansCJK-Regular.ttc:ttc"; do
+                slot=${spec%%:*}
+                kind=${spec#*:}
+                module_file="$MODDIR/system/fonts/$slot"
+                system_file="/system/fonts/$slot"
+                state_key="hash_$kind"
+                expected=$(sed -n "s/^$state_key=//p" "$XIAOMI_STATE" 2>/dev/null | head -1)
+                actual=$(cksum "$module_file" 2>/dev/null | awk '{print $1 ":" $2}')
+                if [ "$TXN_OK" = "1" ] && [ -s "$module_file" ] && [ -s "$system_file" ] && [ "$expected" = "$actual" ] && cmp -s "$module_file" "$system_file" 2>/dev/null; then
+                    case "$kind" in
+                        latin) source=$(sed -n 's/^latin=//p' "$XIAOMI_STATE" | head -1) ;;
+                        cjk) source=$(sed -n 's/^cjk=//p' "$XIAOMI_STATE" | head -1) ;;
+                        ttc) source="中文 TTC（face 2/3）" ;;
+                    esac
+                    printf 'system\\t%s\\tactive\\t%s\\n' "$slot" "$source" >> "$GEN_FILE"
+                elif [ "$TXN_OK" = "1" ] || [ -e "$module_file" ] || [ -L "$module_file" ]; then
+                    printf 'system\\t%s\\tbroken\\txiaomi-runtime-overlay\\n' "$slot" >> "$GEN_FILE"
+                fi
+            done
+        elif grep -q '^Roboto-Regular.ttf' "$PLAN_FILE" 2>/dev/null; then
             TV=$(sh "$MODDIR/mount/backend/theme_copy.sh" verify 2>/dev/null)
             case "$TV" in
-                *'"ok":true'*) printf 'system\tRoboto-Regular.ttf\tactive\ttheme-copy\n' >> "$GEN_FILE" ;;
+                *'"ok":true'*) printf 'system\\tRoboto-Regular.ttf\\tactive\\ttheme-copy\\n' >> "$GEN_FILE" ;;
                 *)
                     if [ -n "$(cat "$MODDIR/config/current" "$MODDIR/config/cjk" "$MODDIR/config/latin" 2>/dev/null)" ]; then
-                        printf 'system\tRoboto-Regular.ttf\tbroken\ttheme-copy\n' >> "$GEN_FILE"
+                        printf 'system\\tRoboto-Regular.ttf\\tbroken\\ttheme-copy\\n' >> "$GEN_FILE"
                     fi
                     ;;
             esac
