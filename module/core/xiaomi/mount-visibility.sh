@@ -68,6 +68,29 @@ if [ -r "$MOUNTINFO" ]; then
     }
   ' "$MOUNTINFO" 2>/dev/null
 fi
+printf '],"mountinfo_entries":['
+FIRST_ENTRY=1
+if [ -r "$MOUNTINFO" ]; then
+  awk '
+    {
+      sep=index($0," - ")
+      left=(sep ? substr($0,1,sep-1) : $0)
+      split(left,a," ")
+      mp=a[5]
+      if (mp=="/system" || mp=="/system/fonts" ||
+          mp=="/system_ext" || mp=="/system_ext/fonts" ||
+          mp=="/product" || mp=="/product/fonts" ||
+          mp=="/vendor" || mp=="/vendor/fonts" ||
+          mp=="/odm" || mp=="/odm/fonts" ||
+          mp=="/mi_ext" || mp=="/mi_ext/fonts" ||
+          mp=="/data" || mp=="/data/system/theme/fonts") print $0
+    }
+  ' "$MOUNTINFO" 2>/dev/null | while IFS= read -r ENTRY; do
+    [ "$FIRST_ENTRY" = 1 ] || printf ','
+    FIRST_ENTRY=0
+    ofx_q "$ENTRY"
+  done
+fi
 printf '],"font_files":['
 FIRST=1
 for NAME in Roboto-Regular.ttf MiSansVF.ttf MiSansVF_Overlay.ttf MiSansTCVF.ttf MiSansL3.otf NotoSansCJK-Regular.ttc NotoSerifCJK-Regular.ttc; do
@@ -75,6 +98,7 @@ for NAME in Roboto-Regular.ttf MiSansVF.ttf MiSansVF_Overlay.ttf MiSansTCVF.ttf 
   PAYLOAD="$MODDIR/system/fonts/$NAME"
   if [ "$SERVER_ROOT_ACCESS" = readable ]; then SERVER_HASH=$(_file_hash "$SERVER_FILE"); else SERVER_HASH=$SERVER_ROOT_ACCESS; fi
   PAYLOAD_HASH=$(_file_hash "$PAYLOAD")
+  LINK_TARGET=$(readlink "$SERVER_FILE" 2>/dev/null || true)
   VISIBLE=0
   [ "$SERVER_HASH" != missing ] && [ "$SERVER_HASH" != unavailable ] && [ "$SERVER_HASH" != inaccessible ] && VISIBLE=1
   MATCH=0
@@ -83,6 +107,8 @@ for NAME in Roboto-Regular.ttf MiSansVF.ttf MiSansVF_Overlay.ttf MiSansTCVF.ttf 
   FIRST=0
   printf '{"name":'; ofx_q "$NAME"
   printf ',"server_visible":'; _json_bool "$VISIBLE"
+  printf ',"symlink_target":'
+  if [ -n "$LINK_TARGET" ]; then ofx_q "$LINK_TARGET"; else printf null; fi
   printf ',"server_file_status":'; ofx_q "$SERVER_HASH"
   printf ',"server_sha256":'
   if [ "$VISIBLE" = 1 ]; then ofx_q "$SERVER_HASH"; else printf null; fi
