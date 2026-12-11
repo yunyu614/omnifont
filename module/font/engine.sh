@@ -54,48 +54,86 @@ _face_offset() {
 _name_field() {
     # nameID: 1 = family, 2 = subfamily, 4 = full name, 6 = PostScript
     # 原来漏传 nameID，name_field 拿到空参数直接失败，family 永远读不到。
-    name_field "$F" 1 2>/dev/null || echo ""
+    name_field "$F" 1 "$(_face_offset 0)" 2>/dev/null || echo ""
 }
 
 _validate() {
-    # 表目录完整性：每个表的 offset+length 不能超过文件大小
+    # Validate every SFNT face, not the TTC container header as if it were a face.
     SZ=$(_size)
-    N=$(num_tables "$F" 0)
-    [ -n "$N" ] && [ "$N" -gt 0 ] 2>/dev/null || { echo '{"ok":false,"error":"表数为零"}'; return 1; }
-    [ "$N" -lt 100 ] 2>/dev/null || { echo '{"ok":false,"error":"表数异常"}'; return 1; }
-    bad=0
-    i=0
+    N=$(_faces)
+    case "$N" in ''|*[!0-9]*) echo '{"ok":false,"error":"面数读取失败"}'; return 1 ;; esac
+    [ "$N" -ge 1 ] 2>/dev/null && [ "$N" -le 64 ] 2>/dev/null || {
+        echo '{"ok":false,"error":"面数超出安全范围"}'; return 1;
+    }
+    i=0; total=0; items=""
     while [ "$i" -lt "$N" ]; do
-        off=$((12 + 16 * i + 8))
-        O=$(u32 "$F" "$off")
-        L=$(u32 "$F" $((off + 4)))
-        [ "$O" -ge 0 ] && [ "$L" -ge 0 ] 2>/dev/null || { bad=1; break; }
-        [ $((O + L)) -le "$SZ" ] 2>/dev/null || { bad=1; break; }
+        base=$(_face_offset "$i")
+        [ "$base" -ge 0 ] 2>/dev/null && [ $((base + 12)) -le "$SZ" ] 2>/dev/null || {
+            echo '{"ok":false,"error":"SFNT face header 越界"}'; return 1;
+        }
+        sig=$(rd32 "$F" "$base")
+        case "$sig" in 00010000|4f54544f|74727565) ;; *)
+            echo '{"ok":false,"error":"SFNT face 签名无效"}'; return 1 ;;
+        esac
+        tables=$(num_tables "$F" "$base")
+        [ "$tables" -ge 1 ] 2>/dev/null && [ "$tables" -le 100 ] 2>/dev/null || {
+            echo '{"ok":false,"error":"SFNT 表数量异常"}'; return 1;
+        }
+        dir_end=$((base + 12 + tables * 16))
+        [ "$dir_end" -le "$SZ" ] 2>/dev/null || {
+            echo '{"ok":false,"error":"SFNT 表目录越界"}'; return 1;
+        }
+        j=0
+        while [ "$j" -lt "$tables" ]; do
+            rec=$((base + 12 + j * 16))
+            off=$(u32 "$F" $((rec + 8)))
+            len=$(u32 "$F" $((rec + 12)))
+            [ "$off" -ge 0 ] 2>/dev/null && [ "$len" -ge 0 ] 2>/dev/null && [ $((off + len)) -le "$SZ" ] 2>/dev/null || {
+                echo '{"ok":false,"error":"SFNT 表数据越界"}'; return 1;
+            }
+            j=$((j + 1))
+        done
+        [ -n "$items" ] && items="$items,"
+        items="$items{\"face\":$i,\"tables\":$tables}"
+        total=$((total + tables))
         i=$((i + 1))
     done
-    if [ "$bad" = "1" ]; then
-        echo '{"ok":false,"error":"表偏移越界"}'
-    else
-        echo '{"ok":true,"tables":'"$N"',"size":'"$SZ"'}'
-    fi
+    printf '{"ok":true,"faces":%s,"tablesTotal":%s,"size":%s,"items":[%s]}\n' "$N" "$total" "$SZ" "$items"
 }
 
-# cmap 简化检查：确认存在 cmap 表且 format 4 子表结构合理
+# cmap 结构检查：遍历全部 encoding records，接受结构完整的 format 4/12。
+# 这只证明 cmap 子表结构可读，不代表目标 Unicode 字符一定有非零 glyph。
 _cmap_ok() {
-    r=$(find_table "$F" "cmap" 0 2>/dev/null) || { echo 0; return; }
+    base=$(_face_offset 0)
+    r=$(find_table "$F" "cmap" "$base" 2>/dev/null) || { echo 0; return; }
     set -- $r
-    off=$1
-    [ -n "$off" ] || { echo 0; return; }
-    n=$(u16 "$F" $((off + 2)) 2>/dev/null || echo 0)
-    [ "$n" -gt 0 ] 2>/dev/null || { echo 0; return; }
-    # 读第一个子表的 platform/encoding/offset
-    sub=$(u32 "$F" $((off + 4 + 4)) 2>/dev/null || echo 0)
-    [ "$sub" -gt 0 ] 2>/dev/null || { echo 0; return; }
-    fmt=$(u16 "$F" $((off + sub)) 2>/dev/null || echo 0)
-    case "$fmt" in
-        4|12) echo 1 ;;
-        *)    echo 0 ;;
-    esac
+    coff=$1; clen=$2
+    [ -n "$clen" ] && [ "$clen" -ge 4 ] 2>/dev/null || { echo 0; return; }
+    SZ=$(_size)
+    [ $((coff + clen)) -le "$SZ" ] 2>/dev/null || { echo 0; return; }
+    n=$(u16 "$F" $((coff + 2)) 2>/dev/null || echo 0)
+    [ "$n" -ge 1 ] 2>/dev/null && [ "$n" -le 128 ] 2>/dev/null || { echo 0; return; }
+    [ $((4 + n * 8)) -le "$clen" ] 2>/dev/null || { echo 0; return; }
+    i=0
+    while [ "$i" -lt "$n" ]; do
+        rec=$((coff + 4 + i * 8))
+        sub=$(u32 "$F" $((rec + 4)) 2>/dev/null || echo 0)
+        if [ "$sub" -ge 0 ] 2>/dev/null && [ $((sub + 4)) -le "$clen" ] 2>/dev/null; then
+            fmt=$(u16 "$F" $((coff + sub)) 2>/dev/null || echo 0)
+            case "$fmt" in
+                4)
+                    slen=$(u16 "$F" $((coff + sub + 2)) 2>/dev/null || echo 0)
+                    [ "$slen" -ge 16 ] 2>/dev/null && [ $((sub + slen)) -le "$clen" ] 2>/dev/null && { echo 1; return; }
+                    ;;
+                12)
+                    slen=$(u32 "$F" $((coff + sub + 4)) 2>/dev/null || echo 0)
+                    [ "$slen" -ge 16 ] 2>/dev/null && [ $((sub + slen)) -le "$clen" ] 2>/dev/null && { echo 1; return; }
+                    ;;
+            esac
+        fi
+        i=$((i + 1))
+    done
+    echo 0
 }
 
 _esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/	/\\t/g' 2>/dev/null; }
@@ -595,7 +633,7 @@ _coverage() {
 _coverage() {
     # 只用字形数量级判断（name 表扫描在 230 个槽位上太慢，实测拖到分钟级）。
     # CJK 字体字形通常 > 8000，纯拉丁常在 500~3000。
-    G=$(glyph_count "$F" 2>/dev/null || echo 0)
+    G=$(glyph_count "$F" "$(_face_offset 0)" 2>/dev/null || echo 0)
     if [ "$G" -ge 8000 ] 2>/dev/null; then
         echo "cjk"
     elif [ "$G" -ge 500 ] 2>/dev/null; then
@@ -607,19 +645,20 @@ _coverage() {
 
 case "$1" in
     info)
+        BASE=$(_face_offset 0)
         printf '{"ok":true,"file":"%s","format":"%s","size":%s,"tables":%s,"weight":%s,"glyphs":%s,"variable":%s,"faces":%s,"name":"%s","coverage":"%s","cmapOk":%s}\n' \
             "$(printf '%s' "$F" | sed 's/\\/\\\\/g; s/"/\\"/g')" \
-            "$(_fmt)" "$(_size)" "$(num_tables "$F" 0)" \
-            "$(font_weight "$F" 2>/dev/null || echo 400)" \
-            "$(glyph_count "$F" 2>/dev/null || echo 0)" \
-            "$(is_variable "$F" >/dev/null 2>&1 && echo 1 || echo 0)" \
+            "$(_fmt)" "$(_size)" "$(num_tables "$F" "$BASE")" \
+            "$(font_weight "$F" "$BASE" 2>/dev/null || echo 400)" \
+            "$(glyph_count "$F" "$BASE" 2>/dev/null || echo 0)" \
+            "$(is_variable "$F" "$BASE" >/dev/null 2>&1 && echo 1 || echo 0)" \
             "$(_faces)" \
-            "$(printf '%s' "$(_name_field)" | sed 's/\\/\\\\/g; s/"/\\"/g')" \
+            "$(name_field "$F" 1 "$BASE" 2>/dev/null | sed 's/\\/\\\\/g; s/"/\\"/g')" \
             "$(_coverage)" "$(_cmap_ok)"
         ;;
-    weight)    font_weight "$F" 2>/dev/null || echo 400 ;;
-    glyphs)    glyph_count "$F" 2>/dev/null || echo 0 ;;
-    variable)  is_variable "$F" >/dev/null 2>&1 && echo 1 || echo 0 ;;
+    weight)    font_weight "$F" "$(_face_offset 0)" 2>/dev/null || echo 400 ;;
+    glyphs)    glyph_count "$F" "$(_face_offset 0)" 2>/dev/null || echo 0 ;;
+    variable)  is_variable "$F" "$(_face_offset 0)" >/dev/null 2>&1 && echo 1 || echo 0 ;;
     ttc-faces) _faces ;;
     validate)  _validate ;;
     coverage)  _coverage ;;
