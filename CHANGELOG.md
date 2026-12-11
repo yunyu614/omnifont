@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11 — system_server 挂载可见性只读探针
+
+- 新增 mount-visibility.sh，读取 system_server 的 PID、mount namespace、mountinfo 和进程视角下的字体文件。
+- 对照模块 payload 与 system_server 可见字体的 SHA-256；无法访问 /proc/<pid>/root 时明确返回不可用证据，不将 Root shell 视角等同于 system_server 视角。
+- 新增独立模拟测试并纳入 CI；该测试证明探针逻辑，不代替 K100PM 真机挂载验证。
+
 ## 2026-12-11 — K100PM 映射证据纠偏与安全锁定
 
 - 根据候选 813 的完整实机计划 JSON（801 条 XML font 记录）纠正旧映射说明：扫描到的三个 XML 文件中均未发现 MiSansVF.ttf。
