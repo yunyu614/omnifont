@@ -3,5 +3,5 @@ name=OmniFont 小米字体管家
 version=v4.1.0-rc.2
 versionCode=40102
 author=yunyu614
-description=给小米 / Redmi 换系统字体：把你自己找的字体设成全局字体，改坏了一条命令还原，不刷机、不装 APK。
+description=给小米 / Redmi 换系统字体：把全字库 TTF 字体文件设成全局字体，改坏了一条命令还原，不刷机、不装 APK。
 webui=1

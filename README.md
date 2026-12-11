@@ -1,10 +1,10 @@
 # OmniFont 小米版
 
-> 给小米 / Redmi 手机换系统字体的小工具：不刷机、不装 APK，装成 Root 模块就能把你自己的字体设成手机全局字体，改坏了随时还原。
+> 给小米 / Redmi 手机换系统字体的小工具：不刷机、不装 APK，装成 Root 模块就能把**全字库 TTF 字体文件**设成手机全局字体，改坏了随时还原。
 
 ## 它是干什么的
 
-手机自带字体看腻了？把喜欢的 TTF / OTF / TTC 丢进模块，执行一条命令，重启后全系统（桌面、设置、微信等应用界面）都换成新字体。
+手机自带字体看腻了？把**全字库 TTF 字体文件**（例如 `全字库正楷体.ttf`）放进模块，执行一条命令，重启后全系统（桌面、设置、微信等应用界面）都换成新字体。
 不修改系统分区，卸载模块、执行回滚就能回到原样。
 
 ## 现在能用吗
@@ -15,12 +15,12 @@
 ## 三步用起来
 
 1. **装模块**：把 `dist/` 里的 zip 导入 Root 管理器安装，重启。
-2. **放字体**：把字体文件拷到 `/data/adb/modules/omnifont/fonts/`。
+2. **放字体**：把全字库 TTF 文件拷到 `/data/adb/modules/omnifont/fonts/`。
 3. **换字体**（手机终端，root 下执行）：
 
    ```sh
-   sh /data/adb/modules/omnifont/bin/omni.sh xiaomi-theme certify <字体文件的SHA-256>
-   sh /data/adb/modules/omnifont/bin/omni.sh xiaomi-theme apply <字体文件名>
+   sh /data/adb/modules/omnifont/bin/omni.sh xiaomi-theme certify <TTF文件的SHA-256>
+   sh /data/adb/modules/omnifont/bin/omni.sh xiaomi-theme apply <TTF文件名>
    ```
 
    重启后生效。查状态用 `xiaomi-theme status`，验收用 `xiaomi-theme verify`。
@@ -37,7 +37,7 @@ sh /data/adb/modules/omnifont/bin/omni.sh xiaomi-theme rollback
 
 ## 为什么要先 certify
 
-不是随便什么字体都能当系统字体：缺字的字体换上会满屏方块、乱码。
+不是随便什么字体都能当系统字体：必须是**全字库 TTF**，缺字的字体换上会满屏方块、乱码。
 `certify` 只放行**离线核对过字符覆盖**的字体——汉字、标点、英文、假名和常用符号的覆盖率都不能低于原系统字体。
 自己找的字体，先在同仓库的 `tools/check-xiaomi-font.cjs` 里跑一遍，通过后再 certify。
 
@@ -61,6 +61,7 @@ sh /data/adb/modules/omnifont/bin/omni.sh xiaomi-theme rollback
 ## 已知限制
 
 - 换字体需要重启才生效；
+- 目前验证的是全字库 TTF（字符覆盖完整）；TTC、OTF、缺字字体未验证，别直接上；
 - 游戏自绘文字、应用内置字体不保证跟着变；
 - 同一机型不同系统版本字体配置可能不同，跨版本升级后建议重新跑一次 `status`；
 - 首次使用请先备份，确保能进恢复模式。
