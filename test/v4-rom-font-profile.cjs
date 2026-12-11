@@ -38,6 +38,7 @@ assert.deepEqual(customization.customizationOperations[1].familyNames, ['custom-
 assert.equal(customization.customizationOperations[2].customizationType, 'new-locale-family');
 assert.equal(customization.customizationOperations[2].lang, 'ja');
 assert.equal(customization.customizationOperations[2].operation, 'prepend');
+assert.equal(customization.families[2].operation, 'prepend');
 assert.equal(customization.selectionGraph.fallbackGroups['sans-serif'][0].file, 'Japanese.ttf');
 assert.equal(customization.warnings.some(x => x.startsWith('UNSUPPORTED_CUSTOMIZATION_TYPE')), false);
 const graphReport = parser.parse(graphXml).report;
