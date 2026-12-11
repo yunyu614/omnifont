@@ -495,15 +495,14 @@
         </div>
         <pre id="xiaomiProfileOut" class="result" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto"></pre>
         <div class="note" style="margin-top:12px">
-          实验性系统覆盖目前只开放给已验证映射的 Redmi K100PM / songyuan / HyperOS / Android 17。
-          它会将所选字体原样应用到中文 zh fallback；默认保留系统 Latin 和原始 NotoSansCJK TTC，不重建 TTC、不改写字体名称表。缺字仍由系统原始 fallback 补齐。
-          应用后必须重启；其他小米机型或运行时映射不一致时会拒绝写入。
+          K100PM 当前仅开放只读诊断与历史事务恢复，字体写入已安全锁定。
+          实机映射包含 MiSansVF 主字体族、MiSansL3 通用 zh 回退和 NotoSansCJK TTC 回退；旧候选只替换 MiSansL3，无法完整覆盖简体中文，因此不允许继续应用。
         </div>
         <div class="actions">
-          <button class="btn primary sm" id="btnXiaomiApply">应用小米兼容字体映射</button>
+          <button class="btn ghost sm" id="btnXiaomiApply" disabled>字体写入暂未开放</button>
           <button class="btn danger sm" id="btnXiaomiRestore">恢复小米字体映射</button>
         </div>
-        <div class="note" style="margin-top:12px">应用前检查字体结构、CJK 覆盖类别、Root 管理器和挂载事务；原始 NotoSansCJK TTC 保持不变。检测到其他覆盖事务或文件归属不明时会停止。</div>
+        <div class="note" style="margin-top:12px">只有在 MiSansVF 可变字重、通用 zh 回退、TTC fallback 和 system_server 挂载可见性均完成验证后，才会重新开放字体写入。恢复按钮仅用于撤销历史覆盖事务。</div>
         <div class="note" style="margin-top:12px">
           开机字体诊断默认关闭。启用后，下次开机在模块挂载后、服务提交后和开机完成时，
           最多读取 2 秒 FontManagerService 配置，只记录 sans-serif 与中文 fallback 路径摘要，不修改字体。
@@ -991,23 +990,6 @@
 
     const xiaomiApplyButton = $('#btnXiaomiApply');
     const xiaomiRestoreButton = $('#btnXiaomiRestore');
-    if (xiaomiApplyButton) xiaomiApplyButton.onclick = async () => {
-      const confirmed = await ask('确认应用小米兼容字体映射',
-        '将所选字体原样应用到系统通用中文回退入口；默认保留系统 Latin 和 NotoSansCJK TTC 原文件，不会重打包 TTC 或改写字体名称表。仅限 Redmi K100PM / songyuan / HyperOS / Android 17。操作需要重启，可通过恢复入口撤销。确定继续？',
-        { ok: '确认应用' });
-      if (!confirmed) return;
-      busy(true, '检查字体并准备系统字体映射…');
-      try {
-        const result = await omni('xiaomi-apply');
-        if (!result || result.ok !== true) throw new Error(result && result.message ? result.message : '小米字体覆盖失败');
-        if (xiaomiProfileOut) xiaomiProfileOut.textContent = JSON.stringify(result, null, 2);
-        toast('字体映射已准备，重启后验证');
-        askReboot();
-      } catch (e) {
-        if (xiaomiProfileOut) xiaomiProfileOut.textContent = String(e.message || e);
-        toast(String(e.message || e), true);
-      } finally { busy(false); }
-    };
     if (xiaomiRestoreButton) xiaomiRestoreButton.onclick = async () => {
       const confirmed = await ask('恢复原系统字体',
         '将撤销 OmniFont 实验性 systemless 字体覆盖，恢复原有系统字体文件。确定继续？',
