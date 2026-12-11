@@ -93,3 +93,27 @@ if (byGroup.japanese.ttc_index !== null) throw Error('Japanese face index should
 if (plan.candidates.some(x => x.group === 'emoji')) throw Error('emoji font must not be included');
 console.log('Xiaomi Edition profile and runtime mapping tests: PASS');
 NODE
+
+# XML source inventory must preserve primary variable family, generic fallback,
+# and TTC face indices independently from the runtime FontManager dump.
+xml_tmp=$(mktemp)
+sh "$ROOT/module/core/xiaomi/xml-map.sh" scan "$ROOT/test/fixtures/xiaomi/k100pm-fonts.xml" > "$xml_tmp"
+node - "$xml_tmp" <<'NODE'
+const fs = require('node:fs');
+const rows = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const primary = rows.filter(x => x.lang === 'zh-Hans' && x.role === 'primary');
+const generic = rows.find(x => x.lang === 'zh' && x.role === 'generic-fallback');
+const fallback = rows.find(x => x.lang === 'zh-Hans' && x.role === 'fallback');
+const traditional = rows.find(x => x.lang === 'zh-Hant,zh-Bopo');
+const japanese = rows.find(x => x.lang === 'ja');
+const korean = rows.find(x => x.lang === 'ko');
+if (primary.length !== 3 || primary.some(x => x.file !== 'MiSansVF.ttf')) throw Error('primary zh-Hans variable family lost: ' + JSON.stringify(primary));
+if (primary.map(x => x.weight).join(',') !== '100,400,950') throw Error('variable weights not preserved');
+if (!primary.every(x => x.axes === 'wght=' + x.weight)) throw Error('variable axis mapping lost: ' + JSON.stringify(primary));
+if (!generic || generic.file !== 'MiSansL3.otf') throw Error('generic zh fallback not distinguished');
+if (!fallback || fallback.file !== 'NotoSansCJK-Regular.ttc' || fallback.index !== '2') throw Error('zh-Hans TTC fallback face 2 lost');
+if (!traditional || traditional.index !== '3') throw Error('zh-Hant TTC face 3 lost');
+if (!japanese || !korean || korean.index !== '1') throw Error('Japanese/Korean fallback lost');
+console.log('Xiaomi XML family mapping tests: PASS');
+NODE
+rm -f "$xml_tmp"
