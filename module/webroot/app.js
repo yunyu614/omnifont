@@ -503,7 +503,7 @@
           <button class="btn ghost sm" id="btnXiaomiApply" disabled>字体写入暂未开放</button>
           <button class="btn danger sm" id="btnXiaomiRestore">恢复小米字体映射</button>
         </div>
-        <div class="note" style="margin-top:12px">挂载可见性检查只读 system_server 的 mount namespace、mountinfo 和进程视角下的字体文件指纹，并与模块 payload 对比。只有映射、字体结构、共享引用、挂载可见性、重启和真实渲染全部验证后，才会重新开放写入。恢复按钮仅用于撤销历史覆盖事务。</div>
+        <div class="note" style="margin-top:12px">挂载可见性检查只读 system_server 的 mount namespace、相关原始 mountinfo 记录（含文件系统类型、source、lowerdir/upperdir 等挂载参数）、字体符号链接目标与进程 root 内解析后的文件指纹，并与模块 payload 对比。只有映射、字体结构、共享引用、挂载可见性、重启和真实渲染全部验证后，才会重新开放写入。恢复按钮仅用于撤销历史覆盖事务。</div>
         <div class="note" style="margin-top:12px">
           开机字体诊断默认关闭。启用后，下次开机在模块挂载后、服务提交后和开机完成时，
           最多读取 2 秒 FontManagerService 配置，只记录 sans-serif 与中文 fallback 路径摘要，不修改字体。
