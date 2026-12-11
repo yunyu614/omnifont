@@ -127,11 +127,6 @@
     status: null,
     fonts: [],
     selected: '',
-    slots: [],
-    slotsLoaded: false,
-    slotsLoading: false,
-    slotsError: '',
-    slotLimit: 100,
     refreshing: false,
     query: '',
     update: null,
@@ -304,108 +299,12 @@
     el.textContent = css;
   }
 
-  /* ================= 页面：槽位 ================= */
-
-  const ROLE_CN = {
-    'core-main': '系统主字体', 'core-cjk': '中文主字体', 'core-latin': '拉丁主字体',
-    'emoji': 'Emoji', 'mono': '等宽', 'serif': '衬线', 'symbol': '符号',
-    'icon': '图标', 'clock': '时钟', 'fallback': '备用', 'unknown': '未分类',
-  };
-  const STATE_CN = { active: '已生效', pending: '待重启', broken: '链接损坏', untouched: '不替换' };
-
-  function pageSlots() {
-    const list = S.slots || [];
-    const f = S.slotFilter || {};
-    const shown = list.filter((x) =>
-      (!f.part || x.partition === f.part) &&
-      (!f.role || x.role === f.role) &&
-      (!f.state || x.state === f.state));
-
-    const parts = [...new Set(list.map((x) => x.partition))].filter(Boolean);
-    const roles = [...new Set(list.map((x) => x.role))].filter(Boolean);
-    const states = ['active', 'pending', 'broken', 'untouched'];
-
-    const chip = (k, v, label, cur) =>
-      `<button class="chip${cur === v ? ' on' : ''}" data-fk="${k}" data-fv="${v}">${esc(label)}</button>`;
-
-    const limit = S.slotLimit || 100;
-    const rows = shown.slice(0, limit).map((x) => `
-      <li class="item" style="align-items:flex-start">
-        <div class="item-body" style="min-width:0">
-          <div class="item-name">
-            <span class="nm" style="font-size:13px;word-break:break-all">${esc(x.name)}</span>
-            <span class="nm-meta">${esc(x.partition || '')} · ${esc(ROLE_CN[x.role] || x.role || '-')} · ${fmtSize(x.size)}</span>
-          </div>
-          <div class="item-name" style="margin-top:2px">
-            <span class="nm-meta">${x.replace ? '→ ' + esc(x.replace) : '—'}</span>
-            <span class="pill ${x.state === 'active' ? 'ok' : x.state === 'broken' ? 'bad' : x.state === 'pending' ? 'warn' : ''}"
-                  style="font-size:11px;padding:1px 6px">${STATE_CN[x.state] || x.state}</span>
-          </div>
-        </div>
-      </li>`).join('');
-
-    return `
-    <div class="page">
-      <div class="card">
-        <div class="card-head">
-          <div>
-            <div class="card-title">字体槽位</div>
-            <div class="card-sub">共 ${list.length} 个，当前筛选 ${shown.length} 个，已渲染 ${Math.min(shown.length, limit)} 个</div>
-          </div>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
-          ${chip('part', '', '全部分区', f.part || '')}
-          ${parts.map((p) => chip('part', p, p, f.part || '')).join('')}
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
-          ${chip('role', '', '全部用途', f.role || '')}
-          ${roles.map((r) => chip('role', r, ROLE_CN[r] || r, f.role || '')).join('')}
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px">
-          ${chip('state', '', '全部状态', f.state || '')}
-          ${states.map((x) => chip('state', x, STATE_CN[x], f.state || '')).join('')}
-        </div>
-      </div>
-      <div class="card">
-        ${S.slotsError ? `<div class="empty"><p>加载失败：${esc(S.slotsError)}</p><button class="btn ghost sm" id="btnRetrySlots">重试</button></div>` : ''}
-        ${shown.length ? `<ul class="list">${rows}</ul>` : (S.slotsLoading ? '<div class="empty"><p>正在后台扫描槽位，请稍候…</p></div>' : (S.slotsError ? '' : '<div class="empty"><p>没有匹配的槽位</p></div>'))}
-        ${shown.length > limit ? `<div class="actions"><button class="btn ghost sm" id="btnMoreSlots">继续显示（剩余 ${shown.length - limit} 个）</button></div>` : ''}
-      </div>
-    </div>`;
-  }
-
   /* ================= 页面：工具 ================= */
 
   function pageTools() {
     const st = S.status || {};
     return `
     <div class="page">
-
-      <div class="card">
-        <div class="card-head">
-          <div>
-            <div class="card-title">槽位扫描</div>
-            <div class="card-sub">${esc(S.rom || '')}</div>
-          </div>
-          <span class="pill">${S.slots.length}</span>
-        </div>
-        <div id="slotList">
-          ${S.slots.length ? S.slots.map((s) => `
-            <div class="item" style="cursor:default">
-              <div class="item-body">
-                <div class="item-name">${esc(s.name)}</div>
-                <div class="item-meta">
-                  <span class="pill ${s.level === 'core' ? 'ok' : ''}">${s.level}</span>
-                  ${s.symlink ? '<span class="pill">软链</span>' : ''}
-                </div>
-              </div>
-            </div>`).join('') : '<div class="card-sub">点下方按钮扫描</div>'}
-          ${S.skipped ? `<div class="card-sub" style="margin-top:10px">已跳过 ${S.skipped} 个 emoji / 小语种 / 装饰字体</div>` : ''}
-        </div>
-        <div class="actions">
-          <button class="btn ghost sm" id="btnSlots">重新扫描</button>
-        </div>
-      </div>
 
       <div class="card">
         <div class="card-head">
@@ -712,7 +611,7 @@
       </div>`;
   }
 
-  const PAGES = { fonts: pageFonts, slots: pageSlots, tools: pageTools, settings: pageSettings };
+  const PAGES = { fonts: pageFonts, tools: pageTools, settings: pageSettings };
 
   function render() {
     const view = $('#view');
@@ -852,21 +751,6 @@
         toast('已还原，重启后生效');
         await refreshFonts();
         askReboot();
-      } catch (e) { toast(String(e.message || e), true); }
-      finally { busy(false); }
-    };
-
-    // 槽位扫描
-    const bs = $('#btnSlots');
-    if (bs) bs.onclick = async () => {
-      busy(true, '扫描中…');
-      try {
-        const r = await omni('slots');
-        S.slots = r.slots || [];
-        S.rom = r.rom || '';
-        S.skipped = r.skipped || 0;
-        render();
-        toast(`扫描到 ${S.slots.length} 个槽位`);
       } catch (e) { toast(String(e.message || e), true); }
       finally { busy(false); }
     };
@@ -1321,41 +1205,6 @@
     render();
   }
 
-  async function loadSlots(force) {
-    if (S.slotsLoading || (S.slotsLoaded && !force)) return;
-    S.slotsLoading = true;
-    S.slotsError = '';
-    if (S.tab === 'slots') render();
-    try {
-      // slots-detail 现在是轻量状态接口；耗时扫描由后台任务完成。
-      // 轮询期间不反复重绘页面，避免加载状态本身造成额外卡顿。
-      let result = null;
-      for (let attempt = 0; attempt < 120; attempt++) {
-        result = await omni('slots-detail');
-        if (result && Array.isArray(result.slots)) break;
-        if (!result || result.ok === false) {
-          throw new Error(result && result.error ? result.error : '槽位扫描启动失败');
-        }
-        if (!result.loading) throw new Error('槽位扫描返回了无法识别的数据');
-        await new Promise((resolve) => setTimeout(resolve, 700));
-      }
-      if (result && Array.isArray(result.slots)) {
-        S.slots = result.slots;
-        S.skipped = result.skipped || 0;
-        S.rom = result.rom || (S.status && S.status.rom) || '';
-        S.slotsLoaded = true;
-      } else {
-        throw new Error('槽位扫描超时，请稍后重试');
-      }
-    } catch (e) {
-      S.slotsError = String(e && e.message || e);
-      console.warn('[omnifont] 槽位明细加载失败', e);
-    } finally {
-      S.slotsLoading = false;
-      if (S.tab === 'slots') render();
-    }
-  }
-
   async function refreshAll() {
     // 防止 DOMContentLoaded 与 readyState 双入口同时发起 Root 命令。
     if (S.refreshing) return;
@@ -1387,7 +1236,6 @@
         S.selected = st.current || (S.fonts[0] && S.fonts[0].name) || '';
       }
       render();
-      if (S.tab === 'slots') loadSlots(true);
     } catch (e) {
       S.status = { ok: false, error: String(e.message || e) };
       render();
@@ -1421,30 +1269,11 @@
 
   /* ================= 启动 ================= */
 
-  document.addEventListener('click', (e) => {
-    const more = e.target.closest && e.target.closest('#btnMoreSlots');
-    if (more) {
-      S.slotLimit = (S.slotLimit || 100) + 100;
-      render();
-      return;
-    }
-    const retry = e.target.closest && e.target.closest('#btnRetrySlots');
-    if (retry) { loadSlots(true); return; }
-    const c = e.target.closest && e.target.closest('.chip[data-fk]');
-    if (!c) return;
-    const k = c.dataset.fk, v = c.dataset.fv || '';
-    S.slotFilter = S.slotFilter || {};
-    S.slotFilter[k] = (S.slotFilter[k] === v) ? '' : v;
-    S.slotLimit = 100;
-    render();
-  });
-
   function switchTab(tab) {
     S.tab = tab;
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === tab));
     $('#view').scrollTop = 0;
     render();
-    if (tab === 'slots') loadSlots();
   }
 
   document.querySelectorAll('.tab').forEach((t) => {
