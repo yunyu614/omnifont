@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # Read-only Android font XML family inventory. Emits JSON; never writes inputs.
 set -eu
-MODE=\${1:-scan}
+MODE=${1:-scan}
 [ "$MODE" = scan ] || { echo '{"ok":false,"error":"usage: xml-map.sh scan FILE..."}'; exit 2; }
 shift
 printf '['
@@ -33,12 +33,13 @@ awk '
       if (family_tag !~ />/) { while (getline more>0 && more !~ />/) family_tag=family_tag " " more; family_tag=family_tag " " more }
       lang=attr(family_tag,"lang"); if (lang=="") lang="und"
     }
-    if (family_open && index(line,"<font") && !index(line,"</font")) {
+    if (family_open && index(line,"<font")) {
       font_tag=line; font_line=FNR
       if (font_tag !~ />/) { while (getline more>0 && more !~ />/) font_tag=font_tag " " more; font_tag=font_tag " " more }
       weight=attr(font_tag,"weight"); if (weight=="") weight="400"
       style=attr(font_tag,"style"); if (style=="") style="normal"
       axes=""; font_file=""
+      if (index(font_tag,"<axis")) { tag=font_tag; sub(/^.*<axis/,"<axis",tag); sub(/>.*/ ,">",tag); axes=attr(tag,"tag") "=" attr(tag,"stylevalue") }
       if (index(font_tag,"</font>")) {
         font_file=font_tag; gsub(/<[^>]*>/," ",font_file); font_file=trim(font_file); emit(); font_open=0
       } else { font_open=1; font_content="" }
