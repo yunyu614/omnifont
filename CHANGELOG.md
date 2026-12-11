@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-11 — SFNT/TTC 结构验证加固
+
+- 修正字体引擎将 TTC 容器头误当成普通 SFNT face 解析的问题；info/weight/glyphs/variable/cmap 检查现在使用 face 0 的真实目录基址。
+- validate 逐面检查 TTC face header、表目录边界和每张表的数据偏移，不再只验证文件开头的目录。
+- cmap 结构检查遍历 encoding records，并验证 format 4/12 子表长度和边界；该检查只证明结构可读，不冒称目标字符均有有效 glyph。
+- TTC 导入和应用预检先执行完整容器/面结构验证，再输出逐面报告。
+- 新增合成 TTF/TTC fixtures，覆盖双 face TTC 与越界表偏移，并纳入 CI。
+
 ## 2026-12-11 — system_server 挂载可见性只读探针
 
 - 新增 mount-visibility.sh，读取 system_server 的 PID、mount namespace、mountinfo 和进程视角下的字体文件。
