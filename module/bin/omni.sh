@@ -23,7 +23,12 @@ jstr() {
 _validate_font_file() {
     vf="$1"
     [ -s "$vf" ] || { echo '{"ok":false,"error":"字体文件为空"}'; return 1; }
+    # Validate every SFNT directory and table bound first; for TTC also return
+    # per-face metadata only after the container-wide validation succeeds.
     if is_ttc "$vf"; then
+        sh "$MODDIR/font/engine.sh" validate "$vf" >/dev/null 2>&1 || {
+            echo '{"ok":false,"error":"TTC 容器或面结构校验失败"}'; return 1;
+        }
         sh "$MODDIR/font/engine.sh" faces "$vf" 2>/dev/null
     else
         sh "$MODDIR/font/engine.sh" validate "$vf" 2>/dev/null
