@@ -97,6 +97,10 @@ home)
 status)
     sh "$MODDIR/bin/status.sh"
     ;;
+task-start|task-status|task-cancel)
+    ACTION=${CMD#task-}
+    exec sh "$MODDIR/bin/task.sh" "$ACTION" "$@"
+    ;;
 
 # ---------- 字体列表 ----------
 fonts)
@@ -533,38 +537,69 @@ inspect)
         "$(printf '%s' "$TAGS" | tr ' ' '\n' | grep -v '^$' | sed 's/.*/"&"/' | tr '\n' ',' | sed 's/,$//')"
     ;;
 
-# ---------- 体积分析 ----------
+# ---------- 体积分析（先按大小筛选，再对候选文件计算哈希并 cmp 复核）----------
 size)
-    TOTAL=0
-    CNT=0
-    BUF=""
+    TMPROOT="$MODDIR/tmp"
+    mkdir -p "$TMPROOT" 2>/dev/null || { echo '{"ok":false,"error":"无法创建分析目录"}'; exit 1; }
+    chmod 0700 "$TMPROOT" 2>/dev/null
+    TMPD="$TMPROOT/size.$$"
+    (umask 077; mkdir "$TMPD") 2>/dev/null || { echo '{"ok":false,"error":"分析任务已占用"}'; exit 1; }
+    trap 'rm -rf "$TMPD" 2>/dev/null' EXIT HUP INT TERM
+    LIST="$TMPD/files.tsv"; CAND="$TMPD/candidate-sizes"; HASHES="$TMPD/hashes.tsv"; DUPHASH="$TMPD/duplicate-hashes"; VERIFIED="$TMPD/verified.tsv"
+    : > "$LIST"; : > "$HASHES"; : > "$VERIFIED"
+    TOTAL=0; CNT=0
     for f in "$FONTS"/*.ttf "$FONTS"/*.otf "$FONTS"/*.ttc; do
         [ -f "$f" ] || continue
-        s=$(stat -c %s "$f" 2>/dev/null || echo 0)
-        TOTAL=$((TOTAL + s))
-        CNT=$((CNT + 1))
-        h=$(md5sum "$f" 2>/dev/null | cut -d' ' -f1)
-        BUF="$BUF$(printf '%s\t%s\t%s\n' "$s" "$h" "$(basename "$f")")
-"
+        n=$(basename "$f")
+        sz=$(stat -c %s "$f" 2>/dev/null || echo 0)
+        case "$sz" in ''|*[!0-9]*) sz=0 ;; esac
+        TOTAL=$((TOTAL + sz)); CNT=$((CNT + 1))
+        printf '%s\t%s\n' "$sz" "$n" >> "$LIST"
     done
-
-    # 查重
-    DUP=$(printf '%s' "$BUF" | awk -F'\t' '{ if ($2 != "") c[$2]++ } END { for (k in c) if (c[k] > 1) d++ ; print d+0 }')
-
-    TXT="字体库共 $CNT 个文件，合计 $((TOTAL / 1024)) KB"
-    TXT="$TXT\n重复文件组：$DUP"
-    if [ "$DUP" -gt 0 ]; then
-        TXT="$TXT\n\n重复明细："
-        for h in $(printf '%s' "$BUF" | awk -F'\t' '{ if ($2 != "") c[$2]++ } END { for (k in c) if (c[k] > 1) print k }'); do
-            names=$(printf '%s' "$BUF" | awk -F'\t' -v H="$h" '$2 == H { printf "%s (%d KB)  ", $3, $1/1024 }')
-            TXT="$TXT\n  $names"
-        done
+    awk -F '\t' '{c[$1]++} END {for (s in c) if (c[s] > 1) print s}' "$LIST" > "$CAND"
+    if [ -s "$CAND" ]; then
+        while IFS="$(printf '\t')" read -r sz n; do
+            grep -F -x -e "$sz" "$CAND" >/dev/null 2>&1 || continue
+            f="$FONTS/$n"
+            h=$(md5sum "$f" 2>/dev/null | awk 'NR==1 {print $1}')
+            [ -n "$h" ] && printf '%s\t%s\t%s\n' "$h" "$sz" "$n" >> "$HASHES"
+        done < "$LIST"
     fi
-
-    printf '{"ok":true,"count":%s,"total":%s,"dupGroups":%s,"text":%s}\n' \
-        "$CNT" "$TOTAL" "$DUP" "$(jstr "$(printf '%b' "$TXT")")"
+    awk -F '\t' '{c[$1]++; names[$1]=names[$1] (names[$1] ? " | " : "") $3} END {for (h in c) if (c[h] > 1) print h "\t" names[h]}' "$HASHES" > "$DUPHASH"
+    GROUPS=0; RECLAIM=0
+    while IFS="$(printf '\t')" read -r h names; do
+        [ -n "$h" ] || continue
+        FIRST=""; GROUP="$TMPD/group.$$"; : > "$GROUP"
+        while IFS="$(printf '\t')" read -r hh sz n; do
+            [ "$hh" = "$h" ] || continue
+            if [ -z "$FIRST" ]; then FIRST="$n"; printf '%s\t%s\n' "$n" "$sz" >> "$GROUP"; continue; fi
+            if cmp -s "$FONTS/$FIRST" "$FONTS/$n" 2>/dev/null; then
+                printf '%s\t%s\n' "$n" "$sz" >> "$GROUP"
+            fi
+        done < "$HASHES"
+        GC=$(wc -l < "$GROUP" | tr -d ' ')
+        if [ "$GC" -gt 1 ]; then
+            GROUPS=$((GROUPS + 1))
+            GSIZE=$(awk -F '\t' 'NR==1 {print $2}' "$GROUP")
+            RECLAIM=$((RECLAIM + GSIZE * (GC - 1)))
+            while IFS="$(printf '\t')" read -r gn gs; do
+                printf '%s\t%s\t%s\n' "$h" "$gs" "$gn" >> "$VERIFIED"
+            done < "$GROUP"
+        fi
+        rm -f "$GROUP"
+    done < "$DUPHASH"
+    TXT="字体库共 $CNT 个文件，合计 $((TOTAL / 1024)) KB。"
+    TXT="$TXT\n重复文件组：$GROUPS"
+    TXT="$TXT\n可回收空间（按完全相同文件估算）：$((RECLAIM / 1024)) KB"
+    if [ -s "$VERIFIED" ]; then
+        TXT="$TXT\n\n重复明细（已逐字节复核）："
+        while IFS="$(printf '\t')" read -r h sz n; do
+            TXT="$TXT\n$n（$((sz / 1024)) KB）"
+        done < "$VERIFIED"
+    fi
+    printf '{"ok":true,"count":%s,"total":%s,"dupGroups":%s,"reclaimable":%s,"text":%s}\n' \
+        "$CNT" "$TOTAL" "$GROUPS" "$RECLAIM" "$(jstr "$(printf '%b' "$TXT")")"
     ;;
-
 # ---------- 字重写入 ----------
 set-weight)
     N="$1"; W="$2"
