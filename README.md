@@ -10,9 +10,9 @@ OmniFont Xiaomi Edition 面向小米与 Redmi 设备。项目不再以跨 ROM �
 
 当前分支保留字体库、TTF/OTF/TTC 解析、WebUI、事务锁、备份恢复、FontManagerService 运行时读取和开机诊断，并新增小米设备 Profile、XML family 只读扫描和结构化候选报告。
 
-**K100PM 字体写入目前保持关闭。** 最近一次完整实机计划报告（候选 813）包含 801 条 XML font 记录，来源为 /system/etc/fonts.xml、/system/etc/font_fallback.xml 和 /system_ext/etc/hyper_fonts.xml。报告中没有 MiSansVF.ttf。MiSansL3.otf 对应通用 zh family；zh-Hans 的 XML 与 FontManager 运行时候选均指向 NotoSansCJK-Regular.ttc face 2。繁体中文使用 face 3，韩文使用 face 1；日文 XML 声明 face 0，但运行时 dump 未提供明确 index。静态 XML 与运行时 dump 是两类独立证据，不能仅凭 XML 宣称某个 family 已生效。
+**K100PM 字体写入目前保持关闭。** 候选 813（2026-12-11）的较新计划报告包含 801 条 XML font 记录，未发现 MiSansVF.ttf 或 MiSansVF_Overlay.ttf；MiSansL3.otf 是通用 zh fallback，zh-Hans 的 XML 与 FontManager 运行时候选均指向 NotoSansCJK-Regular.ttc face 2。繁体中文使用 face 3，韩文使用 face 1；日文 XML 声明 face 0，但运行时 dump 未提供明确 index。需要同时保留历史差异：2026-12-10 的 profile bundle 曾在 XML 中记录 sans-serif → MiSansVF_Overlay.ttf、zh-Hans → MiSansVF.ttf，但同一份 FontManager runtime dump 仍显示 sans-serif → Roboto-Regular.ttf、zh-Hans → NotoSansCJK-Regular.ttc face 2。两份报告是不同时间点，不能混用。详见 docs/K100PM-EVIDENCE-TIMELINE.md。
 
-旧文档中“MiSansVF.ttf 是当前设备简体中文主字体”的说法没有得到这份完整报告支持，已不应作为写入映射依据。当前应用入口返回 TARGET_MAP_INCOMPLETE，不会创建挂载事务或写入系统字体。候选 739 已被实机反馈为显示异常，不应继续作为可用字体方案。
+历史 profile bundle 确实记录过 MiSansVF XML 声明，但同一时点的 FontManager runtime dump 并未采用它；候选 813 是较新的不同状态。不能把历史 XML 声明当成当前活动映射。当前应用入口返回 TARGET_MAP_INCOMPLETE，不会创建挂载事务或写入系统字体。候选 739 已被实机反馈为显示异常，不应继续作为可用字体方案。
 
 ## 产品范围
 
