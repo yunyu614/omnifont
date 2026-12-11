@@ -37,7 +37,7 @@ silently treated as equivalent.
 
 The advisory planner intentionally returns `writable:false`. **Write operations are currently blocked**: the supplied ROM XML shows a primary `zh-Hans` variable family
 (`MiSansVF.ttf`), a generic `zh` fallback (`MiSansL3.otf`), and a separate
-`zh-Hans` TTC fallback (face 2). The current backend does not replace and verify
+`zh-Hans` TTC fallback (face 2). No writable backend currently replaces and verifies
 all of these entries as one coherent mapping. It therefore returns
 `TARGET_MAP_INCOMPLETE` before creating a mount transaction. Do not enable or
 ship this route as a working font replacement. Latin, Traditional Chinese,
