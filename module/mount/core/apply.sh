@@ -22,9 +22,8 @@ TXNDIR="$CONFDIR/txn"
 _log() { sh "$MODDIR/core/log.sh" "$1" "$2" mount 2>/dev/null; }
 
 _detect_backend() {
-    # K100PM / songyuan / Android 17 has a validated runtime font map.
-    # Route its normal Apply button through that systemless overlay engine,
-    # not the older single-file theme_webview copy path.
+    # K100PM / songyuan / Android 17 has an observed but incomplete runtime map.
+    # Keep it on the dedicated fail-closed route; never fall back to theme-copy.
     OFX_TEST_SOURCE_ONLY=1 . "$MODDIR/core/xiaomi/profile.sh" 2>/dev/null
     ofx_detect
     if [ "$OFX_ROM" = hyperos ] && [ "$OFX_DEVICE" = songyuan ] && [ "$OFX_SDK" = 37 ]; then
@@ -107,7 +106,16 @@ if [ "$?" -ne 0 ]; then
 fi
 
 backend=$(_detect_backend)
-txn="txn-$(date '+%s')-$$"
+# K100PM's current runtime map is incomplete (MiSansVF primary variable
+# family plus separate generic zh and TTC fallback). Reject before creating
+# current.txn or touching any mount backend.
+if [ "$backend" = "xiaomi_runtime_overlay" ]; then
+    out=$(sh "$MODDIR/core/xiaomi/apply.sh" apply 2>/dev/null)
+    _log warn "K100PM 字体写入被安全门禁阻止: $out"
+    printf '%s\n' "$out"
+    exit 1
+fi
+txn="txn-$(date '+%s')-$"
 
 # 事务记录
 printf 'txn=%s\nbackend=%s\nconfig=%s/%s/%s\ntime=%s\nphase=started\n' \
