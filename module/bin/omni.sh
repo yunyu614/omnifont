@@ -173,6 +173,9 @@ slots-detail)
     SLOT_CACHE="$MODDIR/config/slots-detail.json"
     SLOT_CACHE_KEY="$MODDIR/config/slots-detail.key"
     SLOT_LOCK="$MODDIR/config/.slots-detail.lock"
+    if [ "$1" = "force" ]; then
+        rm -f "$SLOT_CACHE" "$SLOT_CACHE_KEY" 2>/dev/null
+    fi
     BOOT_ID=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
     [ -n "$BOOT_ID" ] || BOOT_ID=$(getprop ro.boot.bootreason 2>/dev/null)
     TXN_KEY=$(cat "$MODDIR/config/mount-txn" "$MODDIR/backup/theme-orig/applied.sha256" 2>/dev/null | md5sum | awk '{print $1}')
