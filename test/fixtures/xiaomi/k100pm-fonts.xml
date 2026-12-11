@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<familyset>
+  <family lang="zh-Hans">
+    <font weight="100" style="normal">
+      <axis tag="wght" stylevalue="100"/>
+      MiSansVF.ttf
+    </font>
+    <font weight="400" style="normal">
+      <axis tag="wght" stylevalue="400"/>
+      MiSansVF.ttf
+    </font>
+    <font weight="950" style="normal">
+      <axis tag="wght" stylevalue="950"/>
+      MiSansVF.ttf
+    </font>
+  </family>
+  <family lang="zh">
+    <font weight="400" style="normal">MiSansL3.otf</font>
+  </family>
+  <family lang="zh-Hans">
+    <font weight="400" style="normal" index="2">NotoSansCJK-Regular.ttc</font>
+  </family>
+  <family lang="zh-Hant,zh-Bopo">
+    <font weight="400" style="normal" index="3">NotoSansCJK-Regular.ttc</font>
+  </family>
+  <family lang="ja">
+    <font weight="400" style="normal">NotoSansCJK-Regular.ttc</font>
+  </family>
+  <family lang="ko">
+    <font weight="400" style="normal" index="1">NotoSansCJK-Regular.ttc</font>
+  </family>
+</familyset>
