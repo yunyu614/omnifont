@@ -56,11 +56,16 @@ xiaomi-profile)
 xiaomi-plan)
     exec sh "$MODDIR/core/xiaomi/profile.sh" plan
     ;;
+xiaomi-mount-visibility)
+    exec sh "$MODDIR/core/xiaomi/mount-visibility.sh"
+    ;;
 xiaomi-apply)
-    exec sh "$MODDIR/core/xiaomi/apply.sh" apply
+    sh "$MODDIR/core/xiaomi/apply.sh" apply
+    exit $?
     ;;
 xiaomi-restore)
-    exec sh "$MODDIR/core/xiaomi/apply.sh" restore
+    sh "$MODDIR/core/xiaomi/apply.sh" restore
+    exit $?
     ;;
 profile-bundle)
     exec sh "$MODDIR/core/v4/cli.sh" profile-bundle
