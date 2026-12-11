@@ -96,6 +96,17 @@ if (plan.candidates.some(x => x.group === 'emoji')) throw Error('emoji font must
 console.log('Xiaomi Edition profile and runtime mapping tests: PASS');
 NODE
 
+# A failed XML input may leave partial scanner output. The planner must discard
+# it and still emit one complete, valid JSON document with an explicit status.
+OFX_XML_MAP_FILES="$TMPROOT/missing-font-config.xml" ofx_plan > "$tmp"
+node - "$tmp" <<'NODE'
+const fs = require('node:fs');
+const plan = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+if (plan.xml_mapping_status !== 'failed') throw Error('failed XML scan was not reported: ' + plan.xml_mapping_status);
+if (!Array.isArray(plan.xml_families) || plan.xml_families.length !== 0) throw Error('partial XML output was not discarded');
+console.log('Xiaomi XML scanner failure handling tests: PASS');
+NODE
+
 # XML source inventory must preserve primary variable family, generic fallback,
 # and TTC face indices independently from the runtime FontManager dump.
 xml_tmp=$(mktemp)
