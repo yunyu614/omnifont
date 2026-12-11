@@ -65,7 +65,7 @@ TSV=0
 
 [ "$TSV" = "0" ] && printf '{"ok":true,"slots":['
 FIRST=1
-while IFS='\t' read -r name part size fam lang path; do
+while IFS='	' read -r name part size fam lang path; do
     [ -z "$name" ] && continue
     lname=$(printf '%s' "$name" | tr 'A-Z' 'a-z')
 
