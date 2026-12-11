@@ -275,7 +275,6 @@ slots-build)
         END { printf "]}\n" }
         '
         rm -f "$GEN_MAP_FILE" 2>/dev/null
-        ;;
     
     } > "$SLOT_TMP" 2>/dev/null
     SLOT_RC=$?
