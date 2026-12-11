@@ -34,9 +34,12 @@ for format, cmap range coverage and byte identity before the mount transaction.
 No font name-table rewriting is performed. This deliberately favors valid,
 readable rendering over forcing every CJK glyph into one selected font; glyphs
 missing from the selected font continue to come from the OEM fallback.
-The command requires reboot and includes a restore action. Real rendering still
-requires device validation. The opt-in boot probe compares the overlay payload
-checksums with the active `/system/fonts` files.
+Before reboot, the apply path verifies the staged module payload and checksums;
+it does not claim that system services can already see the new overlay in the
+current session. The change requires a full reboot and includes a restore action.
+After reboot, the opt-in boot probe compares the active `/system/fonts` files
+with the recorded payload checksums. Real Typeface selection and glyph rendering
+still require device validation.
 ## Why this is strict
 
 A static `fonts.xml` file may differ from the FontManagerService runtime dump.
