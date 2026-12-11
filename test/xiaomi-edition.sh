@@ -75,12 +75,13 @@ rm -rf "$TMPROOT"
 
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT HUP INT TERM
-OFX_RUNTIME_DUMP_FILE="$FIXTURE"
+OFX_RUNTIME_DUMP_FILE="$FIXTURE" OFX_XML_MAP_FILES="$ROOT/test/fixtures/xiaomi/k100pm-fonts.xml"
 ofx_plan > "$tmp"
 node - "$tmp" <<'NODE'
 const fs = require('node:fs');
 const plan = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 if (plan.schema !== 'omnifont.xiaomi-plan.v1' || plan.ok !== true || plan.writable !== false || !Array.isArray(plan.candidates)) throw Error('schema / read-only gate: ' + JSON.stringify(plan));
+if (!Array.isArray(plan.xml_families) || !plan.xml_families.some(x => x.lang === 'zh-Hans' && x.role === 'primary' && x.file === 'MiSansVF.ttf')) throw Error('planner did not include parsed XML primary family');
 const byGroup = Object.fromEntries(plan.candidates.map(x => [x.group, x]));
 for (const group of ['latin-default','cjk-generic','cjk-simplified','cjk-traditional','japanese','korean']) {
   if (!byGroup[group]) throw Error('missing candidate group: ' + group);
