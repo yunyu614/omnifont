@@ -183,13 +183,20 @@ slots-detail)
     fi
     if [ -d "$SLOT_LOCK" ]; then
         SLOT_PID=$(cat "$SLOT_LOCK/pid" 2>/dev/null)
-        if [ -n "$SLOT_PID" ] && kill -0 "$SLOT_PID" 2>/dev/null; then
+        SLOT_STARTED=$(cat "$SLOT_LOCK/started" 2>/dev/null)
+        SLOT_NOW_TS=$(date +%s 2>/dev/null)
+        case "$SLOT_STARTED:$SLOT_NOW_TS" in *[!0-9:]*|:*) SLOT_AGE=999999 ;; *) SLOT_AGE=$((SLOT_NOW_TS - SLOT_STARTED)) ;; esac
+        if [ -n "$SLOT_PID" ] && kill -0 "$SLOT_PID" 2>/dev/null && [ "$SLOT_AGE" -lt 150 ] 2>/dev/null; then
             echo '{"ok":true,"loading":true}'
             exit 0
         fi
+        # 进程已退出或超过 150 秒无结果：清理僵尸锁，允许重试。
+        [ -n "$SLOT_PID" ] && kill "$SLOT_PID" 2>/dev/null
         rm -rf "$SLOT_LOCK" 2>/dev/null
     fi
     if mkdir "$SLOT_LOCK" 2>/dev/null; then
+        printf '%s' "$SLOT_KEY" > "$SLOT_LOCK/key"
+        date +%s > "$SLOT_LOCK/started"
         nohup sh "$MODDIR/bin/omni.sh" slots-build "$SLOT_KEY" >/dev/null 2>&1 </dev/null &
         echo "$!" > "$SLOT_LOCK/pid"
     fi
@@ -201,14 +208,19 @@ slots-build)
     SLOT_CACHE="$MODDIR/config/slots-detail.json"
     SLOT_CACHE_KEY="$MODDIR/config/slots-detail.key"
     SLOT_TMP="$MODDIR/config/.slots-detail.$$"
-    [ -n "$WORK_KEY" ] && [ -d "$SLOT_LOCK" ] || exit 1
-    trap 'rm -f "$SLOT_TMP" "$MODDIR/config/.slot-class.$$" "$MODDIR/config/.slot-plan.$$" "$MODDIR/config/.slot-gen.$$" 2>/dev/null; rm -rf "$SLOT_LOCK" 2>/dev/null' EXIT HUP INT TERM
+    [ -n "$WORK_KEY" ] && [ -d "$SLOT_LOCK" ] && [ "$(cat "$SLOT_LOCK/key" 2>/dev/null)" = "$WORK_KEY" ] || exit 1
+    slot_cleanup() {
+        rm -f "$SLOT_TMP" "$MODDIR/config/.slot-class.$" "$MODDIR/config/.slot-plan.$" "$MODDIR/config/.slot-gen.$" 2>/dev/null
+        [ "$(cat "$SLOT_LOCK/key" 2>/dev/null)" = "$WORK_KEY" ] && rm -rf "$SLOT_LOCK" 2>/dev/null
+    }
+    trap 'slot_cleanup' EXIT HUP INT TERM
 
     CLASS_FILE="$MODDIR/config/.slot-class.$$"
     PLAN_FILE="$MODDIR/config/.slot-plan.$$"
     GEN_FILE="$MODDIR/config/.slot-gen.$$"
     sh "$MODDIR/engine/classifier.sh" tsv > "$CLASS_FILE" 2>/dev/null
     CLASS_RC=$?
+    if [ "$CLASS_RC" -eq 0 ] && [ ! -s "$CLASS_FILE" ]; then CLASS_RC=1; fi
     sh "$MODDIR/engine/planner.sh" tsv > "$PLAN_FILE" 2>/dev/null
     PLAN_RC=$?
     : > "$GEN_FILE"
