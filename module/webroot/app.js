@@ -131,6 +131,7 @@
     slotsLoaded: false,
     slotsLoading: false,
     slotsError: '',
+    slotLimit: 100,
     refreshing: false,
     query: '',
     update: null,
@@ -327,7 +328,8 @@
     const chip = (k, v, label, cur) =>
       `<button class="chip${cur === v ? ' on' : ''}" data-fk="${k}" data-fv="${v}">${esc(label)}</button>`;
 
-    const rows = shown.slice(0, 400).map((x) => `
+    const limit = S.slotLimit || 100;
+    const rows = shown.slice(0, limit).map((x) => `
       <li class="item" style="align-items:flex-start">
         <div class="item-body" style="min-width:0">
           <div class="item-name">
@@ -348,7 +350,7 @@
         <div class="card-head">
           <div>
             <div class="card-title">字体槽位</div>
-            <div class="card-sub">共 ${list.length} 个，显示 ${shown.length}${shown.length > 400 ? '（前 400）' : ''}</div>
+            <div class="card-sub">共 ${list.length} 个，当前筛选 ${shown.length} 个，已渲染 ${Math.min(shown.length, limit)} 个</div>
           </div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
@@ -365,7 +367,9 @@
         </div>
       </div>
       <div class="card">
-        ${shown.length ? `<ul class="list">${rows}</ul>` : (S.slotsLoading ? '<div class="empty"><p>正在加载槽位明细…</p></div>' : '<div class="empty"><p>没有匹配的槽位</p></div>')}
+        ${S.slotsError ? `<div class="empty"><p>加载失败：${esc(S.slotsError)}</p><button class="btn ghost sm" id="btnRetrySlots">重试</button></div>` : ''}
+        ${shown.length ? `<ul class="list">${rows}</ul>` : (S.slotsLoading ? '<div class="empty"><p>正在后台扫描槽位，请稍候…</p></div>' : (S.slotsError ? '' : '<div class="empty"><p>没有匹配的槽位</p></div>'))}
+        ${shown.length > limit ? `<div class="actions"><button class="btn ghost sm" id="btnMoreSlots">继续显示（剩余 ${shown.length - limit} 个）</button></div>` : ''}
       </div>
     </div>`;
   }
@@ -1418,11 +1422,20 @@
   /* ================= 启动 ================= */
 
   document.addEventListener('click', (e) => {
+    const more = e.target.closest && e.target.closest('#btnMoreSlots');
+    if (more) {
+      S.slotLimit = (S.slotLimit || 100) + 100;
+      render();
+      return;
+    }
+    const retry = e.target.closest && e.target.closest('#btnRetrySlots');
+    if (retry) { loadSlots(true); return; }
     const c = e.target.closest && e.target.closest('.chip[data-fk]');
     if (!c) return;
     const k = c.dataset.fk, v = c.dataset.fv || '';
     S.slotFilter = S.slotFilter || {};
     S.slotFilter[k] = (S.slotFilter[k] === v) ? '' : v;
+    S.slotLimit = 100;
     render();
   });
 
