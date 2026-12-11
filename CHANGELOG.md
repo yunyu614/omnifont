@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-11 — Xiaomi XML 映射只读分析器
+
+- 新增 `module/core/xiaomi/xml-map.sh`，扫描 Android 字体 XML 的 family/lang、font 文件名、weight、style、variable-font axis 和 TTC index。
+- `profile.sh plan` 同时输出 FontManager 运行时候选与 XML 声明清单，明确二者是独立证据，不把静态 XML 误当作运行时生效配置。
+- 增加 K100PM XML fixture，覆盖 `MiSansVF.ttf` 多字重/ `wght` 轴、`MiSansL3.otf` 通用回退、TTC face 2/3/1 和日文回退。
+- 扫描器只读，不修改 XML、字体文件或挂载；写入仍保持关闭。
+- CI #792 通过 Shell 语法、XML family 映射测试及模块 ZIP 构建；真机运行时映射与渲染仍待验证。
+
 ## 2026-12-11 — K100PM 字体写入安全锁定
 
 - 根据实机 `fonts.xml` / `font_fallback.xml` 核对，简体中文主入口为带 `wght` 轴的 `MiSansVF.ttf`，`MiSansL3.otf` 仅为通用 `zh` 回退，另有 NotoSansCJK TTC face 2 回退。
