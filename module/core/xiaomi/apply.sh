@@ -177,7 +177,7 @@ ofx_apply() {
   printf 'Roboto-Regular.ttf\tlatin-source.ttf\tsystem\nMiSansL3.otf\tcjk-source.ttf\tsystem\nNotoSansCJK-Regular.ttc\tOmniFont-Xiaomi-CJK.ttc\tsystem\n' > "$WORK/plan.tsv"
   _apply_out=$(OFX_MOUNT_FONTS_DIR="$WORK" sh "$MOUNT_BACKEND" apply "$WORK/plan.tsv" 2>/dev/null)
   case "$_apply_out" in *'"ok":true'*) ;; *) ofx_apply_error "MOUNT_APPLY_FAILED" "systemless overlay 后端拒绝应用；请查看模块日志。"; return 1 ;; esac
-  _verify=$(OFX_MOUNT_FONTS_DIR="$WORK" sh "$MOUNT_BACKEND" verify 2>/dev/null)
+  _verify=$(OFX_MOUNT_FONTS_DIR="$WORK" sh "$MOUNT_BACKEND" verify-payload 2>/dev/null)
   case "$_verify" in *'"ok":true'*) ;; *)
     sh "$MOUNT_BACKEND" rollback >/dev/null 2>&1
     ofx_apply_error "PAYLOAD_VERIFY_FAILED" "覆盖文件校验失败，已请求回滚。"
