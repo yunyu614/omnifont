@@ -12,7 +12,9 @@ its mount provider is active or compatible.
 
 This branch preserves the existing font library, parser, WebUI, transaction
 lock, backup/recovery code, runtime FontManagerService reader and opt-in boot
-probe. It adds a Xiaomi-specific read-only profile and structured advisory plan, plus an opt-in experimental systemless backend limited to the validated Redmi K100PM / songyuan / HyperOS / Android 17 runtime map.
+probe. It adds a Xiaomi-specific read-only profile, XML family scanner and
+structured advisory plan. K100PM font writes are disabled; there is no
+currently certified systemless write backend.
 
 The profile records:
 - Xiaomi/Redmi device and ROM properties;
@@ -22,9 +24,18 @@ The profile records:
 - available font directories;
 - bounded `cmd font dump` output, status, byte count and checksum.
 
-The advisory planner intentionally returns `writable:false`. Although an
-experimental K100PM route exists in the code, **write operations are currently
-blocked**: the supplied ROM XML shows a primary `zh-Hans` variable family
+The read-only planner now combines two independent evidence sources:
+- `cmd font dump` runtime families and their resolved font paths;
+- XML `<family>` / `<font>` declarations from `fonts.xml`,
+  `font_fallback.xml` and `hyper_fonts.xml`, including language tags, weight,
+  style, variable-font `<axis>` declarations and TTC face indexes.
+
+The XML scanner is an inventory tool, not an XML rewrite engine. It reports
+source file and line number, and it does not infer that an XML declaration is
+active in FontManager. Runtime and XML records must be compared rather than
+silently treated as equivalent.
+
+The advisory planner intentionally returns `writable:false`. **Write operations are currently blocked**: the supplied ROM XML shows a primary `zh-Hans` variable family
 (`MiSansVF.ttf`), a generic `zh` fallback (`MiSansL3.otf`), and a separate
 `zh-Hans` TTC fallback (face 2). The current backend does not replace and verify
 all of these entries as one coherent mapping. It therefore returns
@@ -49,8 +60,10 @@ in the process namespace used by system services.
 - `sh module/core/xiaomi/apply.sh apply`
 - `sh module/core/xiaomi/apply.sh restore`
 
-The profile and plan are read-only. Apply/restore are explicit write
-operations routed through the module operation lock. Share the profile JSON
+The profile and plan are read-only. The K100PM apply command is a hard
+fail-closed guard and returns `TARGET_MAP_INCOMPLETE`; it does not create a
+mount transaction. Restore remains available only to recover a matching
+historical transaction created by an earlier candidate. Share the profile JSON
 only after reviewing device identifiers and build fingerprint for privacy.
 
 ## Validation matrix
@@ -60,8 +73,8 @@ only after reviewing device identifiers and build fingerprint for privacy.
 | Xiaomi / Redmi detection | Implemented, read-only |
 | MIUI / HyperOS identification | Implemented, read-only |
 | Root manager detection | Existing adapter retained |
-| Runtime font config | Existing reader retained; Xiaomi profile wraps it |
-| Advisory target report | Implemented; non-writable |
+| Runtime font config | Existing reader retained; Xiaomi profile wraps it |\n| XML family inventory | Read-only family/weight/axis/TTC-index scanner; CI fixture coverage |
+| Advisory target report | Runtime + XML inventory implemented; non-writable |
 | Full system-family replacement | Not implemented / not certified |
 | Chinese fallback and TTC face-preserving replacement | Not implemented / not certified |
 | Root-manager mount timing on each supported manager | Requires device testing |
@@ -81,4 +94,4 @@ uninstall have been tested on a real Xiaomi device with that manager.
 
 ## CI note
 
-The Xiaomi Edition profile, runtime mapper, guarded overlay, TTC face preservation, and transaction safety checks are included in standard CI. Passing those checks confirms shell/package structure only; it does not certify a writable system-font backend or real-device rendering.
+The Xiaomi Edition profile, read-only XML/runtime inventory, fail-closed write guard, and transaction safety checks are included in standard CI. Passing those checks confirms parser behavior against fixtures and package structure only; it does not certify active FontManager mappings, mount visibility or real-device rendering.
