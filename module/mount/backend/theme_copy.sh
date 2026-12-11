@@ -159,48 +159,27 @@ _apply() {
         fi
     fi
 
-    # 【关键】HyperOS / MIUI 的 fonts.xml 用 postScriptName 匹配字体：
-    #   <font weight="100" postScriptName="MiSansVF">MiSansVF_Overlay.ttf
-    # 把任意字体文件替换进去后，如果字体内部 PostScript 名不是 MiSansVF，
-    # minikin 不认它是这个家族的成员，系统继续用回退字体 ——
-    # 表现为「挂载成功、verify 通过，但字体没变」。
-    # 因此复制后必须改内部名称。
-    # 改名失败必须中止：否则文件虽然被替换，系统按 MiSansVF
-    # PostScript 名匹配不到时仍会回退到默认字体，造成假成功。
-    if [ ! -f "$MODDIR/font/rename.sh" ]; then
-        rm -f "$TARGET.tmp" 2>/dev/null
-        echo '{"ok":false,"backend":"theme_copy","error":"缺少字体名称改写引擎，已拒绝应用"}'; return 1
-    fi
-    RJ=$(MODDIR="$MODDIR" sh "$MODDIR/font/rename.sh" "$TARGET.tmp" "MiSansVF" 2>/dev/null)
-    case "$RJ" in
-        *'"ok":true'*) ;;
-        *)
-            rm -f "$TARGET.tmp" 2>/dev/null
-            printf '{"ok":false,"backend":"theme_copy","error":"字体 PostScript 名称改写失败","detail":%s}\n' \
-                "$(sh "$MODDIR/core/jstr.sh" "$RJ" 2>/dev/null)"
-            return 1
-            ;;
+    # Keep uploaded font bytes intact. Avoid rewriting nameID records here:
+    # name-table records may share storage offsets and checksums are not rebuilt.
+    _fmt=$(sh "$MODDIR/font/engine.sh" format "$TARGET.tmp" 2>/dev/null)
+    case "$_fmt" in
+        TTF|OTF) ;;
+        *) rm -f "$TARGET.tmp" 2>/dev/null
+           echo '{"ok":false,"backend":"theme_copy","error":"处理后的字体格式无法识别"}'; return 1 ;;
     esac
-    # 独立复核 nameID=6，不能只相信子脚本的成功标志。
-    POST=$(name_field "$TARGET.tmp" 6 2>/dev/null)
-    [ "$POST" = "MiSansVF" ] || {
-        rm -f "$TARGET.tmp" 2>/dev/null
-        echo '{"ok":false,"backend":"theme_copy","error":"PostScript 名称复核失败，已拒绝应用"}'; return 1
-    }
-    # 独立 TTF/OTF 改名只改表字符串，文件长度必须保持不变；
-    # TTC 已提取为单个 face，输出长度本来就不等于整个集合文件。
+    _valid=$(sh "$MODDIR/font/engine.sh" validate "$TARGET.tmp" 2>/dev/null)
+    case "$_valid" in
+        *'"ok":true'*) ;;
+        *) rm -f "$TARGET.tmp" 2>/dev/null
+           printf '{"ok":false,"backend":"theme_copy","error":"字体结构校验失败，未替换系统主题字体","detail":%s}\n' "$(sh "$MODDIR/core/jstr.sh" "$_valid" 2>/dev/null)"
+           return 1 ;;
+    esac
     if ! is_ttc "$FONTS/$src"; then
-        S1=$(stat -c %s "$FONTS/$src" 2>/dev/null || echo -1)
-        S2=$(stat -c %s "$TARGET.tmp" 2>/dev/null || echo -2)
-        if [ "$S1" != "$S2" ]; then
+        cmp -s "$FONTS/$src" "$TARGET.tmp" 2>/dev/null || {
             rm -f "$TARGET.tmp" 2>/dev/null
-            echo '{"ok":false,"backend":"theme_copy","error":"字体改写长度异常"}'; return 1
-        fi
+            echo '{"ok":false,"backend":"theme_copy","error":"字体复制后字节内容发生变化"}'; return 1
+        }
     fi
-    [ -s "$TARGET.tmp" ] || {
-        rm -f "$TARGET.tmp" 2>/dev/null
-        echo '{"ok":false,"backend":"theme_copy","error":"处理后的字体文件为空"}'; return 1
-    }
     applied_hash=$(_hash_file "$TARGET.tmp") || {
         rm -f "$TARGET.tmp" 2>/dev/null
         echo '{"ok":false,"backend":"theme_copy","error":"无法计算应用字体指纹"}'; return 1;
@@ -266,15 +245,16 @@ _verify() {
         fi
     fi
     if [ "$ok" = "1" ]; then
-        . "$MODDIR/bin/lib-sfnt.sh" 2>/dev/null
-        psname=$(name_field "$TARGET" 6 2>/dev/null)
-        [ "$psname" = "MiSansVF" ] || ok=0
+        _fmt=$(sh "$MODDIR/font/engine.sh" format "$TARGET" 2>/dev/null)
+        case "$_fmt" in TTF|OTF) ;; *) ok=0 ;; esac
+        _valid=$(sh "$MODDIR/font/engine.sh" validate "$TARGET" 2>/dev/null)
+        case "$_valid" in *'"ok":true'*) ;; *) ok=0 ;; esac
     fi
     if [ "$ok" = "1" ]; then
-        printf '{"ok":true,"backend":"theme_copy","size":%s,"postscript":"MiSansVF","payload":"%s","webview":"%s"}\n' \
+        printf '{"ok":true,"backend":"theme_copy","size":%s,"fontBytes":"preserved","payload":"%s","webview":"%s"}\n' \
             "$(stat -c %s "$TARGET" 2>/dev/null || echo 0)" "$payload_state" "$cur"
     else
-        echo '{"ok":false,"backend":"theme_copy","error":"目标文件、PostScript 名称或 WebView 链校验失败"}'
+        echo '{"ok":false,"backend":"theme_copy","error":"目标字体文件、结构或 WebView 链校验失败"}'
     fi
 }
 
