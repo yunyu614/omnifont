@@ -193,10 +193,12 @@ ofx_plan() {
     }
   ' | head -100)
   _count=$(printf '%s\n' "$_entries" | awk 'NF{n++}END{print n+0}')
-  _xml_files=
-  for _xf in /system/etc/fonts.xml /system/etc/font_fallback.xml /system_ext/etc/hyper_fonts.xml; do
-    [ -r "$_xf" ] && _xml_files="$_xml_files $_xf"
-  done
+  _xml_files=${OFX_XML_MAP_FILES:-}
+  if [ -z "$_xml_files" ]; then
+    for _xf in /system/etc/fonts.xml /system/etc/font_fallback.xml /system_ext/etc/hyper_fonts.xml; do
+      [ -r "$_xf" ] && _xml_files="$_xml_files $_xf"
+    done
+  fi
   _xml_map='[]'
   if [ -n "$_xml_files" ] && [ -r "$MODDIR/core/xiaomi/xml-map.sh" ]; then
     # Paths are fixed Android system paths; no user-controlled shell text.
