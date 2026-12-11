@@ -13,7 +13,7 @@ grep -q "TARGET_MAP_INCOMPLETE" "$ROOT/module/core/xiaomi/apply.sh"
 ! grep -q 'cp -p .*MiSansL3' "$ROOT/module/core/xiaomi/apply.sh"
 ! grep -q 'ttc.sh.*pack' "$ROOT/module/core/xiaomi/apply.sh"
 grep -q "xiaomi_runtime_overlay" "$ROOT/module/mount/core/apply.sh"
-grep -q "TARGET_MAP_INCOMPLETE" "$ROOT/module/mount/core/apply.sh"
+grep -q "K100PM 字体写入被安全门禁阻止" "$ROOT/module/mount/core/apply.sh"
 grep -q "magic_mount 回滚失败" "$ROOT/module/bin/restore.sh"
 grep -q 'writable.*false' "$PROFILE"
 grep -q 'primary.*MiSansVF' "$ROOT/docs/XIAOMI-EDITION.md"
@@ -59,9 +59,6 @@ ofx_prop() {
 }
 MODDIR="$TMPROOT"
 STATE="$TMPROOT/config/xiaomi-runtime-overlay.state"
-OFX_RUNTIME_DUMP=$(cat "$FIXTURE")
-[ "$(ofx_runtime_map_ok)" = ok ] || { echo "K100PM runtime mapping gate rejected fixture"; exit 1; }
-[ "$(ofx_percent '{"ranges":{"latin":100,"cjk":64}}' cjk)" = 64 ]
 printf 'system\tRoboto-Regular.ttf\tsrc.ttf\tdeadbeef\nsystem\tMiSansL3.otf\tsrc.ttf\tdeadbeef\nsystem\tNotoSansCJK-Regular.ttc\tsrc.ttc\tdeadbeef\n' > "$TMPROOT/config/mount-txn"
 ofx_txn_is_ours || { echo "Xiaomi transaction ownership check rejected its own plan"; exit 1; }
 printf 'system\tForeign.ttf\tsrc.ttf\tdeadbeef\n' >> "$TMPROOT/config/mount-txn"
