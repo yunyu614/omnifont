@@ -39,7 +39,12 @@ for key in current cjk latin; do
 
     ext=${name##*.}
     case "$ext" in
-        ttc|TTC) check=$(MODDIR="$MODDIR" sh "$MODDIR/font/engine.sh" faces "$src" 2>/dev/null); rc=$? ;;
+        ttc|TTC)
+            check=$(MODDIR="$MODDIR" sh "$MODDIR/font/engine.sh" validate "$src" 2>/dev/null); rc=$?
+            [ "$rc" -eq 0 ] || _fail FONT_PARSE_FAILED "TTC 容器或 SFNT 面结构校验未通过，未执行应用"
+            case "$check" in *'"ok":true'*) ;; *) _fail FONT_PARSE_FAILED "TTC 容器或 SFNT 面结构校验未通过，未执行应用" ;; esac
+            check=$(MODDIR="$MODDIR" sh "$MODDIR/font/engine.sh" faces "$src" 2>/dev/null); rc=$?
+            ;;
         *) check=$(MODDIR="$MODDIR" sh "$MODDIR/font/engine.sh" validate "$src" 2>/dev/null); rc=$? ;;
     esac
     [ "$rc" -eq 0 ] || _fail FONT_PARSE_FAILED "字体结构校验未通过，未执行应用"
