@@ -68,9 +68,9 @@ only after reviewing device identifiers and build fingerprint for privacy.
 | Actual Typeface and glyph rendering | Requires device testing |
 | Recovery and uninstall | Existing mechanisms retained; Xiaomi backend audit required |
 
-## K100PM experimental runtime map
+## K100PM observed runtime map
 
-The supplied K100PM profile reports `sans-serif` → `/system/fonts/Roboto-Regular.ttf`, generic `zh` → `/system/fonts/MiSansL3.otf`, `zh-Hans` → `/system/fonts/NotoSansCJK-Regular.ttc` face 2, `zh-Hant,zh-Bopo` → the same TTC face 3, Japanese → face 0, and Korean → face 1. This compatibility build changes only the generic `zh` fallback (and an explicitly selected Latin font); it keeps the OEM TTC unchanged, so the Simplified/Traditional/Japanese/Korean faces retain their original data and indexes. Fonts that lack a glyph fall back to the OEM collection. NotoSerifCJK, emoji, symbols, and other language families are not replaced. This prioritizes stable readable text over forcing incomplete CJK coverage.
+The supplied K100PM profile shows multiple distinct Simplified-Chinese paths: the primary `zh-Hans` family uses the variable `MiSansVF.ttf`; generic `zh` fallback uses `MiSansL3.otf`; a later `zh-Hans` fallback uses NotoSansCJK TTC face 2. Traditional Chinese uses TTC face 3, Japanese face 0, and Korean face 1. This means replacing only `MiSansL3.otf` cannot replace the primary Simplified-Chinese font. A static TTF/OTF cannot safely stand in for the declared variable family without updating and validating its weight/axis mapping. The current branch therefore performs no font writes on this profile. The observed paths are diagnostic evidence only, not an approved write plan.
 
 ## Release gate
 
