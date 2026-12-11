@@ -113,9 +113,14 @@ ofx_apply() {
   [ -n "$_current" ] || { ofx_apply_error "NO_ACTIVE_FONT" "请先在字体库选择一个字体。"; return 1; }
   _latin=$(cat "$MODDIR/config/latin" 2>/dev/null | tr -d '\r\n')
   _cjk=$(cat "$MODDIR/config/cjk" 2>/dev/null | tr -d '\r\n')
-  [ -n "$_latin" ] || _latin="$_current"
+  # Never silently promote the selected CJK/current font into Roboto.
+  # If no Latin font is explicitly selected, keep the ROM original.
   [ -n "$_cjk" ] || _cjk="$_current"
-  _latin_ok=$(ofx_validate_source "$_latin" latin) || { ofx_apply_error "LATIN_FONT_UNSUITABLE" "Latin 字体校验失败：$_latin（$_latin_ok）。"; return 1; }
+  if [ -n "$_latin" ]; then
+    _latin_ok=$(ofx_validate_source "$_latin" latin) || { ofx_apply_error "LATIN_FONT_UNSUITABLE" "Latin 字体校验失败：$_latin（$_latin_ok）。"; return 1; }
+  else
+    _latin="__OMNIFONT_KEEP_SYSTEM_LATIN__"
+  fi
   _cjk_ok=$(ofx_validate_source "$_cjk" cjk) || { ofx_apply_error "CJK_FONT_UNSUITABLE" "中文字体校验失败：$_cjk（$_cjk_ok）。"; return 1; }
 
   # Only replace face 2/3 (zh-Hans/zh-Hant); preserve face 0/1 (ja/ko) byte-derived SFNTs.
@@ -126,7 +131,11 @@ ofx_apply() {
   cp -p /system/fonts/NotoSansCJK-Regular.ttc "$WORK/original.ttc" 2>/dev/null || {
     ofx_apply_error "TTC_COPY_FAILED" "无法读取并暂存原始 CJK TTC。"; return 1
   }
-  cp -p "$MODDIR/fonts/$_latin" "$WORK/latin-source.ttf" 2>/dev/null || { ofx_apply_error "LATIN_COPY_FAILED" "无法暂存 Latin 字体。"; return 1; }
+  if [ "$_latin" = "__OMNIFONT_KEEP_SYSTEM_LATIN__" ]; then
+    cp -p /system/fonts/Roboto-Regular.ttf "$WORK/latin-source.ttf" 2>/dev/null || { ofx_apply_error "LATIN_COPY_FAILED" "无法保留系统原始 Latin 字体。"; return 1; }
+  else
+    cp -p "$MODDIR/fonts/$_latin" "$WORK/latin-source.ttf" 2>/dev/null || { ofx_apply_error "LATIN_COPY_FAILED" "无法暂存 Latin 字体。"; return 1; }
+  fi
   cp -p "$MODDIR/fonts/$_cjk" "$WORK/cjk-source.ttf" 2>/dev/null || { ofx_apply_error "CJK_COPY_FAILED" "无法暂存中文字体。"; return 1; }
 
   OF_TTC_FONTS_DIR="$WORK" OF_TTC_OUT_DIR="$WORK" sh "$MODDIR/bin/ttc.sh" first "$WORK/original.ttc" 0 "$WORK/face0.ttf" >/dev/null 2>&1 || {
