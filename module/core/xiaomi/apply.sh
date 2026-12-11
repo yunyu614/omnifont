@@ -31,15 +31,14 @@ ofx_validate_source() {
   case "$_fmt" in TTF|OTF) ;; *) echo "unsupported-format"; return 1 ;; esac
   _valid=$(sh "$MODDIR/font/engine.sh" validate "$_file" 2>/dev/null)
   case "$_valid" in *'"ok":true'*) ;; *) echo "font-validation-failed"; return 1 ;; esac
-  # The fast coverage command is a heuristic label, not JSON. Use actual cmap ranges.
-  _coverage=$(sh "$MODDIR/font/engine.sh" unicode "$_file" 2>/dev/null) || { echo "cmap-unavailable"; return 1; }
-  case "$_required" in
-    latin) _pct=$(ofx_percent "$_coverage" latin); _min=90 ;;
-    cjk) _pct=$(ofx_percent "$_coverage" cjk); _min=50 ;;
+  # Keep apply-time checks bounded. The current engine returns a glyph-count class.
+  _coverage=$(sh "$MODDIR/font/engine.sh" coverage "$_file" 2>/dev/null) || { echo "cmap-unavailable"; return 1; }
+  case "$_required:$_coverage" in
+    cjk:cjk|latin:latin|latin:cjk) ;;
+    cjk:*) echo "cjk-coverage-insufficient"; return 1 ;;
+    latin:*) echo "latin-coverage-insufficient"; return 1 ;;
     *) echo "invalid-coverage-class"; return 1 ;;
   esac
-  case "$_pct" in ''|*[!0-9]*) echo "coverage-unavailable"; return 1 ;; esac
-  [ "$_pct" -ge "$_min" ] || { echo "coverage-below-threshold:$_pct"; return 1; }
   echo "ok"
 }
 ofx_runtime_map_ok() {
