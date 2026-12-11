@@ -492,17 +492,18 @@
         <div class="actions">
           <button class="btn ghost sm" id="btnXiaomiProfile">生成小米设备 Profile</button>
           <button class="btn ghost sm" id="btnXiaomiPlan">分析字体覆盖候选</button>
+          <button class="btn ghost sm" id="btnXiaomiMountVisibility">检查 system_server 挂载可见性</button>
         </div>
         <pre id="xiaomiProfileOut" class="result" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto"></pre>
         <div class="note" style="margin-top:12px">
           K100PM 当前仅开放只读诊断与历史事务恢复，字体写入已安全锁定。
-          实机映射包含 MiSansVF 主字体族、MiSansL3 通用 zh 回退和 NotoSansCJK TTC 回退；旧候选只替换 MiSansL3，无法完整覆盖简体中文，因此不允许继续应用。
+          最新完整报告未发现 MiSansVF.ttf；MiSansL3.otf 属于通用 zh 回退，zh-Hans 的 XML 与 FontManager 运行时候选指向 NotoSansCJK-Regular.ttc face 2。繁体中文为 face 3，韩文为 face 1；日文 XML 为 face 0，但运行时 dump 未提供明确 index。
         </div>
         <div class="actions">
           <button class="btn ghost sm" id="btnXiaomiApply" disabled>字体写入暂未开放</button>
           <button class="btn danger sm" id="btnXiaomiRestore">恢复小米字体映射</button>
         </div>
-        <div class="note" style="margin-top:12px">只有在 MiSansVF 可变字重、通用 zh 回退、TTC fallback 和 system_server 挂载可见性均完成验证后，才会重新开放字体写入。恢复按钮仅用于撤销历史覆盖事务。</div>
+        <div class="note" style="margin-top:12px">挂载可见性检查只读 system_server 的 mount namespace、mountinfo 和进程视角下的字体文件指纹，并与模块 payload 对比。只有映射、字体结构、共享引用、挂载可见性、重启和真实渲染全部验证后，才会重新开放写入。恢复按钮仅用于撤销历史覆盖事务。</div>
         <div class="note" style="margin-top:12px">
           开机字体诊断默认关闭。启用后，下次开机在模块挂载后、服务提交后和开机完成时，
           最多读取 2 秒 FontManagerService 配置，只记录 sans-serif 与中文 fallback 路径摘要，不修改字体。
@@ -982,6 +983,19 @@
         const plan = await omni('xiaomi-plan');
         if (!plan || plan.schema !== 'omnifont.xiaomi-plan.v1') throw new Error(plan.error || '覆盖计划格式不正确');
         if (xiaomiProfileOut) xiaomiProfileOut.textContent = JSON.stringify(plan, null, 2);
+      } catch (e) {
+        if (xiaomiProfileOut) xiaomiProfileOut.textContent = String(e.message || e);
+        toast(String(e.message || e), true);
+      } finally { busy(false); }
+    };
+
+    const xiaomiMountButton = $('#btnXiaomiMountVisibility');
+    if (xiaomiMountButton) xiaomiMountButton.onclick = async () => {
+      busy(true, '检查 system_server 挂载可见性…');
+      try {
+        const evidence = await omni('xiaomi-mount-visibility');
+        if (!evidence || evidence.schema !== 'omnifont.system-server-mount-evidence.v1') throw new Error(evidence.error || '挂载证据格式不正确');
+        if (xiaomiProfileOut) xiaomiProfileOut.textContent = JSON.stringify(evidence, null, 2);
       } catch (e) {
         if (xiaomiProfileOut) xiaomiProfileOut.textContent = String(e.message || e);
         toast(String(e.message || e), true);
