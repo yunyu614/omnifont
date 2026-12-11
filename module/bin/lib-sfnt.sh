@@ -133,8 +133,8 @@ table_tags() {
 # ---- 可变字体轴（fvar）----
 # 输出: "wght:100-900(400) wdth:75-100(100) "
 fvar_axes() {
-    f=$1
-    r=$(find_table "$f" "fvar") || return 1
+    f=$1; base=${2:-0}
+    r=$(find_table "$f" "fvar" "$base") || return 1
     set -- $r
     off=$1
     axesOff=$(u16 "$f" $((off + 4)))
@@ -161,9 +161,9 @@ fvar_axes() {
 
 # 字重能力：static | variable | family
 weight_capability() {
-    f=$1
-    if find_table "$f" "fvar" >/dev/null 2>&1; then
-        ax=$(fvar_axes "$f" 2>/dev/null)
+    f=$1; base=${2:-0}
+    if find_table "$f" "fvar" "$base" >/dev/null 2>&1; then
+        ax=$(fvar_axes "$f" "$base" 2>/dev/null)
         case "$ax" in
             *wght*) echo "variable" ;;
             *) echo "variable-no-wght" ;;
