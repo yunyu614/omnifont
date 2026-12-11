@@ -75,6 +75,7 @@ rm -rf "$TMPROOT"
 
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT HUP INT TERM
+MODDIR="$ROOT/module"
 OFX_RUNTIME_DUMP_FILE="$FIXTURE" OFX_XML_MAP_FILES="$ROOT/test/fixtures/xiaomi/k100pm-fonts.xml"
 ofx_plan > "$tmp"
 node - "$tmp" <<'NODE'
