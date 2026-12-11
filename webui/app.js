@@ -122,6 +122,11 @@
     fonts: [],
     selected: '',
     slots: [],
+    slotsLoaded: false,
+    slotsLoading: false,
+    slotError: '',
+    inspectResult: '',
+    activeTask: '',
     query: '',
     update: null,
     logText: '',
@@ -296,7 +301,7 @@
     'emoji': 'Emoji', 'mono': '等宽', 'serif': '衬线', 'symbol': '符号',
     'icon': '图标', 'clock': '时钟', 'fallback': '备用', 'unknown': '未分类',
   };
-  const STATE_CN = { active: '已生效', pending: '待重启', broken: '链接损坏', untouched: '不替换' };
+  const STATE_CN = { active: '已验证生效', pending: '待重启', broken: '链接异常', untouched: '未纳入替换', unknown: '状态未知' };
 
   function pageSlots() {
     const list = S.slots || [];
@@ -308,7 +313,7 @@
 
     const parts = [...new Set(list.map((x) => x.partition))].filter(Boolean);
     const roles = [...new Set(list.map((x) => x.role))].filter(Boolean);
-    const states = ['active', 'pending', 'broken', 'untouched'];
+    const states = ['active', 'pending', 'broken', 'untouched', 'unknown'];
 
     const chip = (k, v, label, cur) =>
       `<button class="chip${cur === v ? ' on' : ''}" data-fk="${k}" data-fv="${v}">${esc(label)}</button>`;
@@ -366,32 +371,6 @@
       <div class="card">
         <div class="card-head">
           <div>
-            <div class="card-title">槽位扫描</div>
-            <div class="card-sub">${esc(S.rom || '')}</div>
-          </div>
-          <span class="pill">${S.slots.length}</span>
-        </div>
-        <div id="slotList">
-          ${S.slots.length ? S.slots.map((s) => `
-            <div class="item" style="cursor:default">
-              <div class="item-body">
-                <div class="item-name">${esc(s.name)}</div>
-                <div class="item-meta">
-                  <span class="pill ${s.level === 'core' ? 'ok' : ''}">${s.level}</span>
-                  ${s.symlink ? '<span class="pill">软链</span>' : ''}
-                </div>
-              </div>
-            </div>`).join('') : '<div class="card-sub">点下方按钮扫描</div>'}
-          ${S.skipped ? `<div class="card-sub" style="margin-top:10px">已跳过 ${S.skipped} 个 emoji / 小语种 / 装饰字体</div>` : ''}
-        </div>
-        <div class="actions">
-          <button class="btn ghost sm" id="btnSlots">重新扫描</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <div>
             <div class="card-title">字体体检</div>
             <div class="card-sub">读取 name / OS/2 / fvar 表，看字体真实信息</div>
           </div>
@@ -414,7 +393,7 @@
             <span class="row-arrow">›</span>
           </div>
         </div>
-        <div id="inspectOut"></div>
+        <div id="inspectOut">${S.inspectResult || ''}</div>
       </div>
 
       <div class="card">
@@ -793,43 +772,52 @@
       finally { busy(false); }
     };
 
-    // 槽位扫描
-    const bs = $('#btnSlots');
-    if (bs) bs.onclick = async () => {
-      busy(true, '扫描中…');
-      try {
-        const r = await omni('slots');
-        S.slots = r.slots || [];
-        S.rom = r.rom || '';
-        S.skipped = r.skipped || 0;
-        render();
-        toast(`扫描到 ${S.slots.length} 个槽位`);
-      } catch (e) { toast(String(e.message || e), true); }
-      finally { busy(false); }
-    };
 
-    // 体检
+    // 字体体检：后台运行，检查实际配置的全局/中文/英文字体，并逐面读取 TTC。
     const ri = $('#rowInspect');
     if (ri) ri.onclick = async () => {
-      const name = S.selected || (S.status && S.status.current);
-      if (!name) { toast('先选一个字体', true); return; }
-      busy(true, '解析字体表…');
+      const st = S.status || {};
+      const targets = [];
+      if (st.current) targets.push({ name: st.current, label: '全局字体' });
+      if (st.cjk) targets.push({ name: st.cjk, label: '中文字体' });
+      if (st.latin) targets.push({ name: st.latin, label: '英文/拉丁字体' });
+      if (!targets.length && S.selected) targets.push({ name: S.selected, label: '当前所选字体（尚未应用）' });
+      if (!targets.length) { toast('没有可检查的字体', true); return; }
+      S.inspectResult = '<div class="result">正在检查字体…</div>';
+      if ($('#inspectOut')) $('#inspectOut').innerHTML = S.inspectResult;
+      const reports = [];
       try {
-        const r = await omni('inspect', name);
-        $('#inspectOut').innerHTML = r.ok ? inspectHtml(r) : `<div class="result k-bad">${esc(r.error)}</div>`;
-      } catch (e) { toast(String(e.message || e), true); }
-      finally { busy(false); }
+        for (const target of targets) {
+          const first = await runBackgroundTask('inspect', target.name, '0');
+          if (!first || !first.ok) throw new Error((first && first.error) || '字体解析失败');
+          const faces = Math.max(1, Math.min(Number(first.fontsInTtc) || 1, 64));
+          for (let face = 0; face < faces; face++) {
+            const data = face === 0 ? first : await runBackgroundTask('inspect', target.name, String(face));
+            if (!data || !data.ok) throw new Error((data && data.error) || (target.name + ' 第 ' + (face + 1) + ' 面解析失败'));
+            reports.push('<div class="result"><b>' + esc(target.label + ' · ' + target.name + (faces > 1 ? ' · TTC 第 ' + (face + 1) + ' 面' : '')) + '</b><br>' + inspectHtml(data) + '</div>');
+          }
+        }
+        S.inspectResult = reports.join('');
+      } catch (e) {
+        S.inspectResult = '<div class="result k-bad">' + esc(String(e.message || e)) + '</div>';
+      }
+      if ($('#inspectOut')) $('#inspectOut').innerHTML = S.inspectResult;
     };
 
-    // 体积
+    // 体积分析：后台任务，避免同步扫描阻塞界面。
     const rs = $('#rowSize');
     if (rs) rs.onclick = async () => {
-      busy(true, '统计中…');
+      S.inspectResult = '<div class="result">正在统计字体库…</div>';
+      if ($('#inspectOut')) $('#inspectOut').innerHTML = S.inspectResult;
       try {
-        const r = await omni('size');
-        $('#inspectOut').innerHTML = `<div class="result">${esc(r.text || r.error || '')}</div>`;
-      } catch (e) { toast(String(e.message || e), true); }
-      finally { busy(false); }
+        const r = await runBackgroundTask('size', '', '');
+        S.inspectResult = r && r.ok
+          ? '<div class="result">' + esc(r.text || '') + '</div>'
+          : '<div class="result k-bad">' + esc((r && r.error) || '分析失败') + '</div>';
+      } catch (e) {
+        S.inspectResult = '<div class="result k-bad">' + esc(String(e.message || e)) + '</div>';
+      }
+      if ($('#inspectOut')) $('#inspectOut').innerHTML = S.inspectResult;
     };
 
     // TTC 拆包
@@ -1106,7 +1094,6 @@
 
   async function refreshAll() {
     if (!isKsu()) {
-      // 没有任何 Root 桥接：进入只读管理模式，明确告知原因
       S.status = { ok: false, noBridge: true, error: '当前环境没有可用的 Root 执行桥接' };
       S.fonts = [];
       render();
@@ -1114,36 +1101,70 @@
     }
     if (!S.status) renderSkeleton();
     try {
-      // 优先合并调用；KSU 的 exec 对分号命令个别版本不认，失败就退回分开调
-      let st = null, sl = null;
-      try {
-        const raw = await sh(`sh ${OMNI} status; echo '@@@'; sh ${OMNI} slots-detail`);
-        const parts = String(raw).split('@@@');
-        if (parts.length >= 2) {
-          st = JSON.parse((parts[0] || '').trim() || '{}');
-          sl = JSON.parse((parts[1] || '').trim() || '{}');
-        }
-      } catch (e1) {
-        st = null; sl = null;
-      }
-      if (!st || !st.ok) {
-        st = await omni('status');
-        sl = await omni('slots-detail');
-      }
-      if (!sl || !sl.slots) sl = { slots: [], skipped: 0 };
-
+      // 首页只读取轻量状态；槽位分析只在进入槽位页时启动。
+      const st = await omni('status');
+      if (!st || !st.ok) throw new Error((st && st.error) || '状态读取失败');
       S.status = st;
       S.fonts = st.fonts || [];
-      S.slots = sl.slots || [];
-      S.rom = sl.rom || st.rom || '';
-      S.skipped = sl.skipped || 0;
       if (!S.selected || !S.fonts.some((f) => f.name === S.selected)) {
-        S.selected = st.current || (S.fonts[0] && S.fonts[0].name) || '';
+        S.selected = st.current || st.cjk || st.latin || (S.fonts[0] && S.fonts[0].name) || '';
       }
+      S.slotsLoaded = false;
+      S.slotError = '';
     } catch (e) {
       S.status = { ok: false, error: String(e.message || e) };
     }
     render();
+    if (S.tab === 'slots') ensureSlotsLoaded();
+  }
+
+  async function ensureSlotsLoaded(force) {
+    if (S.slotsLoading || (S.slotsLoaded && !force)) return;
+    S.slotsLoading = true;
+    S.slotError = '';
+    if (S.tab === 'slots') render();
+    try {
+      let r = await omni('slots-detail');
+      for (let i = 0; r && r.loading && i < 120; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        r = await omni('slots-detail');
+      }
+      if (!r || r.loading) throw new Error('槽位分析超时，可稍后重新进入本页');
+      if (!r.ok) throw new Error(r.error || '槽位分析失败');
+      S.slots = r.slots || [];
+      S.rom = r.rom || (S.status && S.status.rom) || '';
+      S.skipped = r.skipped || 0;
+      S.slotsLoaded = true;
+    } catch (e) {
+      S.slotError = String(e.message || e);
+      S.slotsLoaded = false;
+    } finally {
+      S.slotsLoading = false;
+      if (S.tab === 'slots') render();
+    }
+  }
+
+  async function runBackgroundTask(command, argument, extra) {
+    const started = await omni('task-start', command, argument || '', extra || '');
+    if (!started || !started.ok || !started.task) throw new Error((started && started.error) || '后台任务启动失败');
+    const id = started.task;
+    S.activeTask = id;
+    for (let i = 0; i < 180; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      const state = await omni('task-status', id);
+      if (!state || !state.ok) throw new Error((state && state.error) || '读取任务状态失败');
+      if (state.state === 'completed') { S.activeTask = ''; return state.result; }
+      if (state.state === 'failed') { S.activeTask = ''; return state.result || { ok: false, error: '后台任务执行失败' }; }
+      if (state.state === 'cancelled') { S.activeTask = ''; throw new Error('任务已取消'); }
+      if ($('#inspectOut')) {
+        $('#inspectOut').innerHTML = '<div class="result">后台处理中… <button class="btn ghost sm" id="btnCancelTask">取消任务</button></div>';
+        const cancel = $('#btnCancelTask');
+        if (cancel) cancel.onclick = async () => { await omni('task-cancel', id); toast('已发送取消请求'); };
+      }
+    }
+    await omni('task-cancel', id);
+    S.activeTask = '';
+    throw new Error('后台任务超时，已请求停止');
   }
 
   /* ================= 启动 ================= */
@@ -1162,12 +1183,13 @@
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === tab));
     $('#view').scrollTop = 0;
     render();
+    if (tab === 'slots') ensureSlotsLoaded();
   }
 
   document.querySelectorAll('.tab').forEach((t) => {
     t.onclick = () => switchTab(t.dataset.tab);
   });
-  $('#btnRefresh').onclick = () => { refreshAll(); toast('已刷新'); };
+  $('#btnRefresh').onclick = () => { if (S.tab === 'slots') { S.slotsLoaded = false; ensureSlotsLoaded(true); } else refreshAll(); toast('已刷新'); };
 
   // APK 导入完成回调
   window.onFontImported = () => { refreshAll(); };
