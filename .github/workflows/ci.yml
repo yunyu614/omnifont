@@ -69,6 +69,32 @@ jobs:
           sh -n module/core/xiaomi/apply.sh
           sh -n test/xiaomi-edition.sh
           sh test/xiaomi-edition.sh
+          sh -n module/core/xiaomi/legacy-boot-gate.sh
+          sh -n test/xiaomi-legacy-boot-gate.sh
+          sh test/xiaomi-legacy-boot-gate.sh
+          sh -n module/core/xiaomi/transaction-state.sh
+          sh -n test/xiaomi-transaction-state.sh
+          sh test/xiaomi-transaction-state.sh
+          sh -n module/core/xiaomi/transaction-stage.sh
+          sh -n test/xiaomi-transaction-stage.sh
+          sh test/xiaomi-transaction-stage.sh
+          sh -n module/core/xiaomi/transaction-verify.sh
+          sh -n test/xiaomi-transaction-verify.sh
+          sh test/xiaomi-transaction-verify.sh
+          sh -n module/core/xiaomi/transaction-journal.sh
+          sh -n test/xiaomi-transaction-journal.sh
+          sh test/xiaomi-transaction-journal.sh
+          sh -n module/core/xiaomi/transaction-publish.sh
+          sh -n test/xiaomi-transaction-publish.sh
+          sh test/xiaomi-transaction-publish.sh
+          sh -n module/core/xiaomi/transaction-coordinator.sh
+          sh -n test/xiaomi-transaction-coordinator.sh
+          sh test/xiaomi-transaction-coordinator.sh
+          sh -n module/core/xiaomi/transaction-stock-proof.sh
+          sh -n module/core/xiaomi/transaction-withdrawal.sh
+          sh -n module/core/xiaomi/transaction-boot.sh
+          sh -n test/xiaomi-transaction-stock-proof.sh
+          sh test/xiaomi-transaction-stock-proof.sh
           sh -n module/engine/detector.sh
           sh -n module/engine/adapter.sh
           sh -n module/engine/planner.sh
@@ -78,6 +104,9 @@ jobs:
           sh -n module/core/xiaomi/mount-visibility.sh
           sh -n test/xiaomi-mount-visibility.sh
           sh test/xiaomi-mount-visibility.sh
+          sh -n module/core/xiaomi/runtime-snapshot.sh
+          sh -n test/xiaomi-runtime-snapshot.sh
+          sh test/xiaomi-runtime-snapshot.sh
       - name: Check SFNT and TTC validation
         run: |
           sh -n module/font/engine.sh
@@ -113,6 +142,9 @@ jobs:
           sh -n module/mount/backend/theme_copy.sh
           sh -n test/theme-backup-rollback.sh
           sh test/theme-backup-rollback.sh
+          sh -n module/mount/backend/theme_exact.sh
+          sh -n test/theme-exact.sh
+          sh test/theme-exact.sh
       - name: Check backend selection safety
         run: |
           sh -n test/backend-selection.sh
@@ -136,6 +168,21 @@ jobs:
           node test/v4-runtime-font-evidence.cjs
           node --check module/webroot/v4/runtime-family-resolution.js
           node test/v4-runtime-family-resolution.cjs
+          node --check module/webroot/v4/xiaomi-target-preview.js
+          node test/v4-xiaomi-target-preview.cjs
+          sh -n tools/capture-xiaomi-baseline.sh
+          node --check tools/check-xiaomi-baseline.cjs
+          node --check tools/compare-xiaomi-baselines.cjs
+          node test/xiaomi-baseline-capture.cjs
+          sh -n tools/capture-xiaomi-process-fonts.sh
+          node --check tools/check-xiaomi-process-fonts.cjs
+          node test/xiaomi-process-fonts.cjs
+          bash -n tools/font-probe-app/build.sh
+          node --check tools/font-probe-app/check-results.cjs
+          node test/xiaomi-app-glyph-results.cjs
+          node --check module/webroot/v4/xiaomi-font-compatibility.js
+          node --check tools/check-xiaomi-font.cjs
+          node test/v4-xiaomi-font-compatibility.cjs
           node --check module/webroot/v4/mountinfo-parser.js
           node test/v4-mountinfo-parser.cjs
       - name: Check WebUI JavaScript syntax

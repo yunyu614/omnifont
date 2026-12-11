@@ -57,45 +57,61 @@ _name_field() {
     name_field "$F" 1 "$(_face_offset 0)" 2>/dev/null || echo ""
 }
 
+# Restrict diagnostic work and verify the entire container header before reading offsets.
+_container_count() {
+    if is_ttc "$F"; then
+        _version=$(rd32 "$F" 4)
+        case "$_version" in 00010000|00020000) ;; *) return 1 ;; esac
+        _count=$(_faces)
+        [ "$_count" -ge 1 ] && [ "$_count" -le 64 ] || return 1
+        _min=$((12 + 4 * _count))
+        [ "$_version" != 00020000 ] || _min=$((_min + 12))
+        [ "$_min" -le "$SZ" ] || return 1
+        printf '%s %s\n' "$_count" "$_min"
+    else
+        printf '1 0\n'
+    fi
+}
+
+# Validate directory bounds before reading any record. Use subtraction to
+# avoid overflowing shell arithmetic when testing large unsigned offsets.
+_check_face() {
+    t=0; err=
+    if ! { [ "$base" -ge "$MIN_BASE" ] && [ "$base" -le "$((SZ - 12))" ]; }; then
+        err='SFNT face header 越界'; return 1
+    fi
+    case "$(rd32 "$F" "$base")" in 00010000|4f54544f|74727565) ;; *)
+        err='SFNT face 签名无效'; return 1 ;; esac
+    t=$(num_tables "$F" "$base")
+    if ! { [ "$t" -ge 1 ] && [ "$t" -le 100 ]; }; then
+        err='SFNT 表数量异常'; return 1
+    fi
+    if [ "$((12 + t * 16))" -gt "$((SZ - base))" ]; then
+        err='SFNT 表目录越界'; return 1
+    fi
+    j=0
+    while [ "$j" -lt "$t" ]; do
+        rec=$((base + 12 + j * 16))
+        off=$(u32 "$F" $((rec + 8)))
+        len=$(u32 "$F" $((rec + 12)))
+        if ! { [ "$off" -ge 0 ] && [ "$off" -le "$SZ" ] && [ "$len" -ge 0 ] && [ "$len" -le "$((SZ - off))" ]; }; then
+            err='SFNT 表数据越界'; return 1
+        fi
+        j=$((j + 1))
+    done
+}
+
 _validate() {
-    # Validate every SFNT face, not the TTC container header as if it were a face.
     SZ=$(_size)
-    N=$(_faces)
-    case "$N" in ''|*[!0-9]*) echo '{"ok":false,"error":"面数读取失败"}'; return 1 ;; esac
-    [ "$N" -ge 1 ] 2>/dev/null && [ "$N" -le 64 ] 2>/dev/null || {
-        echo '{"ok":false,"error":"面数超出安全范围"}'; return 1;
-    }
+    _container=$(_container_count) || { echo '{"ok":false,"error":"TTC 容器头无效或面数超出安全范围"}'; return 1; }
+    N=${_container% *}; MIN_BASE=${_container#* }
     i=0; total=0; items=""
     while [ "$i" -lt "$N" ]; do
         base=$(_face_offset "$i")
-        [ "$base" -ge 0 ] 2>/dev/null && [ $((base + 12)) -le "$SZ" ] 2>/dev/null || {
-            echo '{"ok":false,"error":"SFNT face header 越界"}'; return 1;
-        }
-        sig=$(rd32 "$F" "$base")
-        case "$sig" in 00010000|4f54544f|74727565) ;; *)
-            echo '{"ok":false,"error":"SFNT face 签名无效"}'; return 1 ;;
-        esac
-        tables=$(num_tables "$F" "$base")
-        [ "$tables" -ge 1 ] 2>/dev/null && [ "$tables" -le 100 ] 2>/dev/null || {
-            echo '{"ok":false,"error":"SFNT 表数量异常"}'; return 1;
-        }
-        dir_end=$((base + 12 + tables * 16))
-        [ "$dir_end" -le "$SZ" ] 2>/dev/null || {
-            echo '{"ok":false,"error":"SFNT 表目录越界"}'; return 1;
-        }
-        j=0
-        while [ "$j" -lt "$tables" ]; do
-            rec=$((base + 12 + j * 16))
-            off=$(u32 "$F" $((rec + 8)))
-            len=$(u32 "$F" $((rec + 12)))
-            [ "$off" -ge 0 ] 2>/dev/null && [ "$len" -ge 0 ] 2>/dev/null && [ $((off + len)) -le "$SZ" ] 2>/dev/null || {
-                echo '{"ok":false,"error":"SFNT 表数据越界"}'; return 1;
-            }
-            j=$((j + 1))
-        done
+        _check_face || { printf '{"ok":false,"error":"%s","face":%s}\n' "$err" "$i"; return 1; }
         [ -n "$items" ] && items="$items,"
-        items="$items{\"face\":$i,\"tables\":$tables}"
-        total=$((total + tables))
+        items="$items{\"face\":$i,\"tables\":$t}"
+        total=$((total + t))
         i=$((i + 1))
     done
     printf '{"ok":true,"faces":%s,"tablesTotal":%s,"size":%s,"items":[%s]}\n' "$N" "$total" "$SZ" "$items"
@@ -141,52 +157,37 @@ _esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/	/\\t/g' 2>/dev/null;
 # TTC 逐面验证：每个面独立检查表目录、名称、字重、字形数
 # 任一面损坏时报告具体面序号，不把含损坏面的 TTC 判为完全可用
 _faces_report() {
-    N=$(_faces)
     SZ=$(_size)
-    [ -n "$N" ] && [ "$N" -ge 1 ] 2>/dev/null || { echo '{"ok":false,"error":"面数读取失败"}'; return 1; }
-    printf '{"ok":true,"faces":%d,"size":%d,"items":[' "$N" "$SZ"
-    i=0
-    badfaces=""
+    _container=$(_container_count) || { echo '{"ok":false,"error":"TTC 容器头无效或面数超出安全范围"}'; return 1; }
+    N=${_container% *}; MIN_BASE=${_container#* }
+    i=0; badfaces=""; items=""
     while [ "$i" -lt "$N" ]; do
         base=$(_face_offset "$i")
-        t=$(num_tables "$F" "$base" 2>/dev/null)
-        bad=""; err=""
-        if [ -z "$t" ] || [ "$t" -lt 1 ] 2>/dev/null; then
-            bad=1; err="表数为零"
-        elif [ "$t" -gt 100 ] 2>/dev/null; then
-            bad=1; err="表数异常($t)"
+        bad=""; fam=""; sub=""; ps=""; w=0; g=0
+        if _check_face; then
+            fam=$(name_field "$F" 1 "$base" 2>/dev/null || echo "")
+            sub=$(name_field "$F" 2 "$base" 2>/dev/null || echo "")
+            ps=$(name_field "$F" 6 "$base" 2>/dev/null || echo "")
+            w=$(font_weight "$F" "$base" 2>/dev/null || echo 0)
+            g=$(glyph_count "$F" "$base" 2>/dev/null || echo 0)
         else
-            j=0
-            while [ "$j" -lt "$t" ]; do
-                off=$((base + 12 + 16 * j + 8))
-                O=$(u32 "$F" "$off" 2>/dev/null || echo 0)
-                L=$(u32 "$F" $((off + 4)) 2>/dev/null || echo 0)
-                if [ "$O" -lt 0 ] 2>/dev/null || [ "$L" -lt 0 ] 2>/dev/null || [ $((O + L)) -gt "$SZ" ] 2>/dev/null; then
-                    bad=1; err="表目录越界(第${j}表)"
-                    break
-                fi
-                j=$((j + 1))
-            done
+            bad=1
         fi
-        fam=$(name_field "$F" 1 "$base" 2>/dev/null || echo "")
-        sub=$(name_field "$F" 2 "$base" 2>/dev/null || echo "")
-        ps=$(name_field "$F" 6 "$base" 2>/dev/null || echo "")
-        w=$(font_weight "$F" "$base" 2>/dev/null || echo 0)
-        g=$(glyph_count "$F" "$base" 2>/dev/null || echo 0)
         [ -z "$w" ] && w=0
         [ -z "$g" ] && g=0
         gover=0
         [ "$g" = "65535" ] 2>/dev/null && gover=1
         [ -z "$t" ] && t=0
         [ "$bad" = "1" ] && badfaces="$badfaces $i"
-        [ "$i" -gt 0 ] && printf ','
-        printf '{"face":%d,"family":"%s","subfamily":"%s","postscript":"%s","weight":%s,"glyphs":%s,"glyphOverflow":%s,"tables":%s,"ok":%s,"error":"%s"}' \
+        [ "$i" -gt 0 ] && items="$items,"
+        item=$(printf '{"face":%d,"family":"%s","subfamily":"%s","postscript":"%s","weight":%s,"glyphs":%s,"glyphOverflow":%s,"tables":%s,"ok":%s,"error":"%s"}' \
             "$i" "$(_esc "$fam")" "$(_esc "$sub")" "$(_esc "$ps")" "$w" "$g" "$gover" "$t" \
-            "$([ -z "$bad" ] && echo true || echo false)" "$(_esc "$err")"
+            "$([ -z "$bad" ] && echo true || echo false)" "$(_esc "$err")")
+        items="$items$item"
         i=$((i + 1))
     done
-    printf ']}
-'
+    printf '{"ok":%s,"faces":%d,"size":%d,"items":[%s]}\n' \
+        "$([ -z "$badfaces" ] && echo true || echo false)" "$N" "$SZ" "$items"
     [ -n "$badfaces" ] && return 1
     return 0
 }

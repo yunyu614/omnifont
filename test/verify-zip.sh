@@ -61,7 +61,10 @@ sect "引擎与适配器"
 for f in engine/detector.sh engine/scanner.sh engine/classifier.sh engine/planner.sh \
          engine/mount-engine.sh engine/boot-guard.sh engine/adapter.sh engine/xml-parser.sh \
          core/preflight.sh core/jstr.sh core/log.sh core/v4/manager-detect.sh core/v4/manager-capabilities.sh core/xiaomi/profile.sh core/xiaomi/plan.sh core/xiaomi/apply.sh \
-         mount/core/apply.sh mount/backend/theme_copy.sh mount/backend/magic_mount.sh \
+         core/xiaomi/mount-visibility.sh core/xiaomi/runtime-snapshot.sh core/xiaomi/evidence-context.sh core/xiaomi/legacy-boot-gate.sh \
+         core/xiaomi/transaction-state.sh core/xiaomi/transaction-stage.sh core/xiaomi/transaction-verify.sh core/xiaomi/transaction-journal.sh \
+         core/xiaomi/transaction-publish.sh core/xiaomi/transaction-coordinator.sh core/xiaomi/transaction-stock-proof.sh core/xiaomi/transaction-withdrawal.sh core/xiaomi/transaction-boot.sh \
+         mount/core/apply.sh mount/backend/theme_copy.sh mount/backend/theme_exact.sh mount/backend/magic_mount.sh \
          mount/backend/standalone_bind.sh font/rename.sh font/engine.sh \
          engine/detector.sh engine/planner.sh engine/classifier.sh engine/lang.sh \
          bin/lib-sfnt.sh bin/ttc.sh post-fs-data.sh post-mount.sh service.sh uninstall.sh; do
@@ -82,6 +85,7 @@ printf '%s' "$LIST" | grep -q " webroot/index.html$" && ok "webroot/index.html" 
 printf '%s' "$LIST" | grep -q " webroot/font-specimen.html$" && ok "webroot/font-specimen.html" || bad "缺字体样本测试页"
 printf '%s' "$LIST" | grep -q " webroot/v4/font-specimen-evidence.js$" && ok "font-specimen-evidence.js" || bad "缺字体样本证据解析器"
 printf '%s' "$LIST" | grep -q " webroot/v4/font-specimen-compare.js$" && ok "font-specimen-compare.js" || bad "缺字体样本对照解析器"
+printf '%s' "$LIST" | grep -q " webroot/v4/xiaomi-target-preview.js$" && ok "xiaomi-target-preview.js" || bad "缺小米简体映射预演组件"
 _mp=$(mktemp 2>/dev/null || echo /tmp/.on_mp.$$)
 unzip -p "$ZIP" module.prop 2>/dev/null > "$_mp"
 if grep -q '^webui=' "$_mp" 2>/dev/null; then ok "module.prop 声明 webui=1"; else bad "module.prop 缺 webui 声明"; fi

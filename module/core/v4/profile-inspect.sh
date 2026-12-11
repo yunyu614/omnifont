@@ -1,7 +1,9 @@
 #!/system/bin/sh
 # Read-only Android font/configuration inventory. Never edits XML or mounts files.
 
-OFV4_CONFIG_CANDIDATES="/system/etc/fonts.xml /system/etc/font_fallback.xml /system/etc/fonts_customization.xml /system_ext/etc/fonts.xml /system_ext/etc/font_fallback.xml /system_ext/etc/fonts_customization.xml /product/etc/fonts.xml /product/etc/font_fallback.xml /product/etc/fonts_customization.xml /vendor/etc/fonts.xml /vendor/etc/font_fallback.xml /vendor/etc/fonts_customization.xml /odm/etc/fonts.xml /odm/etc/font_fallback.xml /odm/etc/fonts_customization.xml"
+# These paths are candidate declarations, not the FontManager loading order.
+OFV4_CONFIG_CANDIDATES="/system/etc/fonts.xml /system/etc/font_fallback.xml /system/etc/fonts_customization.xml /system_ext/etc/fonts.xml /system_ext/etc/font_fallback.xml /system_ext/etc/fonts_customization.xml /product/etc/fonts.xml /product/etc/font_fallback.xml /product/etc/fonts_customization.xml /vendor/etc/fonts.xml /vendor/etc/font_fallback.xml /vendor/etc/fonts_customization.xml /odm/etc/fonts.xml /odm/etc/font_fallback.xml /odm/etc/fonts_customization.xml \
+/product/etc/mi_fonts_customization.xml /system_ext/etc/hyper_fonts.xml /system_ext/etc/hyper_font_fallback.xml /product/etc/hyper_fonts.xml /system/etc/hyper_fonts.xml"
 OFV4_FONT_DIR_CANDIDATES="/system/fonts /system_ext/fonts /product/fonts /vendor/fonts /odm/fonts /data/system/theme/fonts /data/fonts/files"
 
 _ofv4_sha256() {

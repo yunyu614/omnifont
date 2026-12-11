@@ -99,14 +99,11 @@
       }
       if (node.name === 'family') {
         const family = readFamily(node, path);
-        const type = node.attrs.customizationType || null;
-        family.customizationType = type;
-        const operation = {
-          kind: 'family-customization', customizationType: type,
+        customizationOperations.push({
+          kind: 'family-customization', customizationType: family.customizationType,
           familyIndex: families.length - 1, familyName: family.name,
-          lang: node.attrs.lang || null, operation: node.attrs.operation || null
-        };
-        customizationOperations.push(operation);
+          lang: family.lang, operation: family.operation, sourcePath: family.sourcePath
+        });
       } else if (node.name === 'family-list') {
         const type = node.attrs.customizationType || null;
         const listIndex = customizationOperations.filter(x => x.kind === 'family-list').length;
@@ -119,7 +116,7 @@
           familyIndexes.push(families.length - 1);
         });
         customizationOperations.push({
-          kind: 'family-list', customizationType: type,
+          kind: 'family-list', customizationType: type, sourcePath: path,
           familyIndexes, familyNames: familyIndexes.map(i => families[i].name)
         });
       } else if (node.name === 'alias') addAlias(node, index, path);
@@ -199,7 +196,7 @@
       model: 'static-xml-structure-only',
       families: families.map((family, index) => ({
         index, name: family.name, role: family.role, lang: family.lang,
-        variant: family.variant,
+        variant: family.variant, customizationType: family.customizationType, operation: family.operation,
         fontFallbacks: family.fonts.map((font, fontIndex) => font.fallbackFor ? { fontIndex, fallbackFor: font.fallbackFor, file: font.file } : null).filter(Boolean),
         documentOrder: family.documentOrder, sourcePath: family.sourcePath
       })),
@@ -207,7 +204,8 @@
       aliasResolutions,
       duplicateFamilyNames,
       duplicateAliasNames,
-      runtimeTypefaceSelection: 'not-established'
+      runtimeTypefaceSelection: 'not-established',
+      interpretation: 'Document order and OEM operations describe declarations only; they do not establish effective merge order, Typeface selection or glyph fallback.'
     };
     return { ok: true, format: 'android-font-familyset', report };
   }

@@ -4,6 +4,19 @@ ROOT=$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)
 SRC="$ROOT/module/mount/backend/theme_copy.sh"
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/omnifont-theme-backup.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT INT TERM
+# These fixtures test rollback of files/links, not host SELinux policy.
+# Android proot can expose real labels but cannot restore them via chcon.
+mkdir -p "$TMP/tools"
+cat > "$TMP/tools/ls" <<'EOF'
+#!/bin/sh
+[ "${1:-}" != -Z ] || exit 1
+exec "$OMNIFONT_REAL_LS" "$@"
+EOF
+OMNIFONT_REAL_LS=$(command -v ls)
+export OMNIFONT_REAL_LS
+chmod +x "$TMP/tools/ls"
+PATH="$TMP/tools:$PATH"
+export PATH
 mkdir -p "$TMP/mod/bin" "$TMP/system/theme/fonts" "$TMP/system/fonts/theme_webview" "$TMP/backup"
 cp "$SRC" "$TMP/mod/theme_copy.sh"
 : > "$TMP/mod/bin/lib-sfnt.sh"

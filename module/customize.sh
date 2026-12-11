@@ -25,6 +25,7 @@ core/v4/manager-capabilities.sh
 core/xiaomi/profile.sh
 core/xiaomi/plan.sh
 core/xiaomi/apply.sh
+core/xiaomi/legacy-boot-gate.sh
 mount/core/apply.sh
 mount/backend/theme_copy.sh
 mount/backend/magic_mount.sh
@@ -85,7 +86,7 @@ _copy_missing() {
         _base=${_item##*/}
         if [ "$_kind" = "config" ]; then
             case "$_base" in
-                boot-state|booting|txn|*.tmp|*.tmp.*|.plan.tmp|.plan.tmp.*|scan-cache.*|class-cache.*) continue ;;
+                boot-state|booting|txn|mount-txn|manual|xiaomi-runtime-overlay.state|xiaomi-legacy-rollback-pending.tsv|*.tmp|*.tmp.*|.plan.tmp|.plan.tmp.*|scan-cache.*|class-cache.*) continue ;;
             esac
         fi
         [ -e "$_dstdir/$_base" ] || [ -L "$_dstdir/$_base" ] || \

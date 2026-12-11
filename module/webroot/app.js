@@ -493,11 +493,12 @@
           <button class="btn ghost sm" id="btnXiaomiProfile">生成小米设备 Profile</button>
           <button class="btn ghost sm" id="btnXiaomiPlan">分析字体覆盖候选</button>
           <button class="btn ghost sm" id="btnXiaomiMountVisibility">检查 system_server 挂载可见性</button>
+          <button class="btn ghost sm" id="btnXiaomiTargetPreview">预演简体字体映射（只读）</button>
         </div>
         <pre id="xiaomiProfileOut" class="result" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto"></pre>
         <div class="note" style="margin-top:12px">
           K100PM 当前仅开放只读诊断与历史事务恢复，字体写入已安全锁定。
-          两份报告存在时间差：2026-12-10 历史 XML 曾声明 sans-serif → MiSansVF_Overlay、zh-Hans → MiSansVF，但同一时点 FontManager runtime 仍是 Roboto + NotoSansCJK face 2；2026-12-11 候选 813 的较新 XML 已无 MiSansVF，zh-Hans 仍为 NotoSansCJK face 2。旧 XML 不能当作当前活动映射。
+          已采到小米 OEM XML 的 zh-Hans / MiSansVF prepend 声明。该声明不等于实际回退链；预演结果也不等于应用选中的字形。
         </div>
         <div class="actions">
           <button class="btn ghost sm" id="btnXiaomiApply" disabled>字体写入暂未开放</button>
@@ -996,6 +997,23 @@
         const evidence = await omni('xiaomi-mount-visibility');
         if (!evidence || evidence.schema !== 'omnifont.system-server-mount-evidence.v1') throw new Error(evidence.error || '挂载证据格式不正确');
         if (xiaomiProfileOut) xiaomiProfileOut.textContent = JSON.stringify(evidence, null, 2);
+      } catch (e) {
+        if (xiaomiProfileOut) xiaomiProfileOut.textContent = String(e.message || e);
+        toast(String(e.message || e), true);
+      } finally { busy(false); }
+    };
+
+    const xiaomiPreviewButton = $('#btnXiaomiTargetPreview');
+    if (xiaomiPreviewButton) xiaomiPreviewButton.onclick = async () => {
+      busy(true, '核对实际回退链与字体文件…');
+      try {
+        const parser = window.OmniFontXiaomiTargetPreview;
+        if (!parser) throw new Error('缺少简体映射预演组件');
+        const snapshot = await omni('xiaomi-runtime-snapshot');
+        const visibility = await omni('xiaomi-mount-visibility');
+        if (snapshot?.schema !== 'omnifont.xiaomi-runtime-snapshot.v1' ||
+            visibility?.schema !== 'omnifont.system-server-mount-evidence.v1') throw new Error('无法读取完整的设备观察结果');
+        if (xiaomiProfileOut) xiaomiProfileOut.textContent = JSON.stringify(parser.analyze(snapshot, visibility), null, 2);
       } catch (e) {
         if (xiaomiProfileOut) xiaomiProfileOut.textContent = String(e.message || e);
         toast(String(e.message || e), true);

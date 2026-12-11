@@ -209,7 +209,7 @@
     return { status: warnings.length ? 'warning' : 'no-obvious-issues', warnings, blocking: [] };
   }
 
-  function parseFace(v, offset, faceIndex, ttc) {
+  function faceDirectory(v, offset) {
     const sig = tag(v, offset);
     if (!['\u0000\u0001\u0000\u0000', 'OTTO', 'true', 'typ1'].includes(sig)) fail('UNSUPPORTED_SIGNATURE', 'Unsupported SFNT signature: ' + sig);
     const count = u16(v, offset + 4);
@@ -220,8 +220,14 @@
     for (let i = 0; i < count; i++) {
       const p = directory + i * 16, name = tag(v, p), tableOffset = u32(v, p + 8), length = u32(v, p + 12);
       if (tableOffset + length > v.byteLength) fail('TRUNCATED_TABLE', 'Table outside file: ' + name);
+      if (Object.prototype.hasOwnProperty.call(tables, name)) fail('DUPLICATE_TABLE', 'Duplicate table: ' + name);
       tables[name] = { offset: tableOffset, length };
     }
+    return { sig, tables };
+  }
+
+  function parseFace(v, offset, faceIndex, ttc) {
+    const { sig, tables } = faceDirectory(v, offset);
     const names = parseName(v, offset, tables);
     const os2 = tables['OS/2'];
     const weight = os2 && os2.length >= 6 ? u16(v, os2.offset + 4) : null;
@@ -266,5 +272,103 @@
     return { ok: true, format: 'SFNT', faceCount: 1, faces: [face] };
   }
 
-  return { parse, version: '0.2.0', supported: ['TTF', 'OTF', 'TTC'], limitations: ['WOFF/WOFF2 not supported', 'Coverage counts cmap codepoint ranges; it does not prove glyph IDs render correctly', 'STAT axis-value records are not decoded', 'Checksums, hinting, shaping, and actual glyph rendering are not validated'] };
+  // Report explicit Unicode scalar mappings, not cmap range membership.
+  // This is a conservative static check, not an Android cmap/shaping emulator.
+  function glyphMappings(input, faceIndex, codepoints) {
+    const v = viewOf(input);
+    if (!Array.isArray(codepoints) || codepoints.length > 512 || codepoints.some(cp =>
+      !Number.isInteger(cp) || cp < 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff))) {
+      fail('INVALID_CODEPOINTS', 'Expected at most 512 Unicode scalar values');
+    }
+    if (!Number.isInteger(faceIndex) || faceIndex < 0) fail('INVALID_FACE', 'Invalid face index');
+    if (v.byteLength < 12) fail('TRUNCATED', 'File is too small to be an SFNT font');
+    let offset = 0;
+    if (tag(v, 0) === 'ttcf') {
+      const version = u32(v, 4), count = u32(v, 8);
+      if (version !== 0x10000 && version !== 0x20000) fail('INVALID_TTC', 'Unknown TTC version');
+      const header = 12 + count * 4 + (version === 0x20000 ? 12 : 0);
+      if (!count || count > MAX_FACES || header > v.byteLength || faceIndex >= count) fail('INVALID_FACE', 'Unavailable TTC face');
+      offset = u32(v, 12 + 4 * faceIndex);
+      if (offset < header || offset > v.byteLength - 12) fail('INVALID_FACE', 'TTC face outside file');
+    } else if (faceIndex !== 0) fail('INVALID_FACE', 'Standalone font only has face 0');
+    const { tables } = faceDirectory(v, offset);
+    const c = tables.cmap, m = tables.maxp;
+    if (!m || m.length < 6 || !c || c.length < 4 || u16(v, c.offset) !== 0) fail('INVALID_CMAP', 'Missing cmap or maxp');
+    const glyphCount = u16(v, m.offset + 4), count = u16(v, c.offset + 2), recordEnd = 4 + count * 8;
+    if (glyphCount < 2 || count < 1 || count > 128 || recordEnd > c.length) fail('INVALID_CMAP', 'Invalid cmap directory or glyph count');
+    const maps = [], seen = new Set();
+    let recordsChecked = 0;
+    function charge(n) {
+      recordsChecked += n;
+      if (recordsChecked > MAX_CMAP_RANGES * 2) fail('INVALID_CMAP', 'Too many Unicode cmap ranges');
+    }
+    for (let i = 0; i < count; i++) {
+      const record = c.offset + 4 + 8 * i;
+      const platform = u16(v, record), encoding = u16(v, record + 2);
+      if (!(platform === 0 && encoding <= 6 || platform === 3 && (encoding === 1 || encoding === 10))) continue;
+      const relative = u32(v, record + 4);
+      if (relative < recordEnd || relative > c.length - 2) fail('INVALID_CMAP', 'Invalid Unicode cmap offset');
+      if (seen.has(relative)) continue;
+      seen.add(relative);
+      const b = c.offset + relative, room = c.length - relative, format = u16(v, b);
+      if (format !== 4 && format !== 12) continue;
+      let lookup;
+      if (format === 4) {
+        if (room < 16) fail('INVALID_CMAP', 'Truncated cmap 4');
+        const len = u16(v, b + 2), doubled = u16(v, b + 6), n = doubled / 2;
+        if (!doubled || doubled % 2 || len % 2 || len > room || 16 + n * 8 > len) fail('INVALID_CMAP', 'Invalid cmap 4 dimensions');
+        charge(n);
+        const ends = b + 14, starts = ends + 2 * n + 2, deltas = starts + 2 * n, offsets = deltas + 2 * n;
+        let last = -1;
+        for (let j = 0; j < n; j++) {
+          const start = u16(v, starts + 2*j), end = u16(v, ends + 2*j), word = offsets + 2*j, distance = u16(v, word);
+          if (start > end || start <= last || distance % 2 || (distance &&
+              (word + distance < offsets + 2*n || word + distance + 2*(end-start) + 2 > b + len))) fail('INVALID_CMAP', 'Invalid cmap 4 segment');
+          last = end;
+        }
+        if (last !== 0xffff) fail('INVALID_CMAP', 'Missing cmap 4 sentinel');
+        lookup = cp => {
+          if (cp >= 0xffff) return 0;
+          let lo = 0, hi = n;
+          while (lo < hi) { const mid = (lo + hi) >>> 1; if (u16(v, ends + 2*mid) < cp) lo = mid + 1; else hi = mid; }
+          const start = u16(v, starts + 2*lo);
+          if (cp < start) return 0;
+          const word = offsets + 2*lo, distance = u16(v, word), delta = i16(v, deltas + 2*lo);
+          if (!distance) return (cp + delta) & 0xffff;
+          const mapped = u16(v, word + distance + 2*(cp-start));
+          return mapped ? (mapped + delta) & 0xffff : 0;
+        };
+      } else {
+        if (room < 16) fail('INVALID_CMAP', 'Truncated cmap 12');
+        const len = u32(v, b + 4), n = u32(v, b + 12), groups = b + 16;
+        if (!n || n > MAX_CMAP_RANGES || 16 + 12*n > len || len > room) fail('INVALID_CMAP', 'Invalid cmap 12 dimensions');
+        charge(n);
+        let last = -1;
+        for (let j = 0; j < n; j++) {
+          const r = groups + 12*j, start = u32(v, r), end = u32(v, r+4), first = u32(v, r+8);
+          if (start > end || start <= last || end > 0x10ffff || first + end - start >= glyphCount) fail('INVALID_CMAP', 'Invalid cmap 12 group');
+          last = end;
+        }
+        lookup = cp => {
+          let lo = 0, hi = n;
+          while (lo < hi) { const mid = (lo + hi) >>> 1; if (u32(v, groups + 12*mid + 4) < cp) lo = mid + 1; else hi = mid; }
+          if (lo === n) return 0;
+          const r = groups + 12*lo, start = u32(v, r);
+          return cp < start ? 0 : u32(v, r+8) + cp - start;
+        };
+      }
+      maps.push({ format, platform, encoding, lookup });
+    }
+    if (!maps.length) fail('UNSUPPORTED_CMAP', 'No supported Unicode cmap 4/12');
+    const mappings = [...new Set(codepoints)].map(codepoint => {
+      const applicable = maps.filter(map => map.format === 12 || codepoint < 0xffff);
+      const glyphIds = [...new Set(applicable.map(map => map.lookup(codepoint)))];
+      if (glyphIds.some(glyph => glyph >= glyphCount)) fail('INVALID_GLYPH_ID', 'cmap references an out-of-range glyph');
+      const status = !glyphIds.length ? 'unverified' : glyphIds.length > 1 ? 'ambiguous' : glyphIds[0] === 0 ? 'missing' : 'mapped';
+      return { codepoint, status, glyphId: status === 'mapped' ? glyphIds[0] : null };
+    });
+    return { faceIndex, glyphCount, mappings, formats: [...new Set(maps.map(map => map.format))] };
+  }
+
+  return { parse, glyphMappings, version: '0.2.0', supported: ['TTF', 'OTF', 'TTC'], limitations: ['WOFF/WOFF2 not supported', 'Coverage counts cmap codepoint ranges; it does not prove glyph IDs render correctly', 'STAT axis-value records are not decoded', 'Checksums, hinting, shaping, and actual glyph rendering are not validated'] };
 });

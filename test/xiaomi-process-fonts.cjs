@@ -1,0 +1,32 @@
+const assert = require('node:assert/strict');
+const { analyze } = require('../tools/check-xiaomi-process-fonts.cjs');
+const target = '/system/fonts/NotoSansCJK-Regular.ttc';
+const candidate = 'a'.repeat(64);
+const original = 'b'.repeat(64);
+function row(name, id, sha, mount) {
+  return `BEGIN ${name} ${id} mnt:[${id}]\nFONT ${target} ${id} ${sha}\n${mount}\nSTABLE ${name}\n`;
+}
+const service = row('system_server', 1, candidate, '/system/fonts overlay KSU');
+const systemui = row('com.android.systemui', 2, original, '/ erofs /dev/block/dm-11');
+const settings = row('com.android.settings', 3, original, '/ erofs /dev/block/dm-11');
+const mismatched = analyze(service + systemui + settings, target, candidate);
+assert.equal(mismatched.status, 'incomplete-or-inconsistent');
+assert.equal(mismatched.mountLayerComparison, 'different-mount-shapes');
+assert.deepEqual(mismatched.issues, ['com.android.systemui:expected-bytes-not-observed', 'com.android.settings:expected-bytes-not-observed']);
+const matched = analyze((service + systemui + settings).replaceAll(original, candidate), target, candidate);
+assert.equal(matched.status, 'expected-bytes-observed');
+assert.equal(matched.certified, false);
+assert.equal(matched.glyphSelectionVerified, false);
+assert.equal(matched.mountLayerComparison, 'different-mount-shapes');
+assert(analyze(service + systemui, target, candidate).issues.includes('com.android.settings:process-context-not-stable'));
+const wrongMount = analyze((service + systemui + settings).replace('/system/fonts overlay', '/product/fonts overlay'), target, candidate);
+assert(wrongMount.issues.includes('system_server:descriptor-mount-unresolved'));
+assert.equal(wrongMount.mountLayerComparison, 'unknown');
+assert.throws(() => analyze(service + service, target, candidate), /duplicate/);
+const boot = '01234567-89ab-cdef-0123-456789abcdef';
+const report = service + systemui + settings;
+assert.equal(analyze(report, target, candidate).bootId, null);
+assert.equal(analyze(`BOOT ${boot}\n${report}END_BOOT ${boot}\n`, target, candidate).bootId, boot);
+assert.throws(() => analyze(`BOOT ${boot}\n${report}`, target, candidate), /boot framing/);
+assert.throws(() => analyze(`BOOT ${boot}\n${report}END_BOOT ${boot.replace(/^0/, '1')}\n`, target, candidate), /boot framing/);
+console.log('Xiaomi cross-process font evidence: PASS');

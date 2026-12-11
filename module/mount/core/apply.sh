@@ -26,7 +26,9 @@ _detect_backend() {
     # Keep it on the dedicated fail-closed route; never fall back to theme-copy.
     OFX_TEST_SOURCE_ONLY=1 . "$MODDIR/core/xiaomi/profile.sh" 2>/dev/null
     ofx_detect
-    if [ "$OFX_ROM" = hyperos ] && [ "$OFX_DEVICE" = songyuan ] && [ "$OFX_SDK" = 37 ]; then
+    # Route a known codename/model to the guard even if ROM/SDK detection is
+    # incomplete. The guard itself checks the exact observed build tuple.
+    if ! . "$MODDIR/core/xiaomi/legacy-boot-gate.sh" 2>/dev/null || ofx_is_k100pm "$OFX_DEVICE" "$OFX_MODEL"; then
         echo "xiaomi_runtime_overlay"
         return
     fi

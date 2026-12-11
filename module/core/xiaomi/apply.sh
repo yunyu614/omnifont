@@ -5,8 +5,6 @@ MODDIR=${MODDIR:-$(cd -- "$(dirname -- "$0")/../.." 2>/dev/null && pwd)}
 export MODDIR
 OFX_TEST_SOURCE_ONLY=1 . "$MODDIR/core/xiaomi/profile.sh"
 STATE="$MODDIR/config/xiaomi-runtime-overlay.state"
-MOUNT_BACKEND="$MODDIR/mount/backend/magic_mount.sh"
-TAB=$(printf '\t')
 
 ofx_apply_error() {
   _code="$1"; _message="$2"
@@ -16,14 +14,28 @@ ofx_apply_error() {
   return 1
 }
 ofx_txn_is_ours() {
-  [ -f "$MODDIR/config/mount-txn" ] || return 1
-  awk -F '\t' '
-    NF>=4 {
+  _txn="$MODDIR/config/mount-txn"
+  [ -f "$_txn" ] && [ ! -L "$_txn" ] && [ ! -L "$MODDIR/config" ] || return 1
+  [ ! -L "$MODDIR/system" ] && [ ! -L "$MODDIR/system/fonts" ] || return 1
+  _rows=$(LC_ALL=C awk -F '\t' '
+    /^---$/ { if (body++) bad=1; next }
+    !body { if ($0 !~ /^(txn|parts|count|time)=/) bad=1; next }
+    {
+      if (NF!=4 || $1!="system" || seen[$2]++ ||
+          ($2!="Roboto-Regular.ttf" && $2!="MiSansL3.otf" && $2!="NotoSansCJK-Regular.ttc") ||
+          $3=="" || $3 ~ /[\/[:cntrl:]]/ || $3=="." || $3==".." ||
+          length($4)!=64 || $4 ~ /[^0-9a-f]/) bad=1
+      print $2 " " $4
       n++
-      if (!(($1=="system") && ($2=="Roboto-Regular.ttf" || $2=="MiSansL3.otf" || $2=="NotoSansCJK-Regular.ttc"))) bad=1
     }
-    END { exit !(n==3 && !bad) }
-  ' "$MODDIR/config/mount-txn" 2>/dev/null
+    END { exit !(body==1 && n==3 && !bad) }
+  ' "$_txn") || return 1
+  while IFS=' ' read -r _slot _hash; do
+    _file="$MODDIR/system/fonts/$_slot"
+    [ -f "$_file" ] && [ ! -L "$_file" ] && [ "$(ofx_sha "$_file")" = "$_hash" ] || return 1
+  done <<EOF
+$_rows
+EOF
 }
 ofx_apply() {
   ofx_detect
@@ -42,7 +54,11 @@ ofx_apply() {
   return 1
 }
 ofx_restore() {
-  [ -f "$STATE" ] || { ofx_apply_error "NO_XIAOMI_OVERLAY" "没有由 Xiaomi Runtime Overlay 创建的覆盖记录。"; return 1; }
+  { [ -f "$STATE" ] && [ ! -L "$STATE" ] && [ ! -L "$MODDIR/config" ]; } || { ofx_apply_error "NO_XIAOMI_OVERLAY" "没有由 Xiaomi Runtime Overlay 创建的覆盖记录。"; return 1; }
+  _pending="$MODDIR/config/xiaomi-legacy-rollback-pending.tsv"
+  if [ -e "$_pending" ] || [ -L "$_pending" ]; then
+    ofx_apply_error "ROLLBACK_VERIFICATION_REQUIRED" "此前已撤下模块覆盖；重启并核对原字体后才可确认恢复。"; return 1
+  fi
   if [ ! -s "$MODDIR/config/mount-txn" ]; then
     for _slot in Roboto-Regular.ttf MiSansL3.otf NotoSansCJK-Regular.ttc; do
       [ ! -e "$MODDIR/system/fonts/$_slot" ] && [ ! -L "$MODDIR/system/fonts/$_slot" ] || {
@@ -50,15 +66,26 @@ ofx_restore() {
         return 1
       }
     done
-    rm -f "$STATE"
-    printf '{"ok":true,"restored":true,"already_absent":true,"requires_reboot":true,"message":"覆盖事务已不存在，未发现残留目标文件。重启后确认原字体。"}\n'
+    rm -f "$STATE" || { ofx_apply_error "RESTORE_FAILED" "无法清理失效的旧标记。"; return 1; }
+    printf '{"ok":true,"restored":false,"already_absent":true,"requires_reboot":true,"message":"覆盖事务已不存在，未发现残留目标文件。重启后确认原字体。"}\n'
     return 0
   fi
   ofx_txn_is_ours || { ofx_apply_error "FOREIGN_MOUNT_TRANSACTION" "当前挂载事务与小米实验覆盖记录不一致，拒绝自动恢复。"; return 1; }
-  _out=$(sh "$MOUNT_BACKEND" rollback 2>/dev/null)
-  case "$_out" in *'"ok":true'*) rm -f "$STATE"; printf '{"ok":true,"restored":true,"requires_reboot":true,"message":"小米实验性系统字体覆盖已恢复，请重启验证原字体。"}\n' ;; *)
-    ofx_apply_error "RESTORE_FAILED" "覆盖恢复失败：$_out"; return 1 ;;
-  esac
+  # Do not call generic rollback here: it can restore unrelated staging
+  # backups and remove other managed directories. Verify the whole journal
+  # before touching any owned file; keep it on errors for manual recovery.
+  for _slot in Roboto-Regular.ttf MiSansL3.otf NotoSansCJK-Regular.ttc; do
+    _file="$MODDIR/system/fonts/$_slot"
+    _expected=$(awk -F '\t' -v slot="$_slot" '$1=="system" && $2==slot {print $4}' "$MODDIR/config/mount-txn")
+    if ! { [ -f "$_file" ] && [ ! -L "$_file" ] && [ -n "$_expected" ] &&
+      [ "$(ofx_sha "$_file")" = "$_expected" ] && rm -f "$_file" && [ ! -e "$_file" ] && [ ! -L "$_file" ]; }; then
+      ofx_apply_error "RESTORE_FAILED" "无法安全移除覆盖文件 $_slot；已保留事务记录。"; return 1
+    fi
+  done
+  mv "$MODDIR/config/mount-txn" "$_pending" || {
+    ofx_apply_error "RESTORE_FAILED" "覆盖文件已撤下，但无法保留待重启检查的记录。"; return 1
+  }
+  printf '%s\n' '{"ok":true,"restored":false,"state":"rollback-pending","requires_reboot":true,"message":"已撤下模块覆盖文件；重启并核对系统字体后才能确认恢复。"}'
 }
 if [ "${OFX_TEST_SOURCE_ONLY:-0}" != 1 ]; then
   case "${1:-apply}" in

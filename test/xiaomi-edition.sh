@@ -69,10 +69,33 @@ txn_line=$(grep -n '^txn=' "$ROOT/module/mount/core/apply.sh" | head -1 | cut -d
 [ -n "$blocked_line" ] && [ -n "$txn_line" ] && [ "$blocked_line" -lt "$txn_line" ] || {
   echo "K100PM guard must execute before current.txn is created"; exit 1;
 }
-printf 'system\tRoboto-Regular.ttf\tsrc.ttf\tdeadbeef\nsystem\tMiSansL3.otf\tsrc.ttf\tdeadbeef\nsystem\tNotoSansCJK-Regular.ttc\tsrc.ttc\tdeadbeef\n' > "$TMPROOT/config/mount-txn"
-ofx_txn_is_ours || { echo "Xiaomi transaction ownership check rejected its own plan"; exit 1; }
-printf 'system\tForeign.ttf\tsrc.ttf\tdeadbeef\n' >> "$TMPROOT/config/mount-txn"
+mkdir -p "$TMPROOT/system/fonts"
+printf 'legacy-marker\n' > "$STATE"
+journal="$TMPROOT/config/mount-txn"
+printf 'txn=fixture\nparts=system\ncount=3\n---\n' > "$journal"
+for slot in Roboto-Regular.ttf MiSansL3.otf NotoSansCJK-Regular.ttc; do
+  printf 'fixture-%s\n' "$slot" > "$TMPROOT/system/fonts/$slot"
+  printf 'system\t%s\tsrc.ttf\t%s\n' "$slot" "$(ofx_sha "$TMPROOT/system/fonts/$slot")" >> "$journal"
+done
+ofx_txn_is_ours || { echo "Xiaomi transaction ownership check rejected valid owned plan"; exit 1; }
+cp "$journal" "$journal.good"
+sed 's/MiSansL3.otf/Roboto-Regular.ttf/' "$journal.good" > "$journal"
+if ofx_txn_is_ours; then echo "duplicate slots unexpectedly accepted"; exit 1; fi
+cp "$journal.good" "$journal"
+printf 'system\tForeign.ttf\tsrc.ttf\tdeadbeef\n' >> "$journal"
 if ofx_txn_is_ours; then echo "foreign transaction unexpectedly accepted"; exit 1; fi
+cp "$journal.good" "$journal"
+printf 'external bytes\n' > "$TMPROOT/system/fonts/MiSansL3.otf"
+if ofx_restore >/dev/null; then echo "externally modified transaction unexpectedly reverted"; exit 1; fi
+[ -s "$journal" ] && [ -f "$TMPROOT/system/fonts/Roboto-Regular.ttf" ]
+printf 'fixture-MiSansL3.otf\n' > "$TMPROOT/system/fonts/MiSansL3.otf"
+printf 'unrelated\n' > "$TMPROOT/system/fonts/Foreign.ttf"
+restored=$(ofx_restore)
+case "$restored" in *'"restored":false,"state":"rollback-pending"'*) ;; *) echo "$restored"; exit 1 ;; esac
+[ -f "$TMPROOT/system/fonts/Foreign.ttf" ] && [ ! -e "$TMPROOT/system/fonts/Roboto-Regular.ttf" ]
+cmp "$journal.good" "$TMPROOT/config/xiaomi-legacy-rollback-pending.tsv"
+repeated=$(ofx_restore) && { echo 'pending restore unexpectedly confirmed'; exit 1; }
+case "$repeated" in *'"code":"ROLLBACK_VERIFICATION_REQUIRED"'*) ;; *) exit 1 ;; esac
 rm -rf "$TMPROOT"
 
 tmp=$(mktemp)
@@ -100,8 +123,8 @@ if (plan.candidates.some(x => x.group === 'emoji')) throw Error('emoji font must
 console.log('Xiaomi Edition profile and runtime mapping tests: PASS');
 NODE
 
-# A failed XML input may leave partial scanner output. The planner must discard
-# it and still emit one complete, valid JSON document with an explicit status.
+# The planner must keep bad XML evidence out, and still emit one complete,
+# read-only JSON document with an explicit status.
 OFX_XML_MAP_FILES="$TMPROOT/missing-font-config.xml" ofx_plan > "$tmp"
 node - "$tmp" <<'NODE'
 const fs = require('node:fs');
@@ -148,3 +171,4 @@ if (!zhHant || zhHant.operation !== 'prepend' || zhHant.file !== 'MiSansTCVF.ttf
 console.log('Xiaomi OEM locale customization tests: PASS');
 NODE
 rm -f "$xml_tmp"
+node "$ROOT/test/xiaomi-xml-map.cjs"

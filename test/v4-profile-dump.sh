@@ -11,6 +11,13 @@ trap 'rm -f "$tmp"; rm -rf "$fixture"' EXIT HUP INT TERM
 printf '<familyset>\n  <family name="A&amp;B"><font>R.ttf</font></family>\n</familyset>\n' > "$fixture/fonts.xml"
 printf 'Named Family (sans-serif)\n  Family\n    style = FontStyle {weight=400, slant=0}, path = /data/fonts/files/Roboto-Regular.ttf\n' > "$fixture/runtime-font-dump.txt"
 OFV4_RUNTIME_FONT_DUMP_PATH="$fixture/runtime-font-dump.txt"
+# profile-bundle uses the generic candidate list, not the Xiaomi plan inventory.
+for source in /product/etc/mi_fonts_customization.xml /system_ext/etc/hyper_fonts.xml /system_ext/etc/hyper_font_fallback.xml; do
+    case " $OFV4_CONFIG_CANDIDATES " in
+        *" $source "*) ;;
+        *) printf 'missing HyperOS profile-bundle candidate: %s\n' "$source" >&2; exit 1 ;;
+    esac
+done
 OFV4_FONT_CONFIGS="$fixture/fonts.xml"
 ofv4_profile_dump_json > "$tmp"
 node - "$tmp" "$fixture/fonts.xml" <<'NODE'

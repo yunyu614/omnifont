@@ -16,6 +16,7 @@ core/v4/manager-capabilities.sh
 core/xiaomi/profile.sh
 core/xiaomi/plan.sh
 core/xiaomi/apply.sh
+core/xiaomi/legacy-boot-gate.sh
 mount/core/apply.sh
 mount/backend/theme_copy.sh
 mount/backend/magic_mount.sh
@@ -41,8 +42,22 @@ for rel in $files; do
     printf '# test fixture\n' > "$TMP/$rel"
 done
 printf 'id=omnifont\nname=OmniFont\nversion=test\nversionCode=1\n' > "$TMP/module.prop"
+# Isolate fixed Android paths without adding runtime environment overrides.
+mkdir -p "$TMP/old/config" "$TMP/old/fonts" "$TMP/old/backup"
+sed -e 's|_OLD_MODDIR=/data/adb/modules/omnifont|_OLD_MODDIR="$MODDIR/old"|' \
+    -e 's|/data/adb/omnifont/vault/fonts|$MODDIR/unused-vault|g' "$SRC" > "$TMP/customize.sh"
+for state in mount-txn manual xiaomi-runtime-overlay.state xiaomi-legacy-rollback-pending.tsv; do
+    printf 'old state\n' > "$TMP/old/config/$state"
+done
+printf 'font.ttf\n' > "$TMP/old/config/current"
+printf 'font bytes\n' > "$TMP/old/fonts/font.ttf"
+printf 'backup bytes\n' > "$TMP/old/backup/original.ttf"
 MODDIR="$TMP" sh "$TMP/customize.sh"
 [ -f "$TMP/config/installed_at" ] || { echo "valid package setup did not complete"; exit 1; }
+for item in config/current fonts/font.ttf backup/original.ttf; do cmp "$TMP/old/$item" "$TMP/$item"; done
+for state in mount-txn manual xiaomi-runtime-overlay.state xiaomi-legacy-rollback-pending.tsv; do
+    [ ! -e "$TMP/config/$state" ] && [ -s "$TMP/old/config/$state" ] || exit 1
+done
 # Every runtime-critical dependency must independently trip the gate.
 for rel in $files; do
     rm -f "$TMP/$rel"

@@ -41,7 +41,7 @@ shift 2>/dev/null
 # Serialize state-changing commands. Repeated taps fail fast instead of racing
 # over current/cjk/latin files or mounting the same transaction concurrently.
 case "$CMD" in
-    apply|rollback|restore|set-level|clear-split|font-del|import-out|xiaomi-apply|xiaomi-restore)
+    apply|rollback|restore|force-rollback|set-level|clear-split|font-del|import-out|xiaomi-apply|xiaomi-restore|xiaomi-theme)
         . "$MODDIR/core/operation-lock.sh" || exit 1
         omni_lock_acquire || {
             echo '{"ok":false,"error":"已有字体应用、回退或恢复任务正在执行，请稍后再试"}'
@@ -64,12 +64,20 @@ xiaomi-plan)
 xiaomi-mount-visibility)
     exec sh "$MODDIR/core/xiaomi/mount-visibility.sh"
     ;;
+xiaomi-runtime-snapshot)
+    exec sh "$MODDIR/core/xiaomi/runtime-snapshot.sh"
+    ;;
 xiaomi-apply)
     sh "$MODDIR/core/xiaomi/apply.sh" apply
     exit $?
     ;;
 xiaomi-restore)
     sh "$MODDIR/core/xiaomi/apply.sh" restore
+    exit $?
+    ;;
+# 主题字体精确替换（K100PM 认证路径）：capture/certify/status/apply/adopt/rollback/verify
+xiaomi-theme)
+    sh "$MODDIR/mount/backend/theme_exact.sh" "$@"
     exit $?
     ;;
 profile-bundle)

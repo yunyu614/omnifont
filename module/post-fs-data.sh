@@ -35,6 +35,12 @@ if [ -f "$MODDIR/safety/update-txn" ]; then
 fi
 [ -f "$LOG" ] && [ "$(wc -c < "$LOG" 2>/dev/null || echo 0)" -gt 65536 ] && mv -f "$LOG" "$LOG.old" 2>/dev/null
 
+# Never let the legacy planner or boot-guard mutate/accept the K100PM overlay.
+if ! . "$MODDIR/core/xiaomi/legacy-boot-gate.sh" 2>/dev/null || ! ofx_legacy_boot_allowed; then
+    ofv4_probe_record legacy-font-engine-locked
+    exit 0
+fi
+
 # 1. 上次没提交 → 回滚
 sh "$MODDIR/engine/boot-guard.sh" check 2>/dev/null
 

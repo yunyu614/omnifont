@@ -14,6 +14,12 @@ LOG="$MODDIR/omnifont.log"
     ofv4_probe_record post-mount-entry
 log() { echo "[$(date '+%m-%d %H:%M')] $*" >> "$LOG" 2>/dev/null; }
 
+# Never let the legacy planner or boot-guard mutate/accept the K100PM overlay.
+if ! . "$MODDIR/core/xiaomi/legacy-boot-gate.sh" 2>/dev/null || ! ofx_legacy_boot_allowed; then
+    ofv4_probe_record legacy-font-engine-locked
+    exit 0
+fi
+
 # 等 /data 与 /system 就绪（最多 60 秒）
 i=0
 while [ $i -lt 30 ]; do

@@ -10,6 +10,12 @@ export MODDIR
     . "$MODDIR/core/v4/boot-probe.sh" 2>/dev/null
     ofv4_probe_record service-entry
 
+# Never let the legacy planner or boot-guard mutate/accept the K100PM overlay.
+if ! . "$MODDIR/core/xiaomi/legacy-boot-gate.sh" 2>/dev/null || ! ofx_legacy_boot_allowed; then
+    ofv4_probe_record legacy-font-engine-locked
+    exit 0
+fi
+
 (
     # 部分 Root 管理器不保证调用 post-mount.sh。
     # 在 late_start 再做一次幂等 verify，避免 boot-state 永远停在 booting。

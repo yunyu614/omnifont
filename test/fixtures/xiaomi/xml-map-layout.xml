@@ -1,0 +1,24 @@
+<?xml version = '1.0' encoding = 'UTF-8'?>
+<?audit ignore='a>b'?>
+<m:fonts-modification xmlns:m="urn:xiaomi:fonts" xmlns:foreign="urn:foreign">
+  <!-- <m:family lang="zh-Hans"><m:font>Ghost.ttf</m:font></m:family> -->
+  <m:family
+    foreign:lang="ko" xml:lang="ja" lang = 'zh-Hans'
+    customizationType='new-locale-family' operation = "prepend" comment="x > y">
+    <m:font
+      weight = '100' style="normal" index='2' postScriptName='A&amp;B'>
+      <m:axis
+        tag = 'wght'
+        stylevalue = "150"/><m:axis tag="wdth" stylevalue='80'><!-- ignored <font> --></m:axis>
+      <foreign:axis tag="junk" stylevalue="1">ignore me</foreign:axis>
+      Mi&amp;<![CDATA[<Sans>]]>&#x4E2D;&#128512;&quot;&apos;\VF.ttf<!-- end -->
+    </m:font><m:font index='3' postScriptName="Second">Second.ttc</m:font><m:font weight='500'/>
+    <m:unknown><m:font>NestedGhost.ttf</m:font></m:unknown>
+  </m:family>
+  <foreign:family><m:font>ForeignGhost.ttf</m:font></foreign:family>
+  <m:family lang="zh-Hans" customizationType="new-locale-family" operation="append"><m:font>Append.ttf</m:font></m:family><m:family lang="zh-Hans" customizationType="new-locale-family" operation="replace"><m:font>Replace.ttf</m:font></m:family>
+  <m:family lang="zh-Hans" customizationType="new-locale-family" operation="not-recognized"><m:font>Unknown.ttf</m:font></m:family>
+  <m:family lang="zh-Hans" customizationType="new-locale-family"><m:font>Unspecified.ttf</m:font></m:family>
+  <family-list xmlns="urn:xiaomi:fonts" name="named&#9;family"><family/><family><font postScriptName='Literal&amp;lt;'>Named.ttf</font></family><family xmlns="urn:foreign"><font>DefaultForeignGhost.ttf</font></family></family-list>
+  <m:family lang="zh-Hant,zh-Bopo" customizationType="new-locale-family" operation="prepend"><m:font>Traditional.ttf</m:font></m:family>
+</m:fonts-modification>

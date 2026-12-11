@@ -299,6 +299,10 @@ case "$1" in
         ;;
 
     force-rollback)
+        if ! . "$MODDIR/core/xiaomi/legacy-boot-gate.sh" 2>/dev/null || ! ofx_legacy_boot_allowed; then
+            printf '%s\n' '{"ok":false,"code":"LEGACY_RESTORE_LOCKED","error":"通用强制回滚不可用；请使用小米专用诊断与恢复入口。"}'
+            exit 1
+        fi
         _rollback "手动触发"
         ;;
 

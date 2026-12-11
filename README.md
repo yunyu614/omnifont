@@ -1,92 +1,76 @@
-# OmniFont Xiaomi Edition
+# OmniFont 小米版
 
-> 小米 / Redmi 专用字体管理模块｜MIUI / HyperOS｜多 Root 管理器适配｜字体库｜运行时字体诊断｜WebUI｜备份恢复
+> 给小米 / Redmi 手机换系统字体的小工具：不刷机、不装 APK，装成 Root 模块就能把你自己的字体设成手机全局字体，改坏了随时还原。
 
-OmniFont Xiaomi Edition 面向小米与 Redmi 设备。项目不再以跨 ROM 通用字体模块为目标，只支持经过识别的 MIUI / HyperOS 环境；Root 管理器兼容性独立处理，不能把管理器识别结果当成挂载成功证明。
+## 它是干什么的
 
-## 当前版本
+手机自带字体看腻了？把喜欢的 TTF / OTF / TTC 丢进模块，执行一条命令，重启后全系统（桌面、设置、微信等应用界面）都换成新字体。
+不修改系统分区，卸载模块、执行回滚就能回到原样。
 
-**v4.1.0-rc.2 · Xiaomi Edition（候选测试版）**
+## 现在能用吗
 
-当前分支保留字体库、TTF/OTF/TTC 解析、WebUI、事务锁、备份恢复、FontManagerService 运行时读取和开机诊断，并新增小米设备 Profile、XML family 只读扫描和结构化候选报告。
+- **已实测**：Redmi K100 Pro Max（songyuan / M098FE），Android 17 / HyperOS（构建 CP2A.260605.016），KernelSU + Hybrid Mount。换成「全字库正楷体」后重启，界面全部正常，回滚也验证过。
+- **其他小米 / Redmi**：走的是同一条系统主题字体路径，步骤完全一样；但没有在那些机型上实测，第一次用建议先备份、确认能进救援模式。
 
-**K100PM 字体写入目前保持关闭。** 候选 813（2026-12-11）的较新计划报告包含 801 条 XML font 记录，未发现 MiSansVF.ttf 或 MiSansVF_Overlay.ttf；MiSansL3.otf 是通用 zh fallback，zh-Hans 的 XML 与 FontManager 运行时候选均指向 NotoSansCJK-Regular.ttc face 2。繁体中文使用 face 3，韩文使用 face 1；日文 XML 声明 face 0，但运行时 dump 未提供明确 index。需要同时保留历史差异：2026-12-10 的 profile bundle 曾在 XML 中记录 sans-serif → MiSansVF_Overlay.ttf、zh-Hans → MiSansVF.ttf，但同一份 FontManager runtime dump 仍显示 sans-serif → Roboto-Regular.ttf、zh-Hans → NotoSansCJK-Regular.ttc face 2。两份报告是不同时间点，不能混用。详见 docs/K100PM-EVIDENCE-TIMELINE.md。
+## 三步用起来
 
-历史 profile bundle 确实记录过 MiSansVF XML 声明，但同一时点的 FontManager runtime dump 并未采用它；候选 813 是较新的不同状态。不能把历史 XML 声明当成当前活动映射。当前应用入口返回 TARGET_MAP_INCOMPLETE，不会创建挂载事务或写入系统字体。候选 739 已被实机反馈为显示异常，不应继续作为可用字体方案。
+1. **装模块**：把 `dist/` 里的 zip 导入 Root 管理器安装，重启。
+2. **放字体**：把字体文件拷到 `/data/adb/modules/omnifont/fonts/`。
+3. **换字体**（手机终端，root 下执行）：
 
-## 产品范围
+   ```sh
+   sh /data/adb/modules/omnifont/bin/omni.sh xiaomi-theme certify <字体文件的SHA-256>
+   sh /data/adb/modules/omnifont/bin/omni.sh xiaomi-theme apply <字体文件名>
+   ```
 
-- 支持目标：Xiaomi、Redmi 手机和平板。
-- 系统范围：MIUI、HyperOS。
-- Root 管理器适配目标：Magisk、KernelSU、KernelSU Next、SukiSU Ultra、APatch。
-- 不支持目标：AOSP / Pixel、Samsung One UI、OPPO / ColorOS、vivo / OriginOS、Flyme 及其他非小米 ROM。
+   重启后生效。查状态用 `xiaomi-theme status`，验收用 `xiaomi-theme verify`。
 
-未知小米系统版本进入只读诊断状态；非小米 ROM 不应执行字体应用。管理器检测成功只表示识别到管理器，不代表当前设备的挂载提供者、启动阶段和 SystemUI 字体路径已验证。
-
-## 功能
-
-- 字体库：导入、管理、字体信息检查。
-- 字体解析：TTF / OTF / TTC 元数据、字重、字形和字符覆盖分析。
-- 小米设备 Profile：设备型号、系统版本、配置文件、字体目录、Root 管理器、挂载命名空间。
-- 运行时字体配置：只读采集 FontManagerService dump。
-- XML family 清单：只读列出语言标签、文件、字重、style、variable axis、TTC index、来源与行号。
-- 覆盖候选分析：并列展示运行时 family 与 XML 声明；不将静态 XML 自动视为活动映射。
-- K100PM 字体应用：当前安全锁定，返回 TARGET_MAP_INCOMPLETE；保留只读诊断与历史事务恢复。
-- 事务安全：操作锁、备份、回滚、开机守卫和诊断日志。
-- WebUI：字体库、工具、设置、小米 Profile 和覆盖候选诊断。
-- 开机探针：默认关闭；用户显式启用后才在启动阶段采集有限的 FontManagerService 摘要。
-
-## Root 管理器兼容策略
-
-| 管理器 | 识别/适配基础 | 真机状态 |
-|---|---|---|
-| Magisk | 已有适配代码 | 待逐版本验证 |
-| KernelSU | 已有适配代码 | 待逐版本验证 |
-| KernelSU Next | 已有适配代码 | 待逐版本验证 |
-| SukiSU Ultra | 已有适配代码 | 待逐版本验证 |
-| APatch | 已有适配代码 | 待逐版本验证 |
-
-metamodule 存在、管理器接口可用或模块目录存在，都不能单独证明目标挂载已经进入系统服务使用的命名空间。
-
-## 字体链路与安全边界
-
-MIUI / HyperOS 不同系统版本可能具有不同字体配置。磁盘上的 XML 不一定等于 FontManagerService 当前运行时配置。TTC 文件可能被多个 fallback family 共享，并使用不同 face index；不能把单个 TTF 直接替换整个 TTC。
-
-开放写入前必须分别验证：
-
-1. FontManagerService 运行时 family / fallback。
-2. 静态 XML 配置与运行时配置的差异。
-3. 字体文件实际路径、指纹、cmap、字重、斜体、variable axes 和 TTC face index。
-4. 同一字体文件被多个 family 引用时的共享引用关系。
-5. Root 管理器实际挂载提供者、启动时序，以及 system_server 命名空间中的可见结果。
-6. 应用 Typeface 选择、系统界面和多语言真实字形渲染。
-7. 失败回滚、重启持久性、模块禁用和卸载恢复。
-
-主题字体文件替换不等于 SystemUI 所有文本、中文 fallback、各字重和第三方应用全部切换。游戏自绘文字、应用内置字体等也不作无条件承诺。
-
-## 小米诊断
-
-命令行：
+## 怎么还原
 
 ```sh
-sh module/core/xiaomi/profile.sh detect
-sh module/core/xiaomi/profile.sh report
-sh module/core/xiaomi/profile.sh plan
-sh module/core/xiaomi/mount-visibility.sh
+sh /data/adb/modules/omnifont/bin/omni.sh xiaomi-theme rollback
 ```
 
-profile、plan 和 mount-visibility 均为只读操作。mount-visibility 从 system_server 进程视角读取挂载命名空间、mountinfo 和字体文件指纹，并与模块 payload 对比。K100PM 的 apply 是 fail-closed 安全门禁；restore 仅用于识别并恢复历史候选留下的匹配事务。分享诊断报告前，请检查设备型号、构建指纹和路径等隐私信息。
+然后重启，就回到系统原字体。
 
-## 构建与安装
+> 注意：字体是**复制**进系统主题目录的，不是挂载。所以直接卸载模块**不会**自动还原字体，请先执行上面的 rollback。
 
-在仓库根目录执行：
+## 为什么要先 certify
+
+不是随便什么字体都能当系统字体：缺字的字体换上会满屏方块、乱码。
+`certify` 只放行**离线核对过字符覆盖**的字体——汉字、标点、英文、假名和常用符号的覆盖率都不能低于原系统字体。
+自己找的字体，先在同仓库的 `tools/check-xiaomi-font.cjs` 里跑一遍，通过后再 certify。
+
+## 工具替你守的规则
+
+- 只改**一个**主题字体文件，权限、属主、SELinux 标签保持和原文件一致；
+- 动手前必须有**校验过的原字体备份**，备份不成立就拒绝写入；
+- 同目录临时文件 + 原子替换，写到一半失败也不会留下半个文件；
+- 回滚只还原**自己写进去的字节**，如果文件被别的东西改过，一律拒绝覆盖；
+- 所有查询、校验命令都是只读的，不会动系统。
+
+## 支持范围
+
+| 项目 | 状态 |
+|---|---|
+| Redmi K100 Pro Max / HyperOS 17（SDK 37） | ✅ 已实测 |
+| 其他小米 / Redmi（MIUI / HyperOS） | 同一路径，未逐机型实测 |
+| Magisk / KernelSU / KernelSU Next / SukiSU / APatch | 代码已适配，目前只实测 KernelSU |
+| AOSP / 三星 / OPPO / vivo / 魅族等非小米 ROM | ❌ 不支持 |
+
+## 已知限制
+
+- 换字体需要重启才生效；
+- 游戏自绘文字、应用内置字体不保证跟着变；
+- 同一机型不同系统版本字体配置可能不同，跨版本升级后建议重新跑一次 `status`；
+- 首次使用请先备份，确保能进恢复模式。
+
+## 开发者
 
 ```sh
-bash pack.sh
+bash pack.sh            # 输出 dist/OmniFont-*.zip
+sh test/verify-zip.sh   # ZIP 结构与必需文件校验
 ```
 
-输出 ZIP 位于 dist/。下载 Actions Artifact 后，先解压外层 Artifact，再将内部的 OmniFont-*.zip 安装到 Root 管理器。首次测试前保留原字体备份，并确保可以从管理器禁用模块或进入救援模式。
-
-## 发布门槛
-
-稳定版必须完成目标小米设备上的安装、字体应用、重启持久性、SystemUI 稳定性、中文及多语言 fallback、TTC face 保留、字重表现、恢复和卸载测试。每种 Root 管理器均需独立验证。CI 通过只代表自动化检查和打包通过，不等于真机字体生效。
+CI 会跑全部 shell / Node 测试和打包校验；CI 通过只代表自动检查通过，不等于真机字体生效。
+真机证据与限制记录在 `docs/` 下，单元测试用例在 `test/` 下。

@@ -9,8 +9,8 @@ const dir=process.argv[2];
 function u16(n){const b=Buffer.alloc(2);b.writeUInt16BE(n);return b}
 function u32(n){const b=Buffer.alloc(4);b.writeUInt32BE(n);return b}
 function tag(s){return Buffer.from(s,'ascii')}
-function fontBytes(weight=400, cmap=true){
-  const tables=[];
+function fontBytes(weight=400, cmap=true, extra=[]){
+  const tables=[...extra];
   const os2=Buffer.alloc(6);os2.writeUInt16BE(weight,4);
   const maxp=Buffer.alloc(6);maxp.writeUInt32BE(0x00010000,0);maxp.writeUInt16BE(2,4);
   tables.push(["OS/2",os2],["maxp",maxp]);
@@ -29,6 +29,13 @@ function fontBytes(weight=400, cmap=true){
     const pad=(4-b.length%4)%4;return pad?Buffer.concat([b,Buffer.alloc(pad)]):b;
   })]);
   return out;
+}
+const axis=Buffer.alloc(36);
+axis.writeUInt32BE(0x00010000,0); axis.writeUInt16BE(16,4);
+axis.writeUInt16BE(1,8); axis.writeUInt16BE(20,10); tag('slnt').copy(axis,16);
+axis.writeInt32BE(-12.5*65536,20); axis.writeInt32BE(-4.25*65536,24);
+for (const [name,data] of [['valid',axis],['short',axis.subarray(0,35)]]) {
+  fs.writeFileSync(path.join(dir,`fvar-${name}.ttf`),fontBytes(400,true,[['fvar',data]]));
 }
 const a=fontBytes(400),b=fontBytes(700);
 fs.writeFileSync(path.join(dir,'sample.ttf'),a);
@@ -49,7 +56,20 @@ fs.writeFileSync(path.join(dir,'sample.ttc'),Buffer.concat([ttcHeader,faceA,face
 const broken=Buffer.from(Buffer.concat([ttcHeader,faceA,faceB]));
 const face1=offsets[1];broken.writeUInt32BE(broken.length+100,face1+12+8);
 fs.writeFileSync(path.join(dir,'broken.ttc'),broken);
+const huge=Buffer.from(ttcHeader); huge.writeUInt32BE(0xffffffff,8);
+fs.writeFileSync(path.join(dir,'huge.ttc'),huge);
+fs.writeFileSync(path.join(dir,'truncated.ttc'),ttcHeader.subarray(0,16));
+const invalidSignature=Buffer.concat([ttcHeader,faceA,faceB]);
+invalidSignature.writeUInt32BE(0,face1);
+fs.writeFileSync(path.join(dir,'bad-signature.ttc'),invalidSignature);
+const shortDirectory=Buffer.concat([ttcHeader,faceA,faceB.subarray(0,13)]);
+fs.writeFileSync(path.join(dir,'bad-directory.ttc'),shortDirectory);
 NODE
+. "$ROOT/module/bin/lib-sfnt.sh"
+[ "$(fvar_axes "$TMP/fvar-valid.ttf")" = 'slnt:-12.5-0(-4.25) ' ]
+if fvar_axes "$TMP/fvar-short.ttf"; then
+  echo 'truncated fvar axis unexpectedly accepted'; exit 1
+fi
 MODDIR="$ROOT/module" sh "$ROOT/module/font/engine.sh" validate "$TMP/sample.ttf" > "$TMP/ttf.json"
 node - "$TMP/ttf.json" <<'NODE'
 const fs=require('node:fs');const x=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
@@ -71,5 +91,22 @@ fi
 node - "$TMP/broken.json" <<'NODE'
 const fs=require('node:fs');const x=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 if(x.ok!==false)throw Error('corrupt TTC did not return structured failure');
-console.log('SFNT/TTC validation tests: PASS');
+NODE
+for kind in broken huge truncated bad-signature bad-directory; do
+  if sh "$ROOT/module/font/engine.sh" faces "$TMP/$kind.ttc" > "$TMP/faces-$kind.json"; then
+    echo "corrupt TTC unexpectedly passed faces: $kind"; exit 1
+  fi
+done
+sh "$ROOT/module/font/engine.sh" faces "$TMP/sample.ttc" > "$TMP/faces-sample.json"
+node - "$TMP" <<'NODE'
+const fs=require('node:fs');
+const result=(s)=>JSON.parse(fs.readFileSync(`${process.argv[2]}/faces-${s}.json`,'utf8'));
+const ok=result('sample');
+if(ok.ok!==true||ok.items.map(x=>x.weight).join(',')!=='400,700')throw Error('distinct TTC faces not retained');
+for(const kind of ['broken','huge','truncated','bad-signature','bad-directory']){
+  const x=result(kind);
+  if(x.ok!==false)throw Error(`${kind}: expected structured failure`);
+  if(x.items&&(!x.items[0].ok||x.items[1].ok))throw Error(`${kind}: failed to isolate invalid face`);
+}
+console.log('SFNT/TTC validation and face diagnostics: PASS');
 NODE
