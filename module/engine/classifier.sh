@@ -29,9 +29,14 @@ TSV_REQ=0
 CCACHE="$MODDIR/config/class-cache.tsv"
 CKEYFILE="$MODDIR/config/class-cache.key"
 SLOT_PATHS=$(sh "$MODDIR/engine/scanner.sh" tsv 2>/dev/null)
+SCAN_RC=$?
+if [ "$SCAN_RC" -ne 0 ] || [ -z "$SLOT_PATHS" ]; then
+    echo "OmniFont: scanner failed or returned no font slots" >&2
+    exit 1
+fi
 CKEY="$(cat "$MODDIR/config/scan-cache.key" 2>/dev/null)|$(cat "$MODDIR/config/current" "$MODDIR/config/cjk" "$MODDIR/config/latin" 2>/dev/null | md5sum 2>/dev/null | cut -d' ' -f1)"
 
-if [ "$TSV_REQ" = "1" ] && [ -f "$CCACHE" ] && [ -f "$CKEYFILE" ] && \
+if [ "$TSV_REQ" = "1" ] && [ -s "$CCACHE" ] && [ -f "$CKEYFILE" ] && \
    [ "$(cat "$CKEYFILE" 2>/dev/null)" = "$CKEY" ]; then
     cat "$CCACHE"
     wc -l < "$CCACHE" | tr -d ' ' > "$MODDIR/config/slot-total"
