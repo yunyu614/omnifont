@@ -3,12 +3,12 @@
 ## 构建基线
 
 - 分支：fix/runtime-performance-coverage
-- 提交：3f320ae9867ec60d74be5b997ccc08dd783c5314
-- CI：[#853 — OmniFont CI](https://github.com/yunyu614/omnifont/actions/runs/48724363659)
+- 提交：90ba95e672f5bfe7ed3db66660b7b7215b2e384a
+- CI：[#853 — OmniFont CI](https://github.com/yunyu614/omnifont/actions/runs/48725246433)
 - 结果：**全部通过**
-- 构建产物：OmniFont-review-853（Artifact ID：16491167388）
-- Artifact SHA-256：e4d9e77fdc224eb6944194cb7eb7b672122efea3171d1b25c653b354be09aa2c
-- Artifact 大小：169,238 bytes；有效期至 2026-12-25
+- 构建产物：OmniFont-review-882（Artifact ID：16491368476）
+- Artifact SHA-256：3b66603337e011713f846557d742eeb6b48289d63dcb044bbd23a49c334f0af5
+- Artifact 大小：169,442 bytes；有效期至 2026-12-25
 
 ## 自动化验证
 
@@ -29,7 +29,7 @@
 ## 本次修复范围
 
 - 纠正 K100PM 映射文档：候选 813 的完整报告未发现 MiSansVF.ttf；MiSansL3.otf 属于通用 zh fallback；zh-Hans XML 与运行时候选指向 NotoSansCJK-Regular.ttc face 2。
-- 新增只读 system_server 挂载可见性探针，比较 system_server 进程视角文件与模块 payload 的 SHA-256。
+- 新增只读 system_server 挂载可见性探针，比较 system_server 进程视角文件与模块 payload 的 SHA-256，覆盖 MiSansVF、MiSansVF_Overlay、MiSansTCVF、MiSansL3、Roboto 和 Noto CJK TTC。
 - 修复 TTC 被当成普通 SFNT 文件解析的问题；逐面检查 face header、表目录和表数据边界。
 - cmap 检查遍历 encoding records 并校验 format 4/12 子表长度和边界。
 - TTC 导入和应用预检先执行完整容器验证，再输出逐面报告。
