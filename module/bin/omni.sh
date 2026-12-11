@@ -495,28 +495,30 @@ font-del)
     rm -f "$F" && echo '{"ok":true}'
     ;;
 
-# ---------- 字体体检 ----------
+# ---------- 字体体检（支持指定 TTC face）----------
 inspect)
-    N="$1"
+    N="$1"; FACE="${2:-0}"
     case "$N" in
         /*)   F="$N" ;;
         */*)  F="$MODDIR/$N" ;;
         *)    F="$FONTS/$N" ;;
     esac
     [ -f "$F" ] || { echo '{"ok":false,"error":"字体不存在"}'; exit 1; }
+    case "$FACE" in ''|*[!0-9]*) echo '{"ok":false,"error":"TTC 面索引无效"}'; exit 1 ;; esac
 
     SIZE=$(stat -c %s "$F" 2>/dev/null || echo 0)
-
     if is_ttc "$F"; then
-        # TTC：取第一个字体的信息
         NFD=$(u32 "$F" 8)
-        BASE=$(u32 "$F" 12)
+        [ "$FACE" -lt "$NFD" ] 2>/dev/null || { echo '{"ok":false,"error":"TTC 面索引超出范围"}'; exit 1; }
+        BASE=$(u32 "$F" $((12 + FACE * 4)))
     else
+        [ "$FACE" -eq 0 ] || { echo '{"ok":false,"error":"普通字体只有第 0 面"}'; exit 1; }
         NFD=1
         BASE=0
     fi
+    case "$BASE" in ''|*[!0-9]*) echo '{"ok":false,"error":"字体面偏移无效"}'; exit 1 ;; esac
 
-    VER=$(dd if="$F" bs=1 skip=$((BASE)) count=4 2>/dev/null | xxd -p | tr -d '\n')
+    VER=$(dd if="$F" bs=1 skip="$BASE" count=4 2>/dev/null | xxd -p | tr -d '\n')
     FAMILY=$(name_field "$F" 1 "$BASE")
     FULL=$(name_field "$F" 4 "$BASE")
     SUB=$(name_field "$F" 2 "$BASE")
@@ -526,17 +528,16 @@ inspect)
     VF=$(is_variable "$F" "$BASE")
     TAGS=$(table_tags "$F" "$BASE")
     NT=$(num_tables "$F" "$BASE")
-    AXES=$(fvar_axes "$F" 2>/dev/null)
-    CAP=$(weight_capability "$F")
+    AXES=$(fvar_axes "$F" "$BASE" 2>/dev/null)
+    CAP=$(weight_capability "$F" "$BASE")
 
-    printf '{"ok":true,"ttc":%s,"fontsInTtc":%s,"sfnt":%s,"family":%s,"fullName":%s,"subFamily":%s,"version":%s,"weight":%s,"glyphs":%s,"variable":%s,"numTables":%s,"size":%s,"axes":%s,"weightCap":%s,"tables":[%s]}\n' \
-        "$([ "$NFD" -gt 1 ] && echo true || echo false)" "$NFD" "$(jstr "$VER")" \
+    printf '{"ok":true,"ttc":%s,"faceIndex":%s,"fontsInTtc":%s,"sfnt":%s,"family":%s,"fullName":%s,"subFamily":%s,"version":%s,"weight":%s,"glyphs":%s,"variable":%s,"numTables":%s,"size":%s,"axes":%s,"weightCap":%s,"tables":[%s]}\n' \
+        "$([ "$NFD" -gt 1 ] && echo true || echo false)" "$FACE" "$NFD" "$(jstr "$VER")" \
         "$(jstr "$FAMILY")" "$(jstr "$FULL")" "$(jstr "$SUB")" "$(jstr "$VSTR")" \
         "$(jstr "$WT")" "$(jstr "$GL")" "$([ "$VF" = "1" ] && echo true || echo false)" \
         "$NT" "$SIZE" "$(jstr "$AXES")" "$(jstr "$CAP")" \
         "$(printf '%s' "$TAGS" | tr ' ' '\n' | grep -v '^$' | sed 's/.*/"&"/' | tr '\n' ',' | sed 's/,$//')"
     ;;
-
 # ---------- 体积分析（先按大小筛选，再对候选文件计算哈希并 cmp 复核）----------
 size)
     TMPROOT="$MODDIR/tmp"
