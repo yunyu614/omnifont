@@ -31,10 +31,10 @@ ofx_apply() {
     ofx_apply_error "DEVICE_PROFILE_NOT_VALIDATED" "当前只识别 Redmi K100PM / songyuan / HyperOS / Android 17；其他设备只允许只读诊断。"
     return 1
   }
-  # Observed XML has a primary MiSansVF variable family, generic MiSansL3
-  # fallback, and a separate NotoSansCJK TTC fallback. No coherent write map
-  # has been implemented or device-validated. Refuse before any mutation.
-  ofx_apply_error "TARGET_MAP_INCOMPLETE" "当前设备的 MiSansVF 主字体族、MiSansL3 通用回退和 NotoSansCJK TTC 回退尚未形成完整且经过真机验证的替换映射；已拒绝写入。"
+  # The latest complete device report contains no MiSansVF.ttf. MiSansL3 is
+  # generic zh fallback; zh-Hans maps to NotoSansCJK TTC face 2, with further
+  # language/face references. No coherent write map is validated. Refuse.
+  ofx_apply_error "TARGET_MAP_INCOMPLETE" "最新完整报告未发现 MiSansVF.ttf；MiSansL3 属于通用 zh 回退，zh-Hans 指向 NotoSansCJK TTC face 2，其他语言共享 face 关系尚未完整验证；已拒绝写入。"
   return 1
 }
 ofx_restore() {
