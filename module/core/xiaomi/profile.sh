@@ -211,7 +211,7 @@ ofx_plan() {
   _xml_tmp=
   if [ -n "$_xml_files" ] && [ -r "$MODDIR/core/xiaomi/xml-map.sh" ]; then
     if command -v mktemp >/dev/null 2>&1; then
-      _xml_tmp=$(mktemp /data/local/tmp/omnifont-xml.XXXXXX 2>/dev/null) || _xml_tmp=
+      _xml_tmp=$(mktemp "${TMPDIR:-/tmp}/omnifont-xml.XXXXXX" 2>/dev/null) || _xml_tmp=$(mktemp /data/local/tmp/omnifont-xml.XXXXXX 2>/dev/null) || _xml_tmp=
     fi
     if [ -n "$_xml_tmp" ]; then
       if sh "$MODDIR/core/xiaomi/xml-map.sh" scan $_xml_files > "$_xml_tmp" 2>/dev/null; then
