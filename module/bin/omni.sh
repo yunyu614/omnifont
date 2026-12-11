@@ -165,86 +165,128 @@ force-rollback)
 
 # ---------- 槽位明细（分类 + 计划 + 生效状态）----------
 slots-detail)
-    CLASS_T=$(sh "$MODDIR/engine/classifier.sh" tsv 2>/dev/null)
-    PLAN_J=$(sh "$MODDIR/engine/planner.sh" 2>/dev/null)
-    PARTS="system system_ext product vendor odm my_product my_stock mi_ext"
-
-    # 收集所有分区真实映射。必须写真实 TSV；shell 双引号中的 \t/\n
-    # 不会自动变成制表符/换行符，旧实现因此无法正确解析 GEN_MAP。
-    GEN_MAP_FILE="$MODDIR/config/.gen-map.$$"
-    : > "$GEN_MAP_FILE"
-    for part in $PARTS; do
-        GEN="$MODDIR/$part/fonts"
-        SYSDIR="/$part/fonts"
-        for f in "$GEN"/*.ttf "$GEN"/*.otf "$GEN"/*.ttc; do
-            [ -e "$f" ] || [ -L "$f" ] || continue
-            base=$(basename "$f")
-            sys="$SYSDIR/$base"
-            [ -f "$sys" ] || continue
-            src="$f"
-            [ -L "$src" ] && src=$(readlink -f "$src" 2>/dev/null)
-            [ -n "$src" ] && [ -f "$src" ] || continue
-            if cmp -s "$src" "$sys" 2>/dev/null; then
-                printf '%s\t%s\t%s\n' "$part" "$base" "$src" >> "$GEN_MAP_FILE"
-            fi
+    mkdir -p "$MODDIR/config" 2>/dev/null
+    SLOT_CACHE="$MODDIR/config/slots-detail.json"
+    SLOT_CACHE_KEY="$MODDIR/config/slots-detail.key"
+    SLOT_LOCK="$MODDIR/config/.slots-detail.lock"
+    SLOT_KEY=$({ getprop ro.build.fingerprint 2>/dev/null; cat "$MODDIR/config/scan-cache.key" "$MODDIR/config/class-cache.key" "$MODDIR/config/current" "$MODDIR/config/cjk" "$MODDIR/config/latin" "$MODDIR/config/level" 2>/dev/null; } | md5sum | awk '{print $1}')
+    if [ -s "$SLOT_CACHE" ] && [ -f "$SLOT_CACHE_KEY" ] && [ "$(cat "$SLOT_CACHE_KEY" 2>/dev/null)" = "$SLOT_KEY" ]; then
+        cat "$SLOT_CACHE"
+        exit 0
+    fi
+    if [ -d "$SLOT_LOCK" ]; then
+        SLOT_PID=$(cat "$SLOT_LOCK/pid" 2>/dev/null)
+        if [ -n "$SLOT_PID" ] && kill -0 "$SLOT_PID" 2>/dev/null; then
+            echo '{"ok":true,"loading":true}'
+            exit 0
+        fi
+        rm -rf "$SLOT_LOCK" 2>/dev/null
+    fi
+    if mkdir "$SLOT_LOCK" 2>/dev/null; then
+        nohup sh "$MODDIR/bin/omni.sh" slots-build "$SLOT_KEY" >/dev/null 2>&1 </dev/null &
+        echo "$!" > "$SLOT_LOCK/pid"
+    fi
+    echo '{"ok":true,"loading":true}'
+    ;;
+slots-build)
+    WORK_KEY="$1"
+    SLOT_LOCK="$MODDIR/config/.slots-detail.lock"
+    SLOT_CACHE="$MODDIR/config/slots-detail.json"
+    SLOT_CACHE_KEY="$MODDIR/config/slots-detail.key"
+    SLOT_TMP="$MODDIR/config/.slots-detail.$$"
+    [ -n "$WORK_KEY" ] && [ -d "$SLOT_LOCK" ] || exit 1
+    trap 'rm -f "$SLOT_TMP" 2>/dev/null; rm -rf "$SLOT_LOCK" 2>/dev/null' EXIT HUP INT TERM
+    {
+        CLASS_T=$(sh "$MODDIR/engine/classifier.sh" tsv 2>/dev/null)
+        PLAN_J=$(sh "$MODDIR/engine/planner.sh" 2>/dev/null)
+        PARTS="system system_ext product vendor odm my_product my_stock mi_ext"
+    
+        # 收集所有分区真实映射。必须写真实 TSV；shell 双引号中的 \t/\n
+        # 不会自动变成制表符/换行符，旧实现因此无法正确解析 GEN_MAP。
+        GEN_MAP_FILE="$MODDIR/config/.gen-map.$$"
+        : > "$GEN_MAP_FILE"
+        for part in $PARTS; do
+            GEN="$MODDIR/$part/fonts"
+            SYSDIR="/$part/fonts"
+            for f in "$GEN"/*.ttf "$GEN"/*.otf "$GEN"/*.ttc; do
+                [ -e "$f" ] || [ -L "$f" ] || continue
+                base=$(basename "$f")
+                sys="$SYSDIR/$base"
+                [ -f "$sys" ] || continue
+                src="$f"
+                [ -L "$src" ] && src=$(readlink -f "$src" 2>/dev/null)
+                [ -n "$src" ] && [ -f "$src" ] || continue
+                if cmp -s "$src" "$sys" 2>/dev/null; then
+                    printf '%s\t%s\t%s\n' "$part" "$base" "$src" >> "$GEN_MAP_FILE"
+                fi
+            done
         done
-    done
-
-    # 一次 awk 完成全部槽位输出，按“分区/槽位名”做唯一键，避免跨分区同名冲突。
-    printf '%s\n' "$CLASS_T" | awk -F'\t' -v planjson="$PLAN_J" -v genfile="$GEN_MAP_FILE" '
-    BEGIN {
-        n = split(planjson, parts, "},{")
-        for (i = 1; i <= n; i++) {
-            p = parts[i]
-            if (match(p, /"slot":"[^"]*"/)) {
-                s = substr(p, RSTART + 8, RLENGTH - 9)
-                if (match(p, /"src":"[^"]*"/)) {
-                    v = substr(p, RSTART + 7, RLENGTH - 8)
-                    part = "system"
-                    if (match(p, /"partition":"[^"]*"/))
-                        part = substr(p, RSTART + 13, RLENGTH - 14)
-                    plan[part "/" s] = v
+    
+        # 一次 awk 完成全部槽位输出，按“分区/槽位名”做唯一键，避免跨分区同名冲突。
+        printf '%s\n' "$CLASS_T" | awk -F'\t' -v planjson="$PLAN_J" -v genfile="$GEN_MAP_FILE" '
+        BEGIN {
+            n = split(planjson, parts, "},{")
+            for (i = 1; i <= n; i++) {
+                p = parts[i]
+                if (match(p, /"slot":"[^"]*"/)) {
+                    s = substr(p, RSTART + 8, RLENGTH - 9)
+                    if (match(p, /"src":"[^"]*"/)) {
+                        v = substr(p, RSTART + 7, RLENGTH - 8)
+                        part = "system"
+                        if (match(p, /"partition":"[^"]*"/))
+                            part = substr(p, RSTART + 13, RLENGTH - 14)
+                        plan[part "/" s] = v
+                    }
                 }
             }
+            while ((getline line < genfile) > 0) {
+                split(line, kv, "\t")
+                if (kv[1] != "" && kv[2] != "")
+                    gen[kv[1] "/" kv[2]] = kv[3]
+            }
+            close(genfile)
+            first = 1
+            printf "{\"ok\":true,\"slots\":["
         }
-        while ((getline line < genfile) > 0) {
-            split(line, kv, "\t")
-            if (kv[1] != "" && kv[2] != "")
-                gen[kv[1] "/" kv[2]] = kv[3]
+        {
+            name = $1
+            if (name == "") next
+            size = $3; role = $4; risk = $5
+            key = $2 "/" name
+            rep = (key in plan) ? plan[key] : ""
+            st = "untouched"; cur = ""
+            if (key in gen && gen[key] != "") {
+                st = "active"
+                n2 = split(gen[key], seg, "/")
+                cur = seg[n2]
+            } else if (rep != "") {
+                st = "pending"
+            } else if (key in gen) {
+                st = "broken"
+            }
+            if (size == "") size = 0
+            gsub(/"/, "\\\"", name)
+            gsub(/"/, "\\\"", rep)
+            gsub(/"/, "\\\"", cur)
+            if (!first) printf ","
+            first = 0
+            printf "{\"name\":\"%s\",\"partition\":\"%s\",\"role\":\"%s\",\"risk\":\"%s\",\"size\":%s,\"replace\":\"%s\",\"state\":\"%s\",\"current\":\"%s\"}", name, $2, role, risk, size, rep, st, cur
         }
-        close(genfile)
-        first = 1
-        printf "{\"ok\":true,\"slots\":["
-    }
-    {
-        name = $1
-        if (name == "") next
-        size = $3; role = $4; risk = $5
-        key = $2 "/" name
-        rep = (key in plan) ? plan[key] : ""
-        st = "untouched"; cur = ""
-        if (key in gen && gen[key] != "") {
-            st = "active"
-            n2 = split(gen[key], seg, "/")
-            cur = seg[n2]
-        } else if (rep != "") {
-            st = "pending"
-        } else if (key in gen) {
-            st = "broken"
-        }
-        if (size == "") size = 0
-        gsub(/"/, "\\\"", name)
-        gsub(/"/, "\\\"", rep)
-        gsub(/"/, "\\\"", cur)
-        if (!first) printf ","
-        first = 0
-        printf "{\"name\":\"%s\",\"partition\":\"%s\",\"role\":\"%s\",\"risk\":\"%s\",\"size\":%s,\"replace\":\"%s\",\"state\":\"%s\",\"current\":\"%s\"}", name, $2, role, risk, size, rep, st, cur
-    }
-    END { printf "]}\n" }
-    '
-    rm -f "$GEN_MAP_FILE" 2>/dev/null
+        END { printf "]}\n" }
+        '
+        rm -f "$GEN_MAP_FILE" 2>/dev/null
+        ;;
+    
+    } > "$SLOT_TMP" 2>/dev/null
+    SLOT_RC=$?
+    SLOT_NOW=$({ getprop ro.build.fingerprint 2>/dev/null; cat "$MODDIR/config/scan-cache.key" "$MODDIR/config/class-cache.key" "$MODDIR/config/current" "$MODDIR/config/cjk" "$MODDIR/config/latin" "$MODDIR/config/level" 2>/dev/null; } | md5sum | awk '{print $1}')
+    if [ "$SLOT_RC" -eq 0 ] && [ "$WORK_KEY" = "$SLOT_NOW" ] && grep -q '"ok":true' "$SLOT_TMP" 2>/dev/null; then
+        mv -f "$SLOT_TMP" "$SLOT_CACHE" && printf '%s' "$WORK_KEY" > "$SLOT_CACHE_KEY"
+    fi
+    rm -rf "$SLOT_LOCK" 2>/dev/null
+    trap - EXIT HUP INT TERM
+    exit 0
     ;;
-
 apply)
     [ ! -f "$CONFDIR/manual" ] || { echo '{"ok":false,"error":"当前处于手动覆盖模式，请先还原系统字体后再使用自动应用"}'; exit 1; }
     N="$1"; MODE="${2:-global}"
