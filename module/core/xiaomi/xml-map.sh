@@ -38,7 +38,7 @@ awk '
       if (font_tag !~ />/) { while (getline more>0 && more !~ />/) font_tag=font_tag " " more; font_tag=font_tag " " more }
       weight=attr(font_tag,"weight"); if (weight=="") weight="400"
       style=attr(font_tag,"style"); if (style=="") style="normal"
-      axes=""; font_file=""
+      axes=""; font_file=""; face_index=attr(font_tag,"index")
       if (index(font_tag,"<axis")) { tag=font_tag; sub(/^.*<axis/,"<axis",tag); sub(/>.*/ ,">",tag); axes=attr(tag,"tag") "=" attr(tag,"stylevalue") }
       if (index(font_tag,"</font>")) {
         font_file=font_tag; gsub(/<[^>]*>/," ",font_file); font_file=trim(font_file); emit(); font_open=0
