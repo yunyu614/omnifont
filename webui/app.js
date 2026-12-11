@@ -339,9 +339,12 @@
         <div class="card-head">
           <div>
             <div class="card-title">字体槽位</div>
-            <div class="card-sub">共 ${list.length} 个，显示 ${shown.length}${shown.length > 400 ? '（前 400）' : ''}</div>
+            <div class="card-sub">${S.slotsLoading ? '正在后台分析槽位，请稍候…' : (S.slotError ? esc(S.slotError) : '共 ' + list.length + ' 个，显示 ' + shown.length + (shown.length > 400 ? '（前 400）' : ''))}</div>
           </div>
+          ${S.slotError ? '<button class="btn ghost sm" id="btnSlotRetry">重试扫描</button>' : ''}
         </div>
+        ${S.slotsLoading ? '<div class="progress-line">正在读取系统字体目录、分类槽位并核验挂载状态…</div>' : ''}
+
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
           ${chip('part', '', '全部分区', f.part || '')}
           ${parts.map((p) => chip('part', p, p, f.part || '')).join('')}
@@ -657,6 +660,12 @@
   /* ================= 事件绑定 ================= */
 
   function bind() {
+    const slotRetry = $('#btnSlotRetry');
+    if (slotRetry) slotRetry.onclick = () => {
+      S.slotsLoaded = false;
+      S.slotError = '';
+      ensureSlotsLoaded(true);
+    };
     // 字体选择
     document.querySelectorAll('[data-font]').forEach((el) => {
       el.onclick = (ev) => {
@@ -1125,7 +1134,7 @@
     if (S.tab === 'slots') render();
     try {
       let r = await omni('slots-detail');
-      for (let i = 0; r && r.loading && i < 120; i++) {
+      for (let i = 0; r && r.loading && i < 240; i++) {
         await new Promise((resolve) => setTimeout(resolve, 700));
         r = await omni('slots-detail');
       }
