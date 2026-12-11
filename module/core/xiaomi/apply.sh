@@ -103,6 +103,13 @@ ofx_apply() {
   ofx_runtime_dump
   [ "$OFX_RUNTIME_STATUS" = observed ] || { ofx_apply_error "RUNTIME_CONFIG_UNAVAILABLE" "无法读取完整 FontManagerService 配置。"; return 1; }
   [ "$(ofx_runtime_map_ok)" = ok ] || { ofx_apply_error "RUNTIME_MAP_MISMATCH" "运行时字体路径或 TTC face index 与已验证的 songyuan Profile 不一致，拒绝写入。"; return 1; }
+  # The captured ROM XML contains an additional primary zh-Hans variable family
+  # (MiSansVF.ttf) as well as the MiSansL3 generic fallback and TTC face 2.
+  # This backend currently replaces only MiSansL3 and leaves the actual primary
+  # Simplified-Chinese family untouched. Never report that partial overlay as
+  # a successful global font application.
+  ofx_apply_error "TARGET_MAP_INCOMPLETE" "当前 HyperOS 字体映射包含 MiSansVF 主字体族、MiSansL3 通用回退和 NotoSansCJK TTC 第 2 面；本版本尚未完整替换并验证这些入口，已安全拒绝写入。"
+  return 1
   for _target in /system/fonts/Roboto-Regular.ttf /system/fonts/MiSansL3.otf /system/fonts/NotoSansCJK-Regular.ttc; do
     [ -s "$_target" ] || { ofx_apply_error "SYSTEM_TARGET_MISSING" "系统目标字体文件缺失：$_target"; return 1; }
   done
