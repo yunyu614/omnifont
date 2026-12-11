@@ -5,9 +5,20 @@ MODDIR=$(cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd)
 [ -n "$MODDIR" ] || MODDIR=$(pwd)
 CONFDIR="$MODDIR/config"
 
-# 先按事务记录清理所有分区的模块软链，再清理 system 手动覆盖目录。
-sh "$MODDIR/mount/backend/magic_mount.sh" rollback >/dev/null 2>&1
-sh "$MODDIR/mount/backend/standalone_bind.sh" rollback >/dev/null 2>&1
+# Roll back owned systemless mounts first. If either backend cannot confirm
+# success, preserve the module payload and transaction for a later recovery.
+MAGIC_OUT=$(sh "$MODDIR/mount/backend/magic_mount.sh" rollback 2>/dev/null)
+case "$MAGIC_OUT" in
+    *'"ok":true'*) ;;
+    *) [ -n "$MAGIC_OUT" ] && printf '%s\n' "$MAGIC_OUT" || echo '{"ok":false,"error":"magic_mount 回滚失败；已保留恢复文件"}'
+       exit 1 ;;
+esac
+BIND_OUT=$(sh "$MODDIR/mount/backend/standalone_bind.sh" rollback 2>/dev/null)
+case "$BIND_OUT" in
+    *'"ok":true'*) ;;
+    *) [ -n "$BIND_OUT" ] && printf '%s\n' "$BIND_OUT" || echo '{"ok":false,"error":"standalone_bind 回滚失败；已保留恢复文件"}'
+       exit 1 ;;
+esac
 rm -rf "$MODDIR/system" 2>/dev/null
 mkdir -p "$MODDIR/system/fonts" 2>/dev/null
 
@@ -24,6 +35,7 @@ esac
 rm -f "$CONFDIR/current" "$CONFDIR/current.new" "$CONFDIR/current.disabled" \
       "$CONFDIR/cjk" "$CONFDIR/cjk.new" "$CONFDIR/latin" "$CONFDIR/latin.new" \
       "$CONFDIR/previous" "$CONFDIR/manual" "$CONFDIR/applied" "$CONFDIR/booting" \
-      "$CONFDIR/boot-state" "$CONFDIR/font.md5" "$CONFDIR/mount-txn" 2>/dev/null
+      "$CONFDIR/boot-state" "$CONFDIR/font.md5" "$CONFDIR/mount-txn" \
+      "$CONFDIR/xiaomi-runtime-overlay.state" 2>/dev/null
 
 echo '{"ok":true,"restored":true,"reboot":true}'
