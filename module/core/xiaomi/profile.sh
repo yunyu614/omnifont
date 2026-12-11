@@ -217,7 +217,7 @@ ofx_plan() {
     printf '[]'
   fi
   printf ','
-  printf ',"candidate_count":%s,"blocked_reason":' "$_count"
+  printf '"candidate_count":%s,"blocked_reason":' "$_count"
   ofx_q "尚未证明候选字体的 cmap、字重、斜体、TTC face index、共享引用关系及当前管理器的启动挂载时序；当前版本只生成建议，不执行写入。"
   printf ',"candidates":['
   _first=1
