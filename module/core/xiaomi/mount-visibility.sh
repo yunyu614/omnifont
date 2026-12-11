@@ -95,10 +95,23 @@ printf '],"font_files":['
 FIRST=1
 for NAME in Roboto-Regular.ttf MiSansVF.ttf MiSansVF_Overlay.ttf MiSansTCVF.ttf MiSansL3.otf NotoSansCJK-Regular.ttc NotoSerifCJK-Regular.ttc; do
   SERVER_FILE="$PROC_ROOT/$PID/root/system/fonts/$NAME"
+  SERVER_RESOLVED="$SERVER_FILE"
   PAYLOAD="$MODDIR/system/fonts/$NAME"
-  if [ "$SERVER_ROOT_ACCESS" = readable ]; then SERVER_HASH=$(_file_hash "$SERVER_FILE"); else SERVER_HASH=$SERVER_ROOT_ACCESS; fi
-  PAYLOAD_HASH=$(_file_hash "$PAYLOAD")
   LINK_TARGET=$(readlink "$SERVER_FILE" 2>/dev/null || true)
+  # Resolve absolute symlinks inside the target process root, not the
+  # collector's root. Follow a bounded chain to avoid loops.
+  _resolve_i=0
+  _resolve_link="$LINK_TARGET"
+  while [ -n "$_resolve_link" ] && [ "$_resolve_i" -lt 8 ]; do
+    case "$_resolve_link" in
+      /*) SERVER_RESOLVED="$PROC_ROOT/$PID/root$_resolve_link" ;;
+      *) SERVER_RESOLVED="$(dirname "$SERVER_RESOLVED")/$_resolve_link" ;;
+    esac
+    _resolve_i=$((_resolve_i + 1))
+    _resolve_link=$(readlink "$SERVER_RESOLVED" 2>/dev/null || true)
+  done
+  if [ "$SERVER_ROOT_ACCESS" = readable ]; then SERVER_HASH=$(_file_hash "$SERVER_RESOLVED"); else SERVER_HASH=$SERVER_ROOT_ACCESS; fi
+  PAYLOAD_HASH=$(_file_hash "$PAYLOAD")
   VISIBLE=0
   [ "$SERVER_HASH" != missing ] && [ "$SERVER_HASH" != unavailable ] && [ "$SERVER_HASH" != inaccessible ] && VISIBLE=1
   MATCH=0
@@ -109,6 +122,7 @@ for NAME in Roboto-Regular.ttf MiSansVF.ttf MiSansVF_Overlay.ttf MiSansTCVF.ttf 
   printf ',"server_visible":'; _json_bool "$VISIBLE"
   printf ',"symlink_target":'
   if [ -n "$LINK_TARGET" ]; then ofx_q "$LINK_TARGET"; else printf null; fi
+  printf ',"resolved_server_path":'; ofx_q "$SERVER_RESOLVED"
   printf ',"server_file_status":'; ofx_q "$SERVER_HASH"
   printf ',"server_sha256":'
   if [ "$VISIBLE" = 1 ]; then ofx_q "$SERVER_HASH"; else printf null; fi
