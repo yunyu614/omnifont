@@ -130,6 +130,7 @@
     slots: [],
     slotsLoaded: false,
     slotsLoading: false,
+    slotsError: '',
     refreshing: false,
     query: '',
     update: null,
@@ -1319,16 +1320,31 @@
   async function loadSlots(force) {
     if (S.slotsLoading || (S.slotsLoaded && !force)) return;
     S.slotsLoading = true;
+    S.slotsError = '';
     if (S.tab === 'slots') render();
     try {
-      const sl = await omni('slots-detail');
-      if (sl && Array.isArray(sl.slots)) {
-        S.slots = sl.slots;
-        S.skipped = sl.skipped || 0;
-        S.rom = sl.rom || (S.status && S.status.rom) || '';
+      // slots-detail 现在是轻量状态接口；耗时扫描由后台任务完成。
+      // 轮询期间不反复重绘页面，避免加载状态本身造成额外卡顿。
+      let result = null;
+      for (let attempt = 0; attempt < 120; attempt++) {
+        result = await omni('slots-detail');
+        if (result && Array.isArray(result.slots)) break;
+        if (!result || result.ok === false) {
+          throw new Error(result && result.error ? result.error : '槽位扫描启动失败');
+        }
+        if (!result.loading) throw new Error('槽位扫描返回了无法识别的数据');
+        await new Promise((resolve) => setTimeout(resolve, 700));
+      }
+      if (result && Array.isArray(result.slots)) {
+        S.slots = result.slots;
+        S.skipped = result.skipped || 0;
+        S.rom = result.rom || (S.status && S.status.rom) || '';
         S.slotsLoaded = true;
+      } else {
+        throw new Error('槽位扫描超时，请稍后重试');
       }
     } catch (e) {
+      S.slotsError = String(e && e.message || e);
       console.warn('[omnifont] 槽位明细加载失败', e);
     } finally {
       S.slotsLoading = false;
