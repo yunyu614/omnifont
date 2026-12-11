@@ -34,7 +34,7 @@ const vf=x.font_files.find(f=>f.name==='MiSansVF.ttf');
 if(!vf || !vf.server_visible || vf.payload_matches_server_view || vf.symlink_target!=='/product/fonts/MiSansVF.ttf') throw Error('MiSansVF symlink target not checked');
 NODE
 cp "$TMP/proc/1234/root/system/fonts/Roboto-Regular.ttf" "$TMP/module/system/fonts/Roboto-Regular.ttf"
-cp "$TMP/proc/1234/root/system/fonts/MiSansVF.ttf" "$TMP/module/system/fonts/MiSansVF.ttf"
+cp "$TMP/proc/1234/root/product/fonts/MiSansVF.ttf" "$TMP/module/system/fonts/MiSansVF.ttf"
 MODDIR="$TMP/module" OFX_PROC_ROOT="$TMP/proc" OFX_SYSTEM_SERVER_PID=1234 sh "$ROOT/module/core/xiaomi/mount-visibility.sh" > "$TMP/out.json"
 node - "$TMP/out.json" <<'NODE'
 const fs=require('node:fs');
