@@ -16,6 +16,13 @@
   function normalizeLocale(value) {
     return typeof value === 'string' ? value.trim().replace(/_/g, '-').toLowerCase() : '';
   }
+  // Android runtime dumps may expand a configured language/script tag with a
+  // region (for example zh-Hans -> zh-Hans-CN). This is a correlation hint,
+  // not a reproduction of ICU/FontManager locale selection.
+  function localeCompatible(configured, runtime) {
+    const a = normalizeLocale(configured), b = normalizeLocale(runtime);
+    return !!a && !!b && (a === b || b.startsWith(a + '-'));
+  }
   function analyze(reports, runtimeObservation) {
     const staticFamilies = [];
     (Array.isArray(reports) ? reports : []).forEach(report => {
@@ -26,6 +33,7 @@
           name: family.name || null,
           locale: family.lang || null,
           customizationType: family.customizationType || null,
+          operation: family.operation || null,
           fonts: (family.fonts || []).map(font => ({
             file: font.file,
             basename: base(font.file),
@@ -53,9 +61,10 @@
       const isFallback = family.kind === 'fallback' && normalizeLocale(family.locale).length > 0;
       const matchedDefinitions = staticFamilies.filter(candidate => isNamed
         ? candidate.name === family.name
-        : isFallback ? normalizeLocale(candidate.locale) === normalizeLocale(family.locale) : false);
+        : isFallback ? localeCompatible(candidate.locale, family.locale) : false);
       const staticFonts = matchedDefinitions.flatMap(definition => definition.fonts.map(font =>
-        Object.assign({ source: definition.source, familyName: definition.name, familyLocale: definition.locale }, font)));
+        Object.assign({ source: definition.source, familyName: definition.name, familyLocale: definition.locale,
+          customizationType: definition.customizationType, operation: definition.operation }, font)));
       const entries = group.entries.map(entry => {
         const names = [base(entry.path), base(entry.originalFile)].filter(Boolean);
         const matches = staticFonts.filter(font => names.includes(font.basename));
@@ -69,6 +78,8 @@
           staticReferenceMatches: matches.map(match => ({
             source: match.source,
             familyName: match.familyName,
+            customizationType: match.customizationType,
+            operation: match.operation,
             file: match.file,
             weight: match.weight,
             style: match.style,
@@ -92,6 +103,7 @@
         staticDefinitions: matchedDefinitions.map(definition => ({
           source: definition.source, rootKind: definition.rootKind,
           customizationType: definition.customizationType,
+          operation: definition.operation,
           fontFiles: definition.fonts.map(font => font.file)
         })),
         status,
