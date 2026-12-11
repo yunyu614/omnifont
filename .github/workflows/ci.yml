@@ -73,6 +73,11 @@ jobs:
           sh -n module/engine/adapter.sh
           sh -n module/engine/planner.sh
           sh -n module/mount/core/apply.sh
+      - name: Check Xiaomi system_server mount visibility evidence
+        run: |
+          sh -n module/core/xiaomi/mount-visibility.sh
+          sh -n test/xiaomi-mount-visibility.sh
+          sh test/xiaomi-mount-visibility.sh
       - name: Check updater version comparison
         run: sh test/update-version.sh
       - name: Check shared font operation lock
