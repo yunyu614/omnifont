@@ -25,13 +25,13 @@ The latest complete plan report supplied for candidate 813 is valid JSON and con
 - /system/etc/font_fallback.xml: 207 records.
 - /system_ext/etc/hyper_fonts.xml: 297 records.
 
-That report contains no occurrence of MiSansVF.ttf. The three occurrences of MiSansL3.otf are all tagged lang="zh" and classified as generic zh fallback; they are not the zh-Hans family.
+The later candidate-813 report contains no MiSansVF.ttf or MiSansVF_Overlay.ttf. The earlier 2026-12-10 profile bundle did contain MiSansVF_Overlay.ttf in the named sans-serif XML family and MiSansVF.ttf in zh-Hans XML, but its FontManager runtime dump still reported Roboto-Regular.ttf for named sans-serif and NotoSansCJK-Regular.ttc face 2 for zh-Hans. The two captures are different system states; see docs/K100PM-EVIDENCE-TIMELINE.md. MiSansL3.otf is the generic zh fallback, not the zh-Hans family.
 
 The observed Simplified Chinese XML entries in fonts.xml and hyper_fonts.xml point to NotoSansCJK-Regular.ttc, face index 2, with weight declarations 100 through 900 and corresponding wght axes. The runtime FontManager candidate summary also points zh-Hans to NotoSansCJK-Regular.ttc face 2. font_fallback.xml additionally declares NotoSans and NotoSerif CJK fallback entries for zh-Hans, face 2.
 
 Traditional Chinese uses TTC face 3; Korean uses face 1. The XML declares Japanese face 0, while the runtime dump summary did not expose an explicit Japanese index. The runtime summary includes Roboto for the Latin default and MiSansL3 for generic zh.
 
-This corrects earlier working notes that described MiSansVF as the primary Simplified Chinese font on this device. The supplied full report does not support that claim. A fixture containing MiSansVF is a parser test fixture only, not evidence of a file present in the current device's scanned XML.
+Earlier notes reflected a historical XML snapshot, not necessarily the active runtime family. A fixture containing MiSansVF is synthetic parser test data only. Runtime FontManager output is the stronger evidence of the family currently resolved by the system service; static XML inventory remains a separate configuration source.
 
 ## Why writes remain disabled
 
