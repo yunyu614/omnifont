@@ -31,9 +31,10 @@ ofx_validate_source() {
   case "$_fmt" in TTF|OTF) ;; *) echo "unsupported-format"; return 1 ;; esac
   _valid=$(sh "$MODDIR/font/engine.sh" validate "$_file" 2>/dev/null)
   case "$_valid" in *'"ok":true'*) ;; *) echo "font-validation-failed"; return 1 ;; esac
-  _coverage=$(sh "$MODDIR/font/engine.sh" coverage "$_file" 2>/dev/null) || { echo "cmap-unavailable"; return 1; }
+  # The fast coverage command is a heuristic label, not JSON. Use actual cmap ranges.
+  _coverage=$(sh "$MODDIR/font/engine.sh" unicode "$_file" 2>/dev/null) || { echo "cmap-unavailable"; return 1; }
   case "$_required" in
-    latin) _pct=$(ofx_percent "$_coverage" latin); _min=70 ;;
+    latin) _pct=$(ofx_percent "$_coverage" latin); _min=90 ;;
     cjk) _pct=$(ofx_percent "$_coverage" cjk); _min=50 ;;
     *) echo "invalid-coverage-class"; return 1 ;;
   esac
@@ -123,13 +124,20 @@ ofx_apply() {
   fi
   _cjk_ok=$(ofx_validate_source "$_cjk" cjk) || { ofx_apply_error "CJK_FONT_UNSUITABLE" "中文字体校验失败：$_cjk（$_cjk_ok）。"; return 1; }
 
-  # Only replace face 2/3 (zh-Hans/zh-Hant); preserve face 0/1 (ja/ko) byte-derived SFNTs.
+  # Preserve the OEM TTC byte-for-byte. Do not rebuild a font collection at runtime.
+  # The selected CJK font is applied to MiSansL3 zh fallback; OEM TTC remains intact.
   WORK="$MODDIR/tmp/xiaomi-runtime-$$"
-  mkdir -p "$WORK" || { ofx_apply_error "WORKDIR_FAILED" "无法创建 TTC 构建目录。"; return 1; }
+  mkdir -p "$WORK" || { ofx_apply_error "WORKDIR_FAILED" "无法创建字体暂存目录。"; return 1; }
   chmod 0700 "$WORK" 2>/dev/null
   trap 'rm -rf "$WORK" 2>/dev/null' EXIT HUP INT TERM
   cp -p /system/fonts/NotoSansCJK-Regular.ttc "$WORK/original.ttc" 2>/dev/null || {
-    ofx_apply_error "TTC_COPY_FAILED" "无法读取并暂存原始 CJK TTC。"; return 1
+    ofx_apply_error "TTC_COPY_FAILED" "无法暂存系统原始 CJK TTC。"; return 1
+  }
+  cp -p "$WORK/original.ttc" "$WORK/OmniFont-Xiaomi-CJK.ttc" 2>/dev/null || {
+    ofx_apply_error "TTC_STAGE_FAILED" "无法保留系统原始 CJK TTC。"; return 1
+  }
+  cmp -s /system/fonts/NotoSansCJK-Regular.ttc "$WORK/OmniFont-Xiaomi-CJK.ttc" 2>/dev/null || {
+    ofx_apply_error "TTC_BYTE_MISMATCH" "系统 CJK TTC 暂存后字节不一致。"; return 1
   }
   if [ "$_latin" = "__OMNIFONT_KEEP_SYSTEM_LATIN__" ]; then
     cp -p /system/fonts/Roboto-Regular.ttf "$WORK/latin-source.ttf" 2>/dev/null || { ofx_apply_error "LATIN_COPY_FAILED" "无法保留系统原始 Latin 字体。"; return 1; }
@@ -137,24 +145,15 @@ ofx_apply() {
     cp -p "$MODDIR/fonts/$_latin" "$WORK/latin-source.ttf" 2>/dev/null || { ofx_apply_error "LATIN_COPY_FAILED" "无法暂存 Latin 字体。"; return 1; }
   fi
   cp -p "$MODDIR/fonts/$_cjk" "$WORK/cjk-source.ttf" 2>/dev/null || { ofx_apply_error "CJK_COPY_FAILED" "无法暂存中文字体。"; return 1; }
-
-  OF_TTC_FONTS_DIR="$WORK" OF_TTC_OUT_DIR="$WORK" sh "$MODDIR/bin/ttc.sh" first "$WORK/original.ttc" 0 "$WORK/face0.ttf" >/dev/null 2>&1 || {
-    ofx_apply_error "TTC_FACE0_FAILED" "无法提取原始 TTC face 0。"; return 1
+  cmp -s "$MODDIR/fonts/$_cjk" "$WORK/cjk-source.ttf" 2>/dev/null || {
+    ofx_apply_error "CJK_BYTE_MISMATCH" "中文字体暂存后字节不一致。"; return 1
   }
-  OF_TTC_FONTS_DIR="$WORK" OF_TTC_OUT_DIR="$WORK" sh "$MODDIR/bin/ttc.sh" first "$WORK/original.ttc" 1 "$WORK/face1.ttf" >/dev/null 2>&1 || {
-    ofx_apply_error "TTC_FACE1_FAILED" "无法提取原始 TTC face 1。"; return 1
-  }
-  _pack=$(OF_TTC_FONTS_DIR="$WORK" OF_TTC_OUT_DIR="$WORK" sh "$MODDIR/bin/ttc.sh" pack "face0.ttf,face1.ttf,cjk-source.ttf,cjk-source.ttf" 2>/dev/null)
-  case "$_pack" in *'"ok":true'*) ;; *) ofx_apply_error "TTC_BUILD_FAILED" "无法构建保留日文/韩文 face 的中文 TTC。"; return 1 ;; esac
-  _ttc_name=$(printf '%s' "$_pack" | sed -n 's/.*"file":"\([^"]*\)".*/\1/p')
-  [ -n "$_ttc_name" ] && [ -s "$WORK/$_ttc_name" ] || { ofx_apply_error "TTC_OUTPUT_MISSING" "TTC 构建产物不存在。"; return 1; }
-  cp -p "$WORK/$_ttc_name" "$WORK/OmniFont-Xiaomi-CJK.ttc" 2>/dev/null || {
-    ofx_apply_error "TTC_STAGE_FAILED" "无法暂存最终 TTC。"; return 1
-  }
-  _face_check=$(sh "$MODDIR/font/engine.sh" faces "$WORK/OmniFont-Xiaomi-CJK.ttc" 2>/dev/null)
-  case "$_face_check" in *'"ok":true'*'"faces":4'* ) ;; *) ofx_apply_error "TTC_FACE_VERIFY_FAILED" "新 TTC 面数或完整性校验失败。"; return 1 ;; esac
-  case "$_face_check" in *'"ok":false'*) ofx_apply_error "TTC_FACE_VERIFY_FAILED" "新 TTC 包含损坏 face。"; return 1 ;; esac
-
+  _latin_fmt=$(sh "$MODDIR/font/engine.sh" format "$WORK/latin-source.ttf" 2>/dev/null)
+  case "$_latin_fmt" in TTF|OTF) ;; *) ofx_apply_error "LATIN_STAGING_INVALID" "Latin 字体暂存文件格式异常。"; return 1 ;; esac
+  _cjk_fmt=$(sh "$MODDIR/font/engine.sh" format "$WORK/cjk-source.ttf" 2>/dev/null)
+  case "$_cjk_fmt" in TTF|OTF) ;; *) ofx_apply_error "CJK_STAGING_INVALID" "中文字体暂存文件格式异常。"; return 1 ;; esac
+  _faces_check=$(sh "$MODDIR/font/engine.sh" ttc-faces "$WORK/OmniFont-Xiaomi-CJK.ttc" 2>/dev/null)
+  [ "$_faces_check" = 4 ] || { ofx_apply_error "TTC_LAYOUT_UNSUPPORTED" "系统原始 CJK TTC 面数发生变化，拒绝覆盖。"; return 1; }
   if [ -f "$STATE" ]; then
     ofx_txn_is_ours || { ofx_apply_error "FOREIGN_MOUNT_TRANSACTION" "已有字体覆盖事务不属于 Xiaomi Runtime Overlay；请先从原功能恢复。"; return 1; }
     _rollback=$(sh "$MOUNT_BACKEND" rollback 2>/dev/null)
@@ -187,8 +186,9 @@ ofx_apply() {
     echo "latin=$_latin"
     echo "cjk=$_cjk"
     echo "ttc_faces=4"
-    echo "replaced_chinese_faces=2,3"
-    echo "preserved_japanese_korean_faces=0,1"
+    echo "preserved_original_ttc=yes"
+    echo "replaced_chinese_faces=none"
+    echo "preserved_all_oem_ttc_faces=yes"
     echo "hash_latin=$(cksum "$MODDIR/system/fonts/Roboto-Regular.ttf" 2>/dev/null | awk '{print $1 ":" $2}')"
     echo "hash_cjk=$(cksum "$MODDIR/system/fonts/MiSansL3.otf" 2>/dev/null | awk '{print $1 ":" $2}')"
     echo "hash_ttc=$(cksum "$MODDIR/system/fonts/NotoSansCJK-Regular.ttc" 2>/dev/null | awk '{print $1 ":" $2}')"
