@@ -219,7 +219,14 @@ slots-build)
     if [ "$ROM_NOW" = "HyperOS" ] || [ "$ROM_NOW" = "MIUI" ]; then
         if grep -q '^Roboto-Regular.ttf' "$PLAN_FILE" 2>/dev/null; then
             TV=$(sh "$MODDIR/mount/backend/theme_copy.sh" verify 2>/dev/null)
-            case "$TV" in *'"ok":true'*) printf 'system\tRoboto-Regular.ttf\ttheme-copy\n' >> "$GEN_FILE" ;; esac
+            case "$TV" in
+                *'"ok":true'*) printf 'system\tRoboto-Regular.ttf\tactive\ttheme-copy\n' >> "$GEN_FILE" ;;
+                *)
+                    if [ -n "$(cat "$MODDIR/config/current" "$MODDIR/config/cjk" "$MODDIR/config/latin" 2>/dev/null)" ]; then
+                        printf 'system\tRoboto-Regular.ttf\tbroken\ttheme-copy\n' >> "$GEN_FILE"
+                    fi
+                    ;;
+            esac
         fi
     else
         PARTS="system system_ext product vendor odm my_product my_stock mi_ext"
@@ -235,7 +242,7 @@ slots-build)
                 [ -L "$src" ] && src=$(readlink -f "$src" 2>/dev/null)
                 [ -n "$src" ] && [ -f "$src" ] || continue
                 if cmp -s "$src" "$sys" 2>/dev/null; then
-                    printf '%s\t%s\t%s\n' "$part" "$base" "$src" >> "$GEN_FILE"
+                    printf '%s\t%s\tactive\t%s\n' "$part" "$base" "$src" >> "$GEN_FILE"
                 fi
             done
         done
@@ -257,7 +264,7 @@ slots-build)
             close(planfile)
             while ((getline line < genfile) > 0) {
                 split(line, g, "\t")
-                if (g[1] != "" && g[2] != "") gen[g[1] "/" g[2]] = g[3]
+                if (g[1] != "" && g[2] != "") { gen[g[1] "/" g[2]] = g[3]; genfile[g[1] "/" g[2]] = g[4] }
             }
             close(genfile)
             first = 1
@@ -271,10 +278,13 @@ slots-build)
             key = part "/" name
             rep = (key in plan) ? plan[key] : ""
             st = "untouched"; cur = ""
-            if (key in gen && gen[key] != "") {
+            if (key in gen && gen[key] == "active") {
                 st = "active"
-                n2 = split(gen[key], seg, "/")
+                n2 = split(genfile[key], seg, "/")
                 cur = seg[n2]
+            } else if (key in gen && gen[key] == "broken") {
+                st = "broken"
+                cur = "theme-copy"
             } else if (rep != "") {
                 st = "pending"
             }
