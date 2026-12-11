@@ -19,21 +19,20 @@ The XML scanner is an inventory tool, not an XML rewrite engine. It does not inf
 
 ## Latest K100PM mapping evidence
 
-The latest complete plan report supplied for candidate 813 is valid JSON and contains 801 XML font records from three readable files:
+The device evidence collected on 2026-12-11 supersedes the older candidate-813 XML snapshot for the current K100PM configuration. The current device has:
 
-- /system/etc/fonts.xml: 297 records.
-- /system/etc/font_fallback.xml: 207 records.
-- /system_ext/etc/hyper_fonts.xml: 297 records.
+- `/product/etc/mi_fonts_customization.xml`, containing `customizationType="new-locale-family"`, `operation="prepend"`, `lang="zh-Hans"` and MiSansVF.ttf entries with PostScript name MiSansVF and wght axes.
+- The same Xiaomi customization file separately prepends MiSansTCVF.ttf for `zh-Hant,zh-Bopo`.
+- `/system/etc/fonts.xml` and `/system_ext/etc/hyper_fonts.xml` are byte-identical in the supplied capture. Both contain a zh-Hans MiSansVF family near the beginning, a generic zh MiSansL3 family, and a later zh-Hans NotoSansCJK-Regular.ttc face-2 family.
+- The system_server process can read the referenced font files. The observed system_server /system/fonts mount is a KSU overlay whose lowerdir includes the OmniFont module path; this proves mount-chain presence, not that a payload font is active or that the overlay is writable.
+- The theme font path is a separate chain: MiSansVF_Overlay.ttf resolves through the theme webview link to /data/system/theme/fonts/Roboto-Regular.ttf. It must not be conflated with the locale-specific zh-Hans MiSansVF family.
 
-The later candidate-813 report contains no MiSansVF.ttf or MiSansVF_Overlay.ttf. The earlier 2026-12-10 profile bundle did contain MiSansVF_Overlay.ttf in the named sans-serif XML family and MiSansVF.ttf in zh-Hans XML, but its FontManager runtime dump still reported Roboto-Regular.ttf for named sans-serif and NotoSansCJK-Regular.ttc face 2 for zh-Hans. The two captures are different system states; see docs/K100PM-EVIDENCE-TIMELINE.md. MiSansL3.otf is the generic zh fallback, not the zh-Hans family.
+The XML inventory now includes `/product/etc/mi_fonts_customization.xml` and preserves `customizationType`, `operation`, and an explicit source-level precedence label (`prepend-before-base`, `append-after-base`, or `replace-base`). These labels describe the XML operation, not a complete emulation of the OEM FontManager merge algorithm. Runtime family dumps, source XML, theme links and app Typeface selection remain distinct evidence layers.
 
-The observed Simplified Chinese XML entries in fonts.xml and hyper_fonts.xml point to NotoSansCJK-Regular.ttc, face index 2, with weight declarations 100 through 900 and corresponding wght axes. The runtime FontManager candidate summary also points zh-Hans to NotoSansCJK-Regular.ttc face 2. font_fallback.xml additionally declares NotoSans and NotoSerif CJK fallback entries for zh-Hans, face 2.
-
-Traditional Chinese uses TTC face 3; Korean uses face 1. The XML declares Japanese face 0, while the runtime dump summary did not expose an explicit Japanese index. The runtime summary includes Roboto for the Latin default and MiSansL3 for generic zh.
-
-Earlier notes reflected a historical XML snapshot, not necessarily the active runtime family. A fixture containing MiSansVF is synthetic parser test data only. Runtime FontManager output is the stronger evidence of the family currently resolved by the system service; static XML inventory remains a separate configuration source.
+The older candidate-813 report did not contain MiSansVF. That report is a historical capture and must not be used as the current K100PM configuration. The current evidence corrects the old conclusion that zh-Hans only mapped to Noto TTC face 2. MiSansVF is explicitly prepended by Xiaomi customization, while Noto TTC face 2 remains another configured zh-Hans family entry. MiSansL3 remains the separate generic zh fallback.
 
 ## Why writes remain disabled
+
 
 A complete replacement map cannot be inferred from file names alone. Before any write is enabled, the implementation must establish:
 
@@ -65,8 +64,8 @@ Profile, plan and mount-visibility are read-only. The mount-visibility probe rea
 | MIUI / HyperOS identification | Implemented, read-only |
 | Root manager detection | Existing adapter retained; per-manager device tests pending |
 | Runtime FontManager reader | Existing reader retained; K100PM report supplied |
-| XML family inventory | Read-only scanner; fixture coverage and device report available |
-| Runtime/XML comparison | Inventory available; precedence and full family graph still need formal validation |
+| XML family inventory | Read-only scanner includes Xiaomi mi_fonts_customization.xml and preserves prepend/append/replace provenance; OEM merge semantics still require runtime correlation |
+| Runtime/XML comparison | Source-level OEM operation captured; effective merged family order and locale matching still require runtime validation |
 | Font binary cmap/metrics/axis validation | Existing parser utilities; comprehensive validation incomplete |
 | TTC shared-reference graph | Not implemented / not certified |
 | K100PM system_server mount visibility | Not proven |
